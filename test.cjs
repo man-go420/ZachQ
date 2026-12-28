@@ -449,6 +449,9 @@ require('./pam-test.cjs')
 require('./talk-test.cjs')
 require('./desk-test.cjs')
 require('./update-test.cjs')
+// The server sends only listed pictures, so a new one must be added there too. The offline copy has its own list.
+{const fs=require('node:fs'),read=f=>fs.readFileSync(require('node:path').join(__dirname,f),'utf8'),served=RegExp(/GET'&&\/(\^\\\/assets.*?)\/\.test/.exec(read('server.cjs'))[1]),bundled=read('build-standalone.cjs')
+for(const f of fs.readdirSync(require('node:path').join(__dirname,'assets')).filter(f=>f.endsWith('.webp')&&!['crew.webp','mail.webp'].includes(f)))assert(served.test('/assets/'+f)&&bundled.includes("'"+f.slice(0,-5)+"'"),f+' is not served')}
 const liveOffice=office({protocol:'http:'})
 // Right-clicking a walking assistant finds them away from their desk, and the menu opens their own desk.
 office()(`
