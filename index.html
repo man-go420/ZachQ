@@ -37,7 +37,7 @@ dialog a{color:#65eded} #assignment{width:100%}details{margin:12px 0}summary{cur
 .monitor .chin i{width:9px;height:9px;border-radius:50%;background:#4dff7a;box-shadow:0 0 7px #4dff7a}
 .monitor .stand{flex:none;width:190px;height:24px;background:linear-gradient(#8f8467 50%,#c9be9f 50%);border:3px solid #5d543f;border-top:0;border-radius:0 0 10px 10px}
 @media(max-width:560px),(max-height:560px){.monitor .case{padding:9px 9px 0}.monitor .screen{padding:12px}.monitor .stand{display:none}}</style>
-<main><header><strong>Zach<b>Q</b></strong> <small>LIVING OFFICE</small><span class=end id=live>Local office</span><button onclick="panel('Pam')">Ask Pam</button><button onclick="panel('Board')">Board</button><button onclick="panel('Showroom')">Showroom</button><button onclick="panel('GitHub')">GitHub</button><button onclick="panel('Relay')">Relay test</button><button id=studio onclick="panel('Studio')">Studio</button><button id=level onclick="switchFloor()">↓ Workshop</button><button id=cargo onclick="panel('Warehouse')">Warehouse</button><button id="tubeButton" aria-live="polite" onclick="openInbox()">✉ Tubes</button><button onclick="panel('Projects')">★ Milestones</button><button onclick="panel('Zach')">Zach</button></header>
+<main><header><strong>Zach<b>Q</b></strong> <small>LIVING OFFICE</small><span class=end id=live>Local office</span><button onclick="panel('Pam')">Ask Pam</button><button onclick="panel('Board')">Board</button><button onclick="panel('Showroom')">Showroom</button><button onclick="panel('GitHub')">GitHub</button><button onclick="panel('Relay')">Relay test</button><button id=studio onclick="panel('Studio')">Studio</button><button id=level onclick="switchFloor()">↓ Workshop</button><button id=cargo onclick="panel('Warehouse')">Warehouse</button><button id="tubeButton" aria-live="polite" onclick="openInbox()">✉ Info tube</button><button onclick="panel('Projects')">★ Milestones</button><button onclick="panel('Zach')">Zach</button></header>
 <canvas width=1344 height=756></canvas><footer><span id=msg>Click any floor to walk, in every room · Right-click for actions · Tap a desk to talk</span><button class=end onclick="panel('Codex')">Open terminal ↗</button></footer></main>
 <dialog id=pop></dialog><div id=menu hidden></div>
 <script src="life.js"></script>
@@ -2444,7 +2444,7 @@ if(row>=0&&art[crew[row]]){
  pop.prepend(face)
 }
 }
-function sync(){const unread=S.mail.filter(m=>!m[3]).length;$('#tubeButton').className=unread?'unread':'';$('#tubeButton').textContent='Tubes'+(unread?' · '+unread:'');let s=state.version?'Codex · '+state.status:'Codex offline';$('#live').textContent=s
+function sync(){const unread=S.mail.filter(m=>!m[3]).length;$('#tubeButton').className=unread?'unread':'';$('#tubeButton').textContent='Info tube'+(unread?' · '+unread:'');let s=state.version?'Codex · '+state.status:'Codex offline';$('#live').textContent=s
 if($('#stream')){$('#connection').textContent=state.version?s+' / '+state.version:'Start the local server with Codex CLI installed.';let el=$('#stream'),v=state.log.join('\n\n')||'Awaiting instructions';if(el.textContent!==v){el.textContent=v;el.scrollTop=el.scrollHeight}$('#run').disabled=!state.version||state.busy;$('#fire').disabled=!state.busy}}
 async function api(k,d={}){try{let res=await fetch('/'+k,{method:'POST',headers:{'X-Office':officeKey},body:JSON.stringify(d)});if(!res.ok)throw Error(await res.text());state=await res.json()
  if(state.officeClock&&(!world||state.officeClock.tick>=world.tick)){world=state.officeClock;heartbeat()}
