@@ -318,8 +318,9 @@ function trace(shape){c.beginPath();for(const p of shape)c.lineTo(...p)}
 // Now and then a cat comes along. Every trip is a new roll: 1 in 50 for both cats, 1 in 10 for one of them.
 const catOdds={both:50,one:10}
 function rollCats(roll=Math.random(),pick=Math.random()){
+ // A cat can turn up from the other floor too, so that the odds never change.
  const here=cats.filter(a=>art[a.sheet])
- if(roll<1/catOdds.both&&here.length>1)return here
+ if(roll<1/catOdds.both)return here.length>1?here:[]
  return roll<1/catOdds.both+1/catOdds.one?here.slice(pick*here.length|0).slice(0,1):[]
 }
 function startRide(name){

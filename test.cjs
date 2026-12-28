@@ -354,6 +354,7 @@ for(const step of ['in','shut','travel','open','out'])for(const stop of [()=>cli
 // Cat odds: 1 in 50 for both, 1 in 10 for one, otherwise none.
 const odds=[0,0,0];for(let n=0;n<1000;n++)odds[rollCats((n+.5)/1000,n%2/2).length]++
 assert.deepEqual(odds,[880,100,20]);assert.deepEqual([0,.99].map(p=>rollCats(.1,p)[0].label),['Buckets','Swirley'])
+delete art.CatTabby;assert.equal(rollCats(.01).length,0);assert.equal(rollCats(.1).length,1);assert.equal(rollCats(.121).length,0)
 // Fewer animations: no trip.
 if(floor)switchFloor();globalThis.matchMedia=()=>({matches:true});press();assert.equal(ride,null);assert.equal(floor,1)
 `)
