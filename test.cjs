@@ -604,12 +604,13 @@ office()(`{
  Object.assign(cats[1],{level:1,path:[],toy:null,lift:0,x:500,y:640,next:1e9})
  Object.assign(me,{x:460,y:485,path:[]});assert(!catAt(600,470))
  art.CatBlack={};assert.equal(catAt(600,470),cat);assert(!catAt(600,400))
- const moves=catActions(cat);assert.equal(Object.keys(moves).join(),'Pet the black cat,Play with the black cat')
- moves['Pet the black cat']();assert(!cat.purr||cat.purr<t)
+ cv.style={};cv.onmousemove({clientX:600,clientY:470});assert.equal(hover.label,'Buckets');assert.equal(cats[1].label,'Swirley')
+ const moves=catActions(cat);assert.equal(Object.keys(moves).join(),'Pet Buckets,Play with Buckets')
+ moves['Pet Buckets']();assert(!cat.purr||cat.purr<t)
  for(let i=0;i<600&&me.path.length;i++){step(me,3);run()}
  assert(cat.purr>t&&!cat.path.length&&Math.hypot(me.x-cat.x,me.y-cat.y)<40)
  // Five throws, then it settles down again.
- moves['Play with the black cat']();let throws=new Set(),n=0
+ moves['Play with Buckets']();let throws=new Set(),n=0
  while(cat.toy&&n++<20000){throws.add(cat.toy.left);run();if(cat.toy)assert(cat.toy.x>0)}
  assert(!cat.toy&&throws.size===5&&cat.purr>t)
  // Walking away instead of petting lets the cat go.
@@ -618,6 +619,21 @@ office()(`{
  assert(cat.path.length&&!cat.purr)
 }`)
 console.log('Passed: both cats wander both floors, use the tree, stay on walkable floor, and can be petted and played with.')
+// Read tubes leave the list after 30 minutes, but stay saved and can be shown again.
+office()(`
+S.mail.length=0;S.mail.push(['Zach','Old note','Claude',true],['Zach','Fresh note','Claude',false],['Zach','Unread note','Claude',false])
+const realNow=Date.now;let ticks=realNow();Date.now=()=>ticks
+openTube('Zach');tidyTubes();markTube(1)
+ticks+=readStay-1;tidyTubes();assert(mailbox('Zach').includes('Old note')&&mailbox('Zach').includes('Fresh note')&&!mailbox('Zach').includes('older read'))
+$('#mailList').dataset={box:'Zach'};ticks++;tidyTubes()
+const list=()=>$('#mailList').innerHTML
+assert(!list().includes('Old note')&&!list().includes('Fresh note')&&list().includes('Unread note')&&list().includes('Show 2 older read tubes'))
+assert(list().includes('markTube(2)'));ticks+=readStay;save();assert.equal(inboxCount('Zach'),1);assert(mailbox('Zach').includes('Unread note'))
+toggleOlder('Zach');assert(list().includes('Old note')&&list().includes('Hide 2 older read tubes'))
+openTube('Zach');assert(!mailbox('Zach').includes('Old note'));assert.equal(JSON.parse(localStorage.zq).mail.length,3)
+markTube(2);ticks+=readStay;assert(mailbox('Zach').includes('No new capsules')&&mailbox('Zach').includes('Show 3 older'))
+Date.now=realNow
+`)
 require('./work-test.cjs')
 const workOffice=office({protocol:'http:'})
 ;(async()=>{

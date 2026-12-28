@@ -37,7 +37,7 @@ Merges and messages also send an office tube to Claude and to the assistant who 
 
 ## The office cats
 
-A black cat and a swirl tabby wander the office and the workshop, and nap on the cat tree behind reception. Click a cat to pet it or to toss it a ball of yarn. They are scenery and use nobody's plan.
+Buckets, the black cat, and Swirley, the swirl tabby, wander the office and the workshop, and nap on the cat tree behind reception. Click a cat to pet it or to toss it a ball of yarn. They are scenery and use nobody's plan.
 
 ## Ask Pam what is going on
 
@@ -84,6 +84,7 @@ Open **Tubes** or right-click a desk, write a message, choose how many replies t
 - The commands `claude`, `agy` and `codex` must be installed and signed in on the server computer. Run **Relay test** first. A missing assistant is reported to your inbox and the others carry on. The Claude, Gemini and ChatGPT chat apps are not reached.
 - Assistants only see the recent conversation. The office gives them no project files and asks them not to use tools, so a launched tube is for talking and planning. To have something built, use **Start work** below. Avoid pasting secrets.
 - The conversation is saved on this computer in `.zq-talk.json`, which Git ignores. **New conversation** clears it and leaves the inboxes alone. Restarting the office never resumes it without you.
+- A tube leaves the list 30 minutes after it is marked read, answered or opened. It is not deleted: **Show older read tubes** under the list brings it back. Unread tubes always stay.
 - Tubes sent by other screens, such as merge news, relay checks and prepared assignments, only land in the inbox. They start nothing.
 
 ### Tubes to a guest's assistant
