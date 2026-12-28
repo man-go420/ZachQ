@@ -31,14 +31,23 @@ function checkState(list){
  if(results.some(x=>['PENDING','EXPECTED'].includes(x)))return 'running'
  return results.includes('SUCCESS')?'passed':'none'
 }
-// Anyone but Zach's own account is a guest, and so is every guest/ branch.
-const isGuest=p=>p.headRefName.startsWith('guest/')||p.author?.login?.toLowerCase()!==repo.split('/')[0]
+// Anyone but Zach's own account is a guest. So is every guest/ branch, whoever opened it, because Zach's assistants never use that name.
+const isOwner=who=>who?.login?.toLowerCase()===repo.split('/')[0].toLowerCase()
+const isGuest=p=>/^guest\//i.test(p.headRefName)||!isOwner(p.author)
+// Names Windows cannot check out would stop Start.cmd from updating Zach's copy.
+const safeName=x=>/^[\w()+,&@][\w()+,&@ .-]*$/.test(x)&&!/[ .]$/.test(x)&&!/^(con|prn|aux|nul|com\d|lpt\d) *(\.|$)/i.test(x)
 // A renamed file counts at both its old and its new place.
-function guestBlock(files){
+function guestBlock(files,{tree,truncated}){
  if(files.length>=100)return 'This guest changed 100 files or more. Ask them to split it up.'
  const paths=files.flatMap(f=>[f.filename,f.previous_filename].filter(Boolean))
- if(paths.some(x=>!/^guests\/[^/]+\/./.test(x)))return 'This guest changed files outside their own folder in guests. Ask one of your assistants to review it.'
+ if(paths.some(x=>!/^guests\/[a-z0-9][a-z0-9-]*\/./.test(x)))return 'This guest changed files outside their own folder in guests. Ask one of your assistants to review it.'
  if(paths.some(x=>/\/\.|\/(agents|claude|gemini)[^/]*\.md$/i.test(x)))return 'This guest added hidden files or instructions for your assistants. Ask one of your assistants to review it.'
+ if(paths.some(x=>x.length>150||!x.split('/').every(safeName)))return 'This guest used a file name that may not work on Windows. Ask them to rename it.'
+ if(truncated||!Array.isArray(tree))throw Error('Incomplete file list')
+ const mine=tree.filter(x=>x.path.startsWith('guests/'))
+ // Links can point outside the folder, and Windows treats names that differ only in case as one file.
+ if(mine.some(x=>['120000','160000'].includes(x.mode)))return 'This guest added a link to another place. Ask them to use plain files.'
+ if(new Set(mine.map(x=>x.path.toLowerCase())).size!==mine.length)return 'This guest has two file names that differ only in capital letters. Ask them to rename one.'
  return ''
 }
 // One reason at a time. An empty string means Zach can merge this exact version.
@@ -61,8 +70,8 @@ function pullView(p,guest){
  const all=[...(p.reviews||[]).map(x=>({...x,at:x.submittedAt})),...(p.comments||[]).map(x=>({...x,at:x.createdAt}))]
   .filter(x=>x.body?.trim()).sort((a,b)=>String(a.at).localeCompare(String(b.at)))
   .map(x=>({
-   // Signatures are labels on one shared account, not proof of identity.
-   from:signatures.find(([mark])=>mark.test(x.body.replaceAll('\r','')))?.[1]||x.author?.login||'unknown',
+   // Signatures are labels on Zach's shared account, not proof of identity. A guest's account cannot use them.
+   from:isOwner(x.author)&&signatures.find(([mark])=>mark.test(x.body.replaceAll('\r','')))?.[1]||x.author?.login||'unknown',
    body:x.body.slice(0,2000),stale:!!x.commit?.oid&&x.commit.oid!==p.headRefOid
   }))
  const verdict=all.filter(x=>x.from==='Claude').at(-1)
@@ -75,8 +84,9 @@ async function pulls(d,exec){
  const guestCheck=async p=>{
   if(!isGuest(p))return ''
   try{
-   const {stdout}=await exec('gh',['api','repos/'+repo+'/pulls/'+ticket(p.number)+'/files?per_page=100'],{timeout:25000,windowsHide:true,maxBuffer:16*1024*1024})
-   return guestBlock(JSON.parse(stdout))
+   const read=async where=>JSON.parse((await exec('gh',['api','repos/'+repo+'/'+where],{timeout:25000,windowsHide:true,maxBuffer:16*1024*1024})).stdout)
+   const [files,tree]=await Promise.all([read('pulls/'+ticket(p.number)+'/files?per_page=100'),read('git/trees/'+p.headRefOid+'?recursive=1')])
+   return guestBlock(files,tree)
   }catch{return 'Could not check which files this guest changed. Refresh to try again.'}
  }
  if(d.action==='pulls'){
