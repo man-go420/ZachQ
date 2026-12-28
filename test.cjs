@@ -489,6 +489,7 @@ require('./relay-test.cjs')
 require('./pam-test.cjs')
 require('./talk-test.cjs')
 require('./desk-test.cjs')
+require('./update-test.cjs')
 const liveOffice=office({protocol:'http:'})
 // Right-clicking a walking assistant finds them away from their desk, and the menu opens their own desk.
 office()(`

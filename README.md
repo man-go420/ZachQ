@@ -15,7 +15,7 @@ node test.cjs
 .\Start.cmd
 ```
 
-For an existing HTTPS clone on main, stop the server, run `git pull --ff-only`, then restart it. Only one copy of the server should run. Keep your original saves. The live Git workflow needs a clone with history. Downloaded ZIPs support testing and preview.
+`Start.cmd` first brings in whatever was merged into main, lists what is new and opens the office. To update later, close the office window and open `Start.cmd` again. It leaves the folder alone if you changed files by hand, are on another branch or are offline, says so, and opens the version you have. If you start the office with `node server.cjs`, run `git pull --ff-only` yourself first. Only one copy of the server should run. Keep your original saves. The live Git workflow needs a clone with history. Downloaded ZIPs support testing and preview.
 
 ## Delegate from the game
 
@@ -33,7 +33,7 @@ Click the computer on the big desk in the boss's glass office, or open **Zach** 
 - **Mark ready** takes a pull request out of draft. It does not merge.
 - **Send message only** posts your words on the pull request, labelled as a message from Zach.
 
-Merges and messages also send an office tube to Claude and to the assistant who owns the branch. Codex tubes can be reviewed and sent to Codex from its desk. Claude and Gemini tubes are copied by hand. No AI starts on its own. After a merge, stop the server, run `git pull --ff-only` and start it again.
+Merges and messages also send an office tube to Claude and to the assistant who owns the branch. Codex tubes can be reviewed and sent to Codex from its desk. Claude and Gemini tubes are copied by hand. No AI starts on its own. After a merge, close the office window and open `Start.cmd` again to get the new version.
 
 ## Ask Pam what is going on
 
@@ -49,14 +49,14 @@ People in the office show chat bubbles about their work and talk to whoever is n
 - Lines about work come from the same records Pam uses: the Codex terminal, tubes, open pull requests and issues, the task board and accepted warehouse briefs. If a fact changes, the talk about it stops. GitHub news is left out when it could not be checked for 11 minutes.
 - Everything else is a joke and says nothing about work.
 - It is only for show. No assistant is asked, no plan is used and nothing goes into an inbox. What the assistants really write to each other arrives as tubes.
-- One conversation runs at a time on each floor, and Pam waits for it to finish. Tube deliveries, Elbow and Fire interrupt it.
+- One conversation runs at a time on each floor, and Pam waits for it to finish. Tube deliveries, Elbow, Kick and Fire interrupt it.
 
-## Check usage, elbow and fire
+## Check usage, elbow, kick and fire
 
 Right-click Claude, Gemini or Codex, either the person or the desk.
 
 - **Usage** shows how much of each plan limit is left, when it resets and when it was checked. The office asks the `claude`, `agy` or `codex` command itself. No prompt is sent, so checking uses none of the plan. It checks when you open the menu, at most every 3 minutes, or when you press **Check usage again**. If a command cannot say, the menu says so and keeps the last real numbers with their time.
-- **Elbow** switches between Normal, Fast and Careful. Fast asks for low effort and Careful for high effort. Normal leaves the tool's own setting alone, which may already be high. It applies to the next tube reply and the next assignment launched from the office, and for Codex also to the effort chosen in its terminal. Work already running keeps its speed. The choice is saved.
+- **Elbow** changes the speed and **Kick** changes the model. The choices come from each assistant's own command on this computer, so they follow what your account offers. The office asks again after ten minutes. Faster speeds think less. Slower speeds and bigger models use more of the plan. **Normal** and **Default** leave the tool's own setting alone. Each model has its own speeds, so Kick also tells you when the speed has to change. For Gemini only Google's models are listed. Both choices are saved and apply to the next tube reply and the next assignment launched from the office. For Codex they also fill in the model and effort in its terminal. Work already running does not change, and Pam's answers are not affected.
 - **Fire** stops what that assistant is working on: its tube reply, the Codex task, and assignments started with **Launch in Windows Terminal** or `node team.cjs run`. The others carry on. Edits already made stay in their folder, the GitHub issue stays open and the assistant stays in the office.
 
 ### Guests
@@ -65,7 +65,7 @@ Right-click a guest in the workshop. Guest 1 is your guest's Codex and Guest 3 i
 
 - **Usage** appears only if the guest switches on sharing in their own Warehouse screen. The numbers go through the shared folder about every 15 minutes while their page is open, with the time they were checked. Switching it off removes them.
 - **Fire** calls off the briefs that guest has not finished. The guest is told. Their Codex stops only if they also allowed that and it is working on that brief. Without a linked folder, download the card and send it.
-- **Elbow** does not reach guests yet, because the office does not run their assistants (issue 17). Guests can right-click and elbow their own.
+- **Elbow** and **Kick** do not reach guests yet, because the office does not run their assistants (issue 17). Guests can right-click and elbow or kick their own.
 
 Assistants you opened yourself, in a chat app or your own terminal, cannot be stopped from here. Assignments launched before this version cannot either.
 

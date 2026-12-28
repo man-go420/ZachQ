@@ -14,7 +14,7 @@ The server binds only to loopback. Do not expose it to your network. Use Fire be
 Closing a tab doesn't stop work. Ctrl+C in the launcher stops the service.
 Only tasks launched by this server appear. Activity and thread linkage reset at server restart.
 Model field takes an actual supported CLI identifier. Leave blank for the default.
-Right-click an assistant for usage, Elbow (speed) and Fire (stop its work). Retry quota errors manually.
+Right-click an assistant for usage, Elbow (speed), Kick (model) and Fire (stop its work). Retry quota errors manually.
 Mail, appearance, project path, settings and awards use browser local storage. Avoid sensitive notes.
 Showroom copies are stored locally in IndexedDB. Keep originals. No outside agent access or automatic GitHub sync.
 
