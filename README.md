@@ -46,6 +46,8 @@ Each trip is a new roll for company: 1 in 10 that one of the cats comes along an
 
 Buckets, the black cat, and Swirley, the swirl tabby, wander the office and the workshop, and nap on the cat tree behind reception or in the cat bed in the boss's office. Click a cat to pet it or to toss it a ball of yarn. They are scenery and use nobody's plan.
 
+The coffee maker in the break room always steams. Each visit for coffee takes one of the six cups in the pot, and that includes yours. When the pot is empty, it brews a new one.
+
 ## Ask Pam what is going on
 
 Pam works at reception. Click her or **Ask Pam** to see what is in progress, what is waiting on you and what is on each assistant's list. She announces the news in the office and walks over to the desk it is about. Now and then she takes a coffee break.

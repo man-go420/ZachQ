@@ -40,3 +40,5 @@ Gemini drew the elevator ride on 2026-12-28 for issue 52, and Claude cut it out.
 On 2026-12-28 Claude painted the old terminal out of the boss office in office.webp, at Zach's request, and drew a cat bed and a dish of kibble on that side desk. `catBed` in index.html places a napping cat in it. On the same day Claude also cleared the message tubes that were painted inside the pipes in office.webp, warehouse.webp and doors.webp. The pipes stay, so the only tubes in them are the ones the game sends.
 
 Stairwell.webp is the cutaway of the stairs, 1440 × 1080, drawn by Gemini on 2026-12-28. The steps run from the upper left to the lower right, and `flight` in index.html is the line that Zach and the cats follow. Without it the stairs change floor at once.
+
+CoffeeMaker.webp is the corner of the break room with the coffee maker, 84 × 144, placed at (286,0) over office.webp. On 2026-12-28 Claude made it from office.webp by painting out the still steam and the pot. The game draws the steam, the pot and the coffee. Without it the painted coffee maker in office.webp shows instead. If that part of office.webp changes, update this file too.
