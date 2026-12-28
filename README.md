@@ -43,6 +43,14 @@ Right-click Claude, Gemini or Codex, either the person or the desk.
 - **Elbow** switches between Normal, Fast and Careful. Fast asks for low effort and Careful for high effort. Normal leaves the tool's own setting alone, which may already be high. It applies to the next tube reply and the next assignment launched from the office, and for Codex also to the effort chosen in its terminal. Work already running keeps its speed. The choice is saved.
 - **Fire** stops what that assistant is working on: its tube reply, the Codex task, and assignments started with **Launch in Windows Terminal** or `node team.cjs run`. The others carry on. Edits already made stay in their folder, the GitHub issue stays open and the assistant stays in the office.
 
+### Guests
+
+Right-click a guest in the workshop. Guest 1 is your guest's Codex and Guest 3 is their Claude. Both offices need this version and a linked shared folder in Warehouse.
+
+- **Usage** appears only if the guest switches on sharing in their own Warehouse screen. The numbers go through the shared folder about every 15 minutes while their page is open, with the time they were checked. Switching it off removes them.
+- **Fire** calls off the briefs that guest has not finished. The guest is told. Their Codex stops only if they also allowed that and it is working on that brief. Without a linked folder, download the card and send it.
+- **Elbow** does not reach guests yet, because the office does not run their assistants (issue 17). Guests can right-click and elbow their own.
+
 Assistants you opened yourself, in a chat app or your own terminal, cannot be stopped from here. Assignments launched before this version cannot either.
 
 ## Send live tubes

@@ -104,6 +104,35 @@ for(const desk of ['Codex','Claude']){
  sender("assert.equal(inboxCount('Zach'),1);assert.equal(S.mail[0][1],'Reviewed');assert.equal(current().stage,'result')")
 }
 files.clear()
+// The guest chooses what to share and whether the boss can stop work. Nothing leaves before that.
+const lead=office(),helper=office({protocol:'http:'})
+helper("role='guest';depot=folder;var asked=[],stopped=0;api=async()=>true;deskCall=async(path,d)=>{asked.push(d.name);return {name:d.name,checkedAt:5,limits:[{label:'5-hour limit',left:40,resetsAt:null}],error:'private note',account:'private'}}")
+lead("$('#idea').value='Check the lobby';prepareGuestTube('Codex')")
+await lead('deliverCard()');await helper('scanDepot()')
+assert(!files.has('zq-guest.json'));helper("assert.equal(asked.length,0);assert(guestChoices().match(/checked>/g)===null)")
+helper("S.shareUsage=true");await helper('scanDepot()');await helper('scanDepot()')
+helper("assert.equal(asked.join(),'Codex,Claude')");assert(!files.get('zq-guest.json').data.includes('private'))
+await lead('scanDepot()')
+lead(`assert.equal(S.guestUsage.usage[0].limits[0].left,40)
+for(const bad of [{label:'x',left:101,resetsAt:null},{label:'x',left:'<img>',resetsAt:null},{label:5,left:1,resetsAt:null},{label:'x',left:1,resetsAt:-1},null])assert.throws(()=>checkedGuestUsage({...S.guestUsage,usage:[{name:'Codex',checkedAt:1,limits:[bad]}]}))
+assert.throws(()=>checkedGuestUsage({...S.guestUsage,usage:[S.guestUsage.usage[0],S.guestUsage.usage[0]]}))
+assert(!receiveGuestUsage(S.guestUsage))
+// A guest whose clock ran fast can still correct or withdraw the numbers.
+S.guestUsage.time+=3600000`)
+// A failed write is not counted as shared, and asking to stop sharing survives a reload.
+helper("sharedAt=0;var write=exportJSON;exportJSON=async()=>{throw Error('locked')}");await helper('scanDepot()')
+helper("assert(Date.now()-sharedAt>800000);exportJSON=write")
+// Calling off a brief stops only the run started from that brief, and only with the guest's permission.
+helper("openCard(cards[0].id);advanceCard('accept');stageGuest();assert.equal(draftCard,cards[0].id);localTask=async a=>{if(a==='stop')stopped++};S.cardRun={id:cards[0].id,run:'r1'};state={...state,busy:true,runId:'r2'};S.bossMayStop=true;calledOff(cards[0]);state.runId='r1';S.bossMayStop=false;calledOff(cards[0]);assert.equal(stopped,0);S.bossMayStop=true")
+lead("globalThis.confirm=()=>true;assert.equal(openDispatches('Guest 1').length,1);assert.equal(openDispatches('Guest 3').length,0)")
+await helper('deliverCard()');await lead('scanDepot()');lead("assert.equal(cards[0].stage,'accept')")
+await lead("fireGuest('Guest 1')");await helper('scanDepot()');await helper('scanDepot()')
+helper("assert.equal(cards[0].stage,'withdraw');assert.equal(stopped,1);advanceCard('result');assert.equal(cards[0].stage,'withdraw')")
+lead("assert.equal(openDispatches('Guest 1').length,0)")
+helper("setGuestChoice('shareUsage',false);assert.equal(JSON.parse(localStorage.zq).clearUsage,true)");for(let i=0;i<5;i++)await new Promise(ok=>setTimeout(ok,5));await helper('scanDepot()')
+await lead('scanDepot()');lead("assert.equal(S.guestUsage.usage.length,0)")
+console.log('Passed: guest usage only with permission, calling off a brief and guarded stops.')
+files.clear()
 const host=office(),visitor=office()
 host(`
  jobs.push({id:'local-id',project:'ZachQ',title:'Lobby',phase:'Working',urgent:true,body:'SECRET',result:'SECRET'},{project:'SECRET',title:'hidden'})
