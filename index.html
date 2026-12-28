@@ -586,7 +586,7 @@ function locate(e){
 }
 // Bare floor inside a room is for walking. Furniture opens the room's panel.
 function openFloor(x,y,n){return !['Stairs','Elevator'].includes(n)&&walkable(x,y)&&!ground[floor].covers.some(v=>!v.see&&y<baseline(v.base,x)&&v.shapes.some(shape=>inside(shape,x,y)))}
-cv.onmousemove=e=>{const at=locate(e),cat=catAt(at.x,at.y);hover=cat||openFloor(at.x,at.y,at.zone?.[0])?null:at.zone;cv.style.cursor=hover||cat?'pointer':'crosshair'}
+cv.onmousemove=e=>{const at=locate(e),cat=catAt(at.x,at.y);hover=cat||(openFloor(at.x,at.y,at.zone?.[0])?null:at.zone);cv.style.cursor=hover?'pointer':'crosshair'}
 cv.onmouseleave=()=>hover=null
 function hit(e,right){
  e.preventDefault();menu.hidden=true
@@ -735,7 +735,7 @@ async function fireAgent(n){
  }catch(e){msg.textContent=e.message}
 }
 // Two office cats. They are scenery: they never work or use anyone's plan. Click one to pet it or play with it.
-const cats=[['CatBlack','the black cat'],['CatTabby','the tabby']].map(([sheet,label],i)=>{
+const cats=[['CatBlack','Buckets'],['CatTabby','Swirley']].map(([sheet,label],i)=>{
  const [x,y]=aisles[i][i?20:28]
  return {sheet,label,level:i,x,y,path:[],lift:0,goal:'floor',next:0,nap:false,purr:0,toy:null}
 })
@@ -789,7 +789,7 @@ function playFrame(cat,speed){
  if(t<toy.wait)return
  if(--toy.left)return throwYarn(cat)
  cat.toy=null;cat.purr=t+4000;restCat(cat,6000)
- msg.textContent=cat.label[0].toUpperCase()+cat.label.slice(1)+' caught the yarn.'
+ msg.textContent=cat.label+' caught the yarn.'
 }
 function playWithCat(cat){
  if(cat.level!==floor||cat.toy)return
@@ -805,7 +805,7 @@ function petCat(cat){
  walk(cat.x+(me.x<cat.x?-38:38),cat.y+(cat.lift?24:4),()=>{
   if(cat.level!==floor||cat.path.length||cat.toy||Math.hypot(cat.x-me.x,cat.y-me.y)>70)return
   me.flip=cat.x<me.x;me.back=false;cat.purr=t+5000;restCat(cat,7000)
-  msg.textContent=cat.label[0].toUpperCase()+cat.label.slice(1)+' purrs.'
+  msg.textContent=cat.label+' purrs.'
  })
 }
 function catAt(x,y){
@@ -869,8 +869,9 @@ function draw(time){
  if(parcel)drawTube()
  drawSignals()
  const placed=[];for(const a of visible)speech(a,placed)
- if(hover){
-  const [name,x,y,w]=hover,a=x+w/2,b=Math.max(28,y-4),width=name.length*10+28
+ if(hover&&(!hover.label||hover.level===floor)){
+  // A cat's name tag follows it around.
+  const [name,x,y,w]=hover.label?[hover.label,hover.x-22,hover.y-hover.lift-40,44]:hover,a=x+w/2,b=Math.max(28,y-4),width=name.length*10+28
   r(a-width/2,b-24,width,26,ink);r(a-width/2,b,width,2,ice);text(name,a,b-6,ice,16)
  }
  requestAnimationFrame(draw)
