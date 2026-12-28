@@ -615,17 +615,20 @@ tubeLimit=quiet;const before=S.mail.length;post('Gemini');assert.equal(calls.len
 office()("openTube('Claude');assert(!pop.innerHTML.includes('Replies allowed'))")
 // The cats visit both floors and the tree, stay on walkable floor, and never join the staff.
 office()(`{
- const seen=cats.map(()=>new Set()),far=cats.map(()=>0),naps=new Set(),perched=new Set()
+ const seen=cats.map(()=>new Set()),far=cats.map(()=>0),naps=new Set(),perched=new Set(),beds=new Set()
  const from=cats.map(a=>[a.x,a.y]),ok=a=>{const k=Math.floor(a.x/cell)+Math.floor(a.y/cell)*cols;return [0,1,-1,cols,-cols].some(d=>reach[a.level][k+d])}
  assert(cats.every(ok)&&reach[0][Math.floor(tree.front[0]/cell)+Math.floor(tree.front[1]/cell)*cols])
+ assert(walkable(...catBed.front,0))
  const run=()=>{t+=50;catFrame(6);cats.forEach(a=>assert(a.lift?a.level===tree.level&&!a.path.length:ok(a),'A cat left the floor at '+[a.level,a.x,a.y,a.goal]))}
  for(let i=0;i<40000;i++){
   run()
+  assert(cats.filter(a=>a.lift&&a.spot===catBed).length<2)
   cats.forEach((a,k)=>{
+   if(a.lift&&a.spot===catBed)beds.add(k)
    seen[k].add(a.level);if(a.lift)perched.add(k);far[k]=Math.max(far[k],Math.hypot(a.x-from[k][0],a.y-from[k][1]));naps.add(a.nap)
   })
  }
- assert(seen.every(s=>s.size===2)&&far.every(d=>d>200)&&naps.size===2&&perched.size===2)
+ assert(seen.every(s=>s.size===2)&&far.every(d=>d>200)&&naps.size===2&&perched.size===2&&beds.size===2)
  assert(!team.some(a=>cats.includes(a)))
  // Off the stairs, a cat always heads somewhere on the new floor instead of straight back.
  for(let i=0;i<60;i++){
@@ -647,6 +650,11 @@ office()(`{
  moves['Pet Buckets']();assert(!cat.purr||cat.purr<t)
  for(let i=0;i<600&&me.path.length;i++){step(me,3);run()}
  assert(cat.purr>t&&!cat.path.length&&Math.hypot(me.x-cat.x,me.y-cat.y)<40)
+ // A cat in the bed on the side desk can be petted there and hops down in front of it to play.
+ Object.assign(cat,{x:catBed.x,y:catBed.y,lift:catBed.lift,spot:catBed,level:0,path:[],nap:true,purr:0,next:1e9});assert.equal(catAt(catBed.x,catBed.y-catBed.lift-10),cat)
+ petCat(cat);for(let i=0;i<900&&me.path.length;i++){step(me,3);run()}
+ assert(cat.purr>t&&cat.lift);playWithCat(cat);assert(!cat.lift&&Math.hypot(cat.x-catBed.front[0],cat.y-catBed.front[1])<12)
+ Object.assign(cat,{x:600,y:480,path:[],toy:null,purr:0,next:1e9})
  // Five throws, then it settles down again.
  moves['Play with Buckets']();let throws=new Set(),n=0
  while(cat.toy&&n++<20000){throws.add(cat.toy.left);run();if(cat.toy)assert(cat.toy.x>0)}
@@ -656,7 +664,7 @@ office()(`{
  for(let i=0;i<2000&&!cat.path.length;i++)run()
  assert(cat.path.length&&!cat.purr)
 }`)
-console.log('Passed: both cats wander both floors, use the tree, stay on walkable floor, and can be petted and played with.')
+console.log('Passed: both cats wander both floors, use the tree and the bed, stay on walkable floor, and can be petted and played with.')
 // Read tubes leave the list after 30 minutes, but stay saved and can be shown again.
 office()(`
 S.mail.length=0;S.mail.push(['Zach','Old note','Claude',true],['Zach','Fresh note','Claude',false],['Zach','Unread note','Claude',false])
