@@ -372,18 +372,20 @@ assert.deepEqual(odds,[880,100,20]);assert.deepEqual([0,.99].map(p=>rollCats(.1,
 {const tabby=art.CatTabby;delete art.CatTabby;assert.equal(rollCats(.01).length,0);assert.equal(rollCats(.1).length,1);assert.equal(rollCats(.121).length,0);art.CatTabby=tabby}
 // The large sheets: every frame drawn is inside its sheet, walking uses the row for its direction, and everything that waits is shown.
 {
- const old=c.drawImage,big={ZachBig:[320,4],CatBlackBig:[192,3],CatTabbyBig:[192,3]};let seen
+ const old=c.drawImage,big={ZachBig:[320,4],CatBlackBig:[192,3],CatTabbyBig:[192,3]};let seen,order
  for(const [name,[cut,rows]] of Object.entries(big))art[name]={name,cut,width:cut*4,height:cut*rows}
  for(const n of ['Zach','CatBlack','CatTabby'])art[n]={small:n,width:1024,height:640}
  // The floor underneath is still painted with small sprites, so only the enlarged ones count.
  c.drawImage=(img,x,y,w,h,left,top,wide)=>{if(ride?.step!=='travel')return
-  if(img.cut){assert(w===img.cut&&h===w&&x>=0&&y>=0&&x+w<=img.width&&y+h<=img.height);seen.add([img.name,y/w,x/w].join())}
+  if(img.cut){assert(w===img.cut&&h===w&&x>=0&&y>=0&&x+w<=img.width&&y+h<=img.height);seen.add([img.name,y/w,x/w].join());order.push(img.name)}
   if(img.small&&wide>=180)seen.add(img.small)}
  const all=(name,...rows)=>rows.flatMap(r=>[0,1,2,3].map(k=>[name,r,k].join()))
  for(const f of [1,0]){
   if(floor===f)switchFloor()
-  seen=new Set();press(2);play(()=>!ride);landed(f)
+  seen=new Set();order=[];press(2);play(()=>!ride);landed(f)
   assert.deepEqual([...seen].sort(),(way==='Elevator'?[...all('ZachBig',2,3),...all('CatBlackBig',2),...all('CatTabbyBig',2)]:Object.keys(big).flatMap(n=>all(n,f?0:1))).sort())
+  // On the stairs, whoever is lower is painted last.
+  if(way==='Stairs')assert.deepEqual(order.slice(0,3),f?['CatTabbyBig','CatBlackBig','ZachBig']:['ZachBig','CatBlackBig','CatTabbyBig'])
  }
  // Without them the small sheets are enlarged as before.
  for(const n in big)delete art[n]

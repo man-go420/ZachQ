@@ -486,9 +486,10 @@ function paintFlight(deep){
  const d=280+deep*1330,[x,y]=along(d),col=n=>Math.floor((down?n:3000-n)/47)
  const left=Math.round(Math.max(0,Math.min(688,x-672))),top=Math.round(Math.max(0,Math.min(img.height*scale-756,y-480)))
  c.drawImage(img,left/scale,top/scale,1344/scale,756/scale,0,0,1344,756)
- // The cats trot behind.
- ride.cats.forEach((cat,i)=>{const [a,b]=along(d+(down?-1:1)*(150+i*110));paintBigCat(cat,a-left,b-top+4,col(d*1.6+i*60),!down)})
- paintBigZach(x-left,y-top,col(d),!down)
+ // The cats trot behind. Whoever is lower on the stairs is in front, so that is the last one painted.
+ const line=[()=>paintBigZach(x-left,y-top,col(d),!down),
+  ...ride.cats.map((cat,i)=>()=>{const [a,b]=along(d+(down?-1:1)*(150+i*150));paintBigCat(cat,a-left,b-top+4,col(d*1.6+i*60),!down)})]
+ for(const paint of down?line.reverse():line)paint()
 }
 const cell=6,cols=224,rows=126
 function inside(shape,x,y){
