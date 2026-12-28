@@ -278,3 +278,19 @@ for(const name of ['claude','gemini','codex','future-2']){
  assert.equal(S.mail[0][0],({gemini:'Gemini',claude:'Claude',codex:'Codex'})[name]||'Zach')
 }
 `)
+office()(`
+assert.equal(parseOwner('[Gemini] Test the board'),'gemini')
+assert.equal(parseOwner('[Studio-2] Review changes'),'studio-2')
+assert.equal(parseOwner('['+'a'.repeat(31)+'] Test'),'a'.repeat(31))
+for(const title of ['[codex]','[codex]    ','[bad name] work','[ab]work',' [x] bad','[1test] do','[<tag>] work','['+'a'.repeat(32)+'] x',null,{},5]){
+ assert.equal(parseOwner(title),null)
+ assert.equal(issueOwnerButton(title),'')
+}
+assert(issueOwnerButton('[Claude] Review').includes('Prepare for claude'))
+$('#ticket').value='1'
+$('#assignment').select=()=>{}
+selectIssueOwner({dataset:{owner:'gemini'}})
+assert.equal($('#command').textContent,'node team.cjs run gemini 1')
+assert.equal(S.mail.length,0)
+`)
+console.log('Passed: issue owner parsing and reviewed selection without automatic sends.')
