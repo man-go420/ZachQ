@@ -96,7 +96,7 @@ Use a real absolute executable path and fixed argument strings. The runner appen
 
 ## Running the office
 
-A single-player pixel office for managing local Codex tasks. Click to walk and right-click desks for actions. Start with Node.js LTS and run `node server.cjs` (or Start.cmd on Windows). Open http://127.0.0.1:47823 on the same machine. Standalone index.html supports offline office play.
+A single-player pixel office for managing local Codex tasks. Click any open floor to walk there, in every room on both floors. Click furniture to open that room, and right-click desks for actions. An assistant sits in its cubicle while it has a tube to answer or a task to do, and leaves when it is finished. Everyone uses the break room upstairs. Start with Node.js LTS and run `node server.cjs` (or Start.cmd on Windows). Open http://127.0.0.1:47823 on the same machine. Standalone index.html supports offline office play.
 
 See [setup and warehouse instructions](README.txt) and the [visual reference guide](assets/README.md).
 Run `node test.cjs` for offline logic checks. The test uses a simulated canvas and folder. Never expose the local terminal service publicly.

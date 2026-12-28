@@ -2,9 +2,11 @@
 const LivingOffice=(()=>{
  const interval=30000
  const names=['Codex','Gemini','Claude','Guest 1','Guest 2','Guest 3']
- const desks=[16,15,17,5,3,11]
+ // Cubicle seats, and the spots each one drifts between when there is nothing to do.
+ const desks=[24,25,26,19,20,21]
+ const idle=[[27,28],[29,30],[31,32],[22,23],[24,25],[26,27]]
  const actions={
-  desk:['At the desk','One more pass.'],coffee:['Coffee break','Is this pot from yesterday?'],
+  desk:['At the desk','One more pass.'],idle:['Stretching their legs','Nothing on my desk.'],coffee:['Coffee break','Is this pot from yesterday?'],
   reading:['Reading the docs','Found the missing page.'],practice:['Practicing tests','Trying a smaller example.'],
   gallery:['Visiting the showroom','Look at that suspension!'],planning:['Sketching ideas','What if we moved this?'],
   games:['Playing a puzzle','One move left.'],arcade:['Playing the arcade','My last quarter. Probably.'],
@@ -20,13 +22,15 @@ const LivingOffice=(()=>{
   ['arcade','hoops','coffee','build','board']
  ]
  const stations=[{practice:14,reading:2,coffee:1,games:0,gallery:10,planning:3},
-                 {hoops:16,arcade:17,build:18,board:12,coffee:6}]
+                 {hoops:16,arcade:17,build:18,board:12,coffee:[22,0]}]
  const jokes=['the haunted printer','the bottomless mug','the forbidden tab','the forklift license','the mystery pallet','the last quarter']
  function create(now=Date.now()){
   return {tick:Math.floor(now/interval)-1,plans:[],pairs:{},events:[],breaks:0,chats:0,practice:0}
  }
- function assign(s,i,key,node,line=actions[key][1]){
-  s.plans[i]={key,node,line}
+ // A place is a spot on the person's own floor, or a spot and the floor it is on.
+ function assign(s,i,key,place,line=actions[key][1]){
+  const [node,floor=Math.floor(i/3)]=[place].flat()
+  s.plans[i]={key,node,floor,line}
  }
  function remember(s,text){
   s.events.unshift({at:s.tick*interval,text})
@@ -54,32 +58,32 @@ const LivingOffice=(()=>{
   s.tick=Math.max(s.tick,until-7*86400000/interval)
   while(s.tick<until){
    const k=++s.tick,h=new Date(k*interval).getHours(),used=[new Set(),new Set()]
-   for(let i=0;i<6;i++)assign(s,i,i===0&&busy?'work':'desk',desks[i])
+   for(let i=0;i<6;i++)i===0&&busy?assign(s,i,'work',desks[i]):assign(s,i,'idle',idle[i][Math.floor((k+i)/3)%2])
    for(let f=0;f<2;f++){
     if(k%4===f*2)meet(s,f,Math.floor(k/4),busy)
     for(let i=f*3;i<f*3+3;i++)if(s.plans[i].key==='chat')used[f].add(s.plans[i].node)
     for(let j=0;j<3;j++){
      const i=f*3+(k+j)%3
-     if(s.plans[i].key!=='desk'||(k+i)%5===0)continue
+     if(s.plans[i].key!=='idle'||(k+i)%5===0)continue
      const pref=preferences[i],pick=(k+2*i+Math.floor(k/5))%(pref.length+2)
      let key=pick>=pref.length?pref[0]:pref[pick]
      if((h===8||h===15)&&j===0)key='coffee'
      if((h===12||h===20)&&j===1)key=f?'hoops':'games'
      if((h<6||h>=22)&&j===2)key=f?'arcade':'reading'
-     const node=stations[f][key]
-     if(used[f].has(node))continue
-     used[f].add(node);assign(s,i,key,node)
+     const place=stations[f][key]
+     if(used[f].has(place))continue
+     used[f].add(place);assign(s,i,key,place)
      if(['reading','practice','planning','build'].includes(key))s.practice++
      else s.breaks++
     }
    }
    if(k%4===1||k%4===3){
-    const i=s.plans.findIndex((p,i)=>Math.floor(i/3)===(k%4===1?0:1)&&p.key!=='desk'&&p.key!=='work')
+    const i=s.plans.findIndex((p,i)=>Math.floor(i/3)===(k%4===1?0:1)&&p.key!=='idle'&&p.key!=='work')
     if(i>=0)remember(s,names[i]+' · '+actions[s.plans[i].key][0])
    }
   }
   return true
  }
- return {names,desks,actions,interval,create,advance}
+ return {names,desks,idle,actions,interval,create,advance}
 })()
 if(typeof module!=='undefined')module.exports=LivingOffice
