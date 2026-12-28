@@ -15,7 +15,7 @@ node test.cjs
 .\Start.cmd
 ```
 
-For an existing HTTPS clone on main, stop the server, run `git pull --ff-only`, then restart it. Only one copy of the server should run. Keep your original saves. The live Git workflow needs a clone with history. Downloaded ZIPs support testing and preview.
+`Start.cmd` first brings in whatever was merged into main, lists what is new and opens the office. To update later, close the office window and open `Start.cmd` again. It leaves the folder alone if you changed files by hand, are on another branch or are offline, says so, and opens the version you have. If you start the office with `node server.cjs`, run `git pull --ff-only` yourself first. Only one copy of the server should run. Keep your original saves. The live Git workflow needs a clone with history. Downloaded ZIPs support testing and preview.
 
 ## Delegate from the game
 
@@ -33,7 +33,7 @@ Click the computer on the big desk in the boss's glass office, or open **Zach** 
 - **Mark ready** takes a pull request out of draft. It does not merge.
 - **Send message only** posts your words on the pull request, labelled as a message from Zach.
 
-Merges and messages also send an office tube to Claude and to the assistant who owns the branch. Codex tubes can be reviewed and sent to Codex from its desk. Claude and Gemini tubes are copied by hand. No AI starts on its own. After a merge, stop the server, run `git pull --ff-only` and start it again.
+Merges and messages also send an office tube to Claude and to the assistant who owns the branch. Codex tubes can be reviewed and sent to Codex from its desk. Claude and Gemini tubes are copied by hand. No AI starts on its own. After a merge, close the office window and open `Start.cmd` again to get the new version.
 
 ## Ask Pam what is going on
 
