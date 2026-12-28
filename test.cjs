@@ -231,6 +231,7 @@ for(let f=0;f<2;f++)for(const [x,y] of aisles[f]){
   step(a,4);const near=closest(a.x,a.y,f);assert(Math.hypot(near.x-a.x,near.y-a.y)<6,f+' '+a.x+' '+a.y);assert(Math.hypot(a.x-last[0],a.y-last[1])<4.01)
  }
 }
+for(const g of ground)for(const v of g.covers)assert(v.base.length>1&&v.base.every((p,i)=>!i||p[0]>v.base[i-1][0]))
 // A room opens from its furniture and can be walked into from its bare floor.
 cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756})
 const tap=(x,y)=>{active='';cv.onclick({preventDefault(){},clientX:x,clientY:y});while(me.path.length)step(me,10)}

@@ -248,7 +248,8 @@ function walkable(x,y,level=floor){return ground[level].areas.some(([edge,...hol
 // Every floor cell that can be reached from the stairs.
 const reach=ground.map((g,level)=>{
  const open=new Uint8Array(cols*rows),[x,y]=aisles[level][level?0:12],queue=[Math.floor(x/cell)+Math.floor(y/cell)*cols]
- const free=k=>walkable((k%cols+.5)*cell,(Math.floor(k/cols)+.5)*cell,level)
+ // The outermost columns stay closed, so a step sideways never wraps to the other edge.
+ const free=k=>k%cols>0&&k%cols<cols-1&&walkable((k%cols+.5)*cell,(Math.floor(k/cols)+.5)*cell,level)
  open[queue[0]]=1
  for(const k of queue)for(const n of [k-1,k+1,k-cols,k+cols])if(n>=0&&n<open.length&&!open[n]&&free(n)){open[n]=1;queue.push(n)}
  return open
@@ -279,6 +280,8 @@ function walk(a,b,cb,actor=me){
   if(cost[k]!==d)continue
   for(const [n,w] of [[k-1,5],[k+1,5],[k-cols,5],[k+cols,5],[k-cols-1,7],[k-cols+1,7],[k+cols-1,7],[k+cols+1,7]]){
    if(!open[n]||d+w>=cost[n])continue
+   // A diagonal step needs both corners beside it to be floor.
+   if(w===7){const side=n%cols-k%cols;if(!open[k+side]||!open[n-side])continue}
    cost[n]=d+w;next[n]=k;(buckets[d+w]??=[]).push(n)
   }
  }
@@ -401,17 +404,17 @@ function animateStaff(i,speed){
   a.returning=false
  }
  const mode=i===0?activity():'Desk'
- let goal=p.node,key=p.key,line=p.line
+ let goal=p.node,key=p.key,line=p.line,level=p.floor??a.home
  if(onTask(i)||a.returning||mode==='Coffee'){
-  key='work';line=''
+  key='work';line='';level=a.home
   goal=mode==='Coffee'&&!a.returning?1:life.desks[i]
- }else if(goal===life.desks[i]){key='idle';line='';goal=life.idle[i][0]}
+ }else if(goal===life.desks[i]){key='idle';line='';level=a.home;goal=life.idle[i][0]}
  a.mode=mode
- const level=key===p.key?p.floor??a.home:a.home
- if(a.seated&&goal!==a.goal){a.seated=0;if(art[(a.home?'Guest':a.name)+'Sit'])a.rise=t+250}
+ const moved=a.goal!==goal||a.goalLevel!==level
+ if(a.seated&&moved){a.seated=0;if(art[(a.home?'Guest':a.name)+'Sit'])a.rise=t+250}
  if(t<a.rise)return
- if(a.goal!==goal||a.key!==key||a.phrase!==line){
-  a.goal=goal;a.key=key;a.phrase=line;a.since=0
+ if(moved||a.key!==key||a.phrase!==line){
+  a.goal=goal;a.goalLevel=level;a.key=key;a.phrase=line;a.since=0
   if(!a.returning)a.until=0
   walk(...aisles[a.level][a.level===level?goal:stairs[a.level]],null,a)
  }
