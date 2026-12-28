@@ -35,4 +35,6 @@ Gemini drew the cats and their tree on 2026-12-28 for issue 32, and Claude cut t
 
 doors.webp holds the office doors, drawn by Gemini on 2026-12-28. The seven door areas listed in `doors` in index.html sit side by side, half open in the top row and fully open in the bottom row. The closed doors are part of office.webp, including the glass door Gemini added to the boss office. Without the sheet the doors stay shut.
 
+Gemini drew the elevator ride on 2026-12-28 for issue 52, and Claude cut it out. ElevatorShaft.webp is the cutaway of the building, 1008 × 1792, with an empty shaft in the middle. ElevatorCar.webp is the car seen from the front, and ElevatorGate.webp is the folding gate, flat and fully shut. The game slants the gate into the cage doorways listed in `lifts` in index.html. The cages themselves are part of office.webp and warehouse.webp. If any of the three is missing, the elevator changes floor at once.
+
 On 2026-12-28 Claude painted the old terminal out of the boss office in office.webp, at Zach's request, and drew a cat bed and a dish of kibble on that side desk. `catBed` in index.html places a napping cat in it. On the same day Claude also cleared the message tubes that were painted inside the pipes in office.webp, warehouse.webp and doors.webp. The pipes stay, so the only tubes in them are the ones the game sends.
