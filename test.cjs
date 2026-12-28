@@ -263,6 +263,47 @@ require('./team.cjs').board(async(bin,args)=>{
  assert.equal(bin,'gh');assert(args.includes('man-go420/ZachQ'))
  return {stdout:JSON.stringify([{number:1,title:args[0]}])}
 }).then(b=>{assert.equal(b.issues[0].title,'issue');assert.equal(b.pulls[0].title,'pr')})
+office()(`
+assert.equal(parseOwner('[Gemini] Test the board'),'gemini')
+assert.equal(parseOwner('[Studio-2] Review changes'),'studio-2')
+assert.equal(parseOwner('['+'a'.repeat(31)+'] Test'),'a'.repeat(31))
+for(const title of ['[]','[] work','[gemini','[gemini work','[gem ini] x','[1bot] x','[<img>] x','[gemini]   ','[codex]','[codex]    ','[bad name] work','[ab]work',' [x] bad','[1test] do','[<tag>] work','['+'a'.repeat(32)+'] x',null,{},5]){
+ assert.equal(parseOwner(title),null)
+ assert.equal(issueOwnerButton(title),'')
+}
+const parsed=title=>JSON.stringify(parseAssignment(title))
+for(const name of ['gemini','Gemini','GEMINI'])assert.equal(parsed('['+name+'] Review the office'),JSON.stringify({owner:'gemini',task:'Review the office'}))
+assert.equal(parsed('[future-1] Fix [the] board '),JSON.stringify({owner:'future-1',task:'Fix [the] board'}))
+assert.equal(parseAssignment('[gemini]   '),null)
+assert(issueOwnerButton('[Claude] Review').includes('Prepare for claude'))
+$('#ticket').value='1'
+$('#assignment').select=()=>{}
+selectIssueOwner({dataset:{owner:'gemini'}})
+assert.equal($('#command').textContent,'node team.cjs run gemini 1')
+assert.equal(S.mail.length,0)
+`)
+async function boardTest(){
+ const run=office()
+ run(`gitCall=async()=>({issues:[
+  {number:1,title:'[GEMINI] Review the office'},
+  {number:2,title:'Plain title'},
+  {number:3,title:'[<img>] test'},
+  {number:4,title:'[codex] Fix <script>'}
+ ],pulls:[{number:5,title:'[codex] Issue <b>',headRefName:'ai/codex/5'}]})`)
+ await run('readGitHub()')
+ run(`{
+ const html=$('#ghStatus').innerHTML
+ assert(html.includes('#1 <b>gemini</b> · Review the office</a>'))
+ assert(html.includes('#2 Plain title</a>'))
+ assert(html.includes('#3 [&lt;img&gt;] test</a>'))
+ assert(html.includes('#4 <b>codex</b> · Fix &lt;script&gt;</a>'))
+ assert(html.includes('#5 [codex] Issue &lt;b&gt;</a>'))
+ assert(!html.includes('<img>')&&!html.includes('<script>'))
+ }`)
+ console.log('Passed: board owners, titles without an owner and escaping.')
+}
+boardTest().catch(e=>{console.error(e);process.exitCode=1})
+console.log('Passed: issue owner parsing and reviewed selection without automatic sends.')
 require('./team-test.cjs')
 require('./pulls-test.cjs')
 const bossOffice=office()
@@ -313,19 +354,3 @@ for(const name of ['claude','gemini','codex','future-2']){
  assert.equal(S.mail[0][0],({gemini:'Gemini',claude:'Claude',codex:'Codex'})[name]||'Zach')
 }
 `)
-office()(`
-assert.equal(parseOwner('[Gemini] Test the board'),'gemini')
-assert.equal(parseOwner('[Studio-2] Review changes'),'studio-2')
-assert.equal(parseOwner('['+'a'.repeat(31)+'] Test'),'a'.repeat(31))
-for(const title of ['[codex]','[codex]    ','[bad name] work','[ab]work',' [x] bad','[1test] do','[<tag>] work','['+'a'.repeat(32)+'] x',null,{},5]){
- assert.equal(parseOwner(title),null)
- assert.equal(issueOwnerButton(title),'')
-}
-assert(issueOwnerButton('[Claude] Review').includes('Prepare for claude'))
-$('#ticket').value='1'
-$('#assignment').select=()=>{}
-selectIssueOwner({dataset:{owner:'gemini'}})
-assert.equal($('#command').textContent,'node team.cjs run gemini 1')
-assert.equal(S.mail.length,0)
-`)
-console.log('Passed: issue owner parsing and reviewed selection without automatic sends.')
