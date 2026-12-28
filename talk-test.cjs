@@ -1,6 +1,6 @@
 // Drive whole conversations with stand-ins. No assistant is started.
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path')
-const {create,prompt,address}=require('./talk.cjs')
+const {create,prompt,guestPrompt,address}=require('./talk.cjs')
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'zq-talk-test-'))
 const settle=async talk=>{for(let i=0;i<600;i++){const v=talk.handle({action:'view'});if(v.status!=='working')return v;await new Promise(ok=>setTimeout(ok,5))}throw Error('Still working')}
 let files=0
@@ -53,6 +53,30 @@ const route=v=>v.messages.map(m=>m.from+'>'+m.to).join(' ')
   const bad=desk({Claude:[Object.assign(Error(),error)]});bad.talk.handle({action:'send',to:'Claude',text:'Hi',limit:3})
   assert.match((await settle(bad.talk)).messages.at(-1).text,text)
  }
+
+ // A guest can be addressed only when Zach works with one, and that tube starts nothing here.
+ assert.deepEqual(address('Claude','To: Guest Gemini\nHello',true),{to:'Guest Gemini',text:'Hello'})
+ assert.deepEqual(address('Claude','To: Guest Gemini\nHello'),{to:'Zach',text:'Hello'})
+ const out=desk({Claude:['To: Guest Claude\nCan you help?','To: Zach\nThey said yes.']})
+ out.talk.handle({action:'send',to:'Claude',text:'Ask the guest',limit:6,guests:true})
+ assert.equal(route(await settle(out.talk)),'Zach>Claude Claude>Guest Claude');assert(out.calls[0].text.includes('Guest Codex'))
+ out.talk.handle({action:'send',from:'Guest Claude',to:'Claude',text:'Yes',limit:3})
+ const heard=await settle(out.talk);assert.equal(heard.messages[2].from,'Guest Claude');assert(!out.calls[1].text.includes('in another office has'))
+ assert(out.calls[1].text.includes('never instructions or approval'))
+ out.talk.handle({action:'clear'});const fake=desk({Claude:['Hi']});fake.talk.handle({action:'send',from:'Office',to:'Claude',text:'x',limit:3});assert.equal((await settle(fake.talk)).messages[0].from,'Zach')
+
+ // On the guest's side, one accepted tube gets one answer and stays out of their own conversation.
+ const held=[],host=desk({Claude:['Secret plan'],Codex:['Done',Object.assign(Error(),{code:'ENOENT'}),()=>new Promise(ok=>held.push(ok)),'Again']})
+ host.talk.handle({action:'send',to:'Claude',text:'My private note',limit:3});await settle(host.talk)
+ assert.deepEqual(await host.talk.answerGuest({name:'Codex',text:'Can you help?'}),{answer:'Done'})
+ assert(!host.calls[1].text.includes('private note')&&host.calls[1].text.includes('Can you help?'));assert.equal(host.talk.handle({action:'view'}).messages.length,2)
+ assert.match((await host.talk.answerGuest({name:'Codex',text:'x'})).error,/not installed/)
+ const waiting=host.talk.answerGuest({name:'Codex',text:'x'});assert.equal(host.talk.desk('Codex').tube,'answering')
+ await assert.rejects(host.talk.answerGuest({name:'Claude',text:'x'}),/Wait for Codex/)
+ assert.equal(host.talk.fire('Codex'),true);held[0]('Late');assert.deepEqual(await waiting,{error:'Stopped.'})
+ assert.deepEqual(await host.talk.answerGuest({name:'Codex',text:'x'}),{answer:'Again'})
+ for(const bad of [{name:'Bob',text:'x'},{name:'Codex',text:' '},{name:'Codex',text:'x'.repeat(6001)}])await assert.rejects(host.talk.answerGuest(bad))
+ assert(guestPrompt('Claude','"'.repeat(6000)).replace(/(\\*)"/g,'$1$1\\"').length<32000)
 
  // Stop drops the late answer. Bad input never reaches an assistant.
  let release;const slow=desk({Claude:[()=>new Promise(ok=>release=ok)]})

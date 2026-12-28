@@ -99,6 +99,7 @@ try{let raw='';req.setEncoding('utf8');for await(let s of req){raw+=s;if(raw.len
 let d=JSON.parse(raw)
 if(req.url==='/relay')return res.end(JSON.stringify(await require('./relay.cjs').probe(d,[exe,...prefix])))
 if(req.url==='/talk')return res.end(JSON.stringify(talk.handle(d)))
+if(req.url==='/guest')return res.end(JSON.stringify(await talk.answerGuest(d)))
 if(req.url==='/usage')return res.end(JSON.stringify(await usage.check(d.name,d.again===true)))
 if(req.url==='/desk')return res.end(JSON.stringify(await desk(d)))
 if(req.url==='/github'){const known=names.find(n=>n.toLowerCase()===d.agent);d.effort=known?talk.desk(known).effort:'';try{return res.end(JSON.stringify(await require('./team.cjs').github(d)))}catch{res.writeHead(503);return res.end('GitHub unavailable')}}
