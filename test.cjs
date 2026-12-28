@@ -312,6 +312,21 @@ settle();assert.equal(seats(),'')
 line={...line,status:'working',queue:['Gemini','Claude'],current:'Gemini'};settle();assert.equal(seats(),'Gemini,Claude')
 assert.deepEqual([team[1].x,team[1].y],aisles[0][life.desks[1]])
 line={...line,queue:['Claude'],current:'Claude'};settle();assert.equal(seats(),'Claude')
+// Nobody gets up while tubes are waiting: not when the line is paused, nor while the others still answer.
+line={...line,status:'paused',current:'',queue:['Codex','Claude']};settle();assert.equal(seats(),'Codex,Claude')
+state.status='Coffee break';settle();assert.equal(seats(),'Codex,Claude');state.status='Complete'
+line={...line,status:'working',messages:[{id:1,from:'Zach',to:'Everyone',text:'Hi'}],queue:['Codex','Gemini','Claude'],current:'Codex'};settle();assert.equal(seats(),'Codex,Gemini,Claude')
+line={...line,messages:[...line.messages,{id:2,from:'Codex',to:'Zach',text:'Hi'}],queue:['Claude'],current:'Claude'};settle();assert.equal(seats(),'Codex,Gemini,Claude')
+line={...line,status:'paused',current:''};settle();assert.equal(seats(),'Codex,Gemini,Claude')
+parcel=null;pendingTubes.length=0;line={...line,status:'idle',queue:[],current:''};routeTube(stops.Claude,stops.Zach);settle();assert.equal(seats(),'Claude')
+parcel=null;settle();assert.equal(seats(),'')
+// Someone still on the way to the desk carries on when the others are not done yet.
+line={...line,status:'working',messages:[{id:1,from:'Zach',to:'Everyone',text:'Hi'}],queue:['Codex','Claude'],current:'Codex'};for(let i=0;i<6;i++)animateStaff(i,4)
+assert(!team[0].seated);line={...line,queue:['Claude'],current:'Claude'};settle();assert(seats().startsWith('Codex'))
+line={...line,status:'idle',queue:[],current:''};settle();assert.equal(seats(),'')
+// A tube to one assistant leaves the others free.
+line={...line,status:'working',messages:[...line.messages,{id:3,from:'Zach',to:'Gemini',text:'You'}],queue:['Gemini'],current:'Gemini'};settle();assert.equal(seats(),'Gemini')
+line.messages=[]
 line={...line,status:'idle',queue:[],current:''};state.busy=true;settle();assert.equal(seats(),'Codex')
 state.busy=false;cards.push({stage:'accept',tube:'Codex'});settle();assert.equal(seats(),'Guest 1')
 cards.at(-1).stage='result';settle();assert.equal(seats(),'')
@@ -612,7 +627,8 @@ require('./relay-test.cjs')
 require('./pam-test.cjs')
 require('./talk-test.cjs')
 require('./desk-test.cjs')
-require('./update-test.cjs')
+// In its own process: the long game checks below would hold up its network check until that times out.
+require('node:child_process').execFileSync(process.execPath,[require.resolve('./update-test.cjs')],{stdio:'inherit',timeout:60000})
 // The server sends only listed pictures, so a new one must be added there too. The offline copy has its own list.
 {const fs=require('node:fs'),read=f=>fs.readFileSync(require('node:path').join(__dirname,f),'utf8'),served=RegExp(/GET'&&\/(\^\\\/assets.*?)\/\.test/.exec(read('server.cjs'))[1]),bundled=read('build-standalone.cjs')
 for(const f of fs.readdirSync(require('node:path').join(__dirname,'assets')).filter(f=>f.endsWith('.webp')&&!['crew.webp','mail.webp'].includes(f)))assert(served.test('/assets/'+f)&&bundled.includes("'"+f.slice(0,-5)+"'"),f+' is not served')}
@@ -669,8 +685,9 @@ office()(`{
  assert(cats.every(ok)&&reach[0][Math.floor(tree.front[0]/cell)+Math.floor(tree.front[1]/cell)*cols])
  assert(walkable(...catBed.front,0))
  const run=()=>{t+=50;catFrame(6);cats.forEach(a=>assert(a.lift?a.level===tree.level&&!a.path.length:ok(a),'A cat left the floor at '+[a.level,a.x,a.y,a.goal]))}
- // It is random when each cat finds the bed, so give them longer if one has not been there yet.
- for(let i=0;i<40000||beds.size<2&&i<400000;i++){
+ // The cats choose at random, so give them as long as they need to have done everything once.
+ const done=()=>seen.every(s=>s.size===2)&&far.every(d=>d>200)&&naps.size===2&&perched.size===2&&beds.size===2
+ for(let i=0;i<40000||!done()&&i<600000;i++){
   run()
   assert(cats.filter(a=>a.lift&&a.spot===catBed).length<2)
   cats.forEach((a,k)=>{
@@ -678,7 +695,7 @@ office()(`{
    seen[k].add(a.level);if(a.lift)perched.add(k);far[k]=Math.max(far[k],Math.hypot(a.x-from[k][0],a.y-from[k][1]));naps.add(a.nap)
   })
  }
- assert(seen.every(s=>s.size===2)&&far.every(d=>d>200)&&naps.size===2&&perched.size===2&&beds.size===2)
+ assert(done())
  assert(!team.some(a=>cats.includes(a)))
  // Off the stairs, a cat always heads somewhere on the new floor instead of straight back.
  for(let i=0;i<60;i++){
