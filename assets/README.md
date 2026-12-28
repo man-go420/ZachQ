@@ -1,6 +1,6 @@
 # ZachQ visual references
 
-Keep the original 1344 × 756 images intact. All game hit regions use top-left reference pixels. The office and warehouse are floor backdrops. The foreground warehouse worktable is reserved. Three other desks are contractor stations. The cyan whiteboard is on the east face of the right-hand station.
+Keep the 1344 × 756 size and layout. All game hit regions use top-left reference pixels. The office and warehouse are floor backdrops. Gemini removed the painted people and floor markers on 2026-12-28, and only those spots differ from the source images. Walls, desks and doors must stay where they are, because `ground` in index.html holds the walkable floor and what hides people in the same pixels. The foreground warehouse worktable is reserved. Three other desks are contractor stations. The cyan whiteboard is on the east face of the right-hand station.
 
 | File | Source | Purpose |
 |---|---|---|
@@ -23,3 +23,5 @@ The original crew and mail boards are references only. The live office uses the 
 - build.webp from IMG_3567.webp
 - priority.webp from IMG_3568.webp
 - Zach.webp from IMG_3569.webp
+
+Optional sitting sheets are named CodexSit.webp, GeminiSit.webp, ClaudeSit.webp and GuestSit.webp. Each is 512 × 128 with one row of four frames: half seated, then three frames of typing. The chair base centre is at (64,116). Without a sheet the assistant stands at the seat.
