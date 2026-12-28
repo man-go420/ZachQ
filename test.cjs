@@ -334,12 +334,12 @@ for(const f of [1,0]){press();assert.equal(play(()=>!ride),'in,shut,travel,open,
 // The floor changes only while the shaft covers the screen, and the gate stays shut meanwhile.
 press();play(()=>floor===1);assert.equal(ride.step,'travel');assert.equal(gateShut(),1);play(()=>!ride);landed(1);switchFloor()
 // A click, the floor button or a walk at any step ends on the other floor, never in the cage.
-for(const step of ['in','shut','travel','open','out'])for(const stop of [()=>click(600,672),switchFloor,()=>strike('Pam','Bonk',()=>{}),()=>walk(600,672)]){
+for(const step of ['in','shut','travel','open','out'])for(const stop of [()=>click(600,672),switchFloor,()=>strike('Pam','Bonk',()=>{}),()=>walk(600,672),rideLift]){
  if(floor)switchFloor()
  press();play(()=>ride?.step===step)
  if(String(stop).includes('strike'))team.push({name:'Pam',level:-1})
  stop();assert.equal(ride,null);assert.equal(floor,1)
- if(!String(stop).includes('walk'))landed(1);else me.path=[]
+ landed(1)
  if(team.at(-1).name==='Pam')team.pop()
 }
 // Fewer animations: no ride.

@@ -307,16 +307,18 @@ const lifts=[
 const rideTime={shut:450,travel:4600,open:450}
 let ride=null
 function rideLift(){
+ if(ride)return endRide()
  const calm=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches
  if(calm||!art.ElevatorShaft||!art.ElevatorCar||!art.ElevatorGate)return switchFloor()
- menu.hidden=true;hover=null;after=null;me.move=null
+ menu.hidden=true;hover=null;after=null;me.move?.land?.();me.move=null
  ride={step:'in',at:t,to:1-floor};me.path=lifts[floor].path.map(p=>[...p])
  msg.textContent='Going '+(ride.to?'down':'up')+' · click to skip the ride'
 }
 // Zach may be anywhere on the way. Put him on open floor on the other side.
 function endRide(){
+ if(!ride)return
  const {to}=ride
- ride=null
+ ride=null;hover=null;after=null
  if(floor!==to)switchFloor()
  const {x,y}=closest(...lifts[to].path[0],to)
  Object.assign(me,{x,y,path:[]})
@@ -413,7 +415,8 @@ function clear([a,b],[x,y],level){
  return true
 }
 function walk(a,b,cb,actor=me){
- if(ride&&actor===me)endRide()
+ // The spot was picked on the floor the ride is leaving, so only end the ride.
+ if(ride&&actor===me)return endRide()
  const level=actor.level??floor,start=closest(actor.x,actor.y,level),end=closest(a,b,level),open=reach[level]
  // Search out from the destination. Straight steps cost 5 and diagonal steps 7.
  const cost=new Int32Array(open.length).fill(1e9),next=new Int32Array(open.length).fill(-1),buckets=[[end.k]]
