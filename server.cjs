@@ -68,7 +68,7 @@ status='Stopping'}
 async function desk({action,name,model,effort}){
  if(!names.includes(name))throw Error('Unknown assistant')
  const agent=name.toLowerCase(),stopped=[],problems=[]
- if(action==='elbow')talk.elbow(name,await models.check(name,{model,effort}))
+ if(action==='pick')talk.pick(name,await models.check(name,{model,effort}))
  else if(action==='fire'){
   if(talk.fire(name))stopped.push('its tube reply')
   try{if(name==='Codex'&&job){stop();stopped.push('its task')}}catch{problems.push('The Codex task did not stop.')}

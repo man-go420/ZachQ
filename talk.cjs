@@ -41,7 +41,7 @@ function reason(name,e){
  if(/usage limit|quota|rate limit|resource.?exhausted/i.test(said))return 'It is out of usage for now.'
  if(/log(ged)?[ -]?in|sign(ed)?[ -]?in|unauthori[sz]ed|authenticat/i.test(said))return `Sign in by running ${tool} in a terminal, then try again.`
  if(/effort/i.test(said))return `Its model does not offer that speed. Elbow ${name} and pick Normal.`
- if(/model/i.test(said))return `That model may not be available. Elbow ${name} and pick another.`
+ if(/model/i.test(said))return `That model may not be available. Kick ${name} and pick another.`
  return `The ${tool} command failed. Run it in a terminal to see why.`
 }
 function endProcess(child,leaving){
@@ -134,8 +134,8 @@ function create({codex=['codex'],file=path.join(__dirname,'.zq-talk.json'),execu
   state.picks[name]={model,effort:effort||''}
  }
  // A reply already under way keeps the model and speed it started with.
- function elbow(name,pick){
-  setPick(name,pick)
+ function pick(name,chosen){
+  setPick(name,chosen)
   save()
  }
  // Stops one assistant. The others carry on, and it gets no more tubes until the next launch.
@@ -176,6 +176,6 @@ function create({codex=['codex'],file=path.join(__dirname,'.zq-talk.json'),execu
   }else if(d.action!=='view')throw Error('Unknown operation')
   return view()
  }
- return {handle,elbow,fire,desk,close(){if(state.status==='working')halt('Stopped.',true)}}
+ return {handle,pick,fire,desk,close(){if(state.status==='working')halt('Stopped.',true)}}
 }
 module.exports={create,prompt,address,endProcess}

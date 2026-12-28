@@ -54,7 +54,7 @@ function create({codex=['codex'],read=name=>query(name,codex),now=Date.now}={}){
     const answer={models,efforts:name==='Gemini'?known(models.flatMap(m=>m.efforts)):efforts,error:''}
     kept[name]={at:now(),answer}
     return answer
-   }catch(e){return {models:[],efforts,error:e.message}}
+   }catch(e){return {models:[],efforts,error:e instanceof TypeError?name+' listed its models in a form the office does not know yet.':e.message}}
    finally{delete pending[name]}
   })()
  }
@@ -63,7 +63,7 @@ function create({codex=['codex'],read=name=>query(name,codex),now=Date.now}={}){
   pickArgs(name,{model,effort})
   if(!model)return {model,effort}
   const found=(await list(name)).models.find(m=>m.id===model)
-  if(!found)throw Error('That model is not on the list right now. Open Elbow again.')
+  if(!found)throw Error('That model is not on the list right now. Kick again to pick another.')
   if(effort?!found.efforts.includes(effort):found.needsSpeed)throw Error('Pick a speed that this model offers.')
   return {model,effort}
  }

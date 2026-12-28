@@ -553,9 +553,9 @@ function workList(d){
 function openDesk(n){
  const serial=++deskSerial,live=()=>serial===deskSerial&&!menu.hidden
  const add=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el}
- const box=add('div',''),numbers=add('div','Checking usage…'),again=add('button','Check usage again'),elbow=add('button','Elbow'),fire=add('button','Fire')
- box.id='desk';box.append(add('h3',n),numbers);menu.prepend(box);menu.append(elbow,fire,again)
- elbow.disabled=fire.disabled=again.disabled=true
+ const box=add('div',''),numbers=add('div','Checking usage…'),again=add('button','Check usage again'),elbow=add('button','Elbow'),kick=add('button','Kick'),fire=add('button','Fire')
+ box.id='desk';box.append(add('h3',n),numbers);menu.prepend(box);menu.append(elbow,kick,fire,again)
+ elbow.disabled=kick.disabled=fire.disabled=again.disabled=true
  const problem=e=>{msg.textContent=e.message}
  async function readUsage(fresh){
   again.disabled=true
@@ -566,8 +566,9 @@ function openDesk(n){
  function show(d){
   if(!live())return
   const work=workList(d)
-  elbow.textContent='Elbow · '+(d.model||'default model')+', '+speeds[d.effort]
-  elbow.disabled=false
+  elbow.textContent='Elbow · speed: '+speeds[d.effort]
+  kick.textContent='Kick · model: '+(d.model||'Default')
+  elbow.disabled=kick.disabled=false
   fire.textContent=work.length?'Fire · stop '+work.join(' and '):'Fire · nothing to stop'
   fire.disabled=!work.length
   fire.onclick=()=>{
@@ -577,50 +578,59 @@ function openDesk(n){
   if(d.problem)msg.textContent=d.problem
   placeMenu()
  }
- elbow.onclick=()=>{menu.hidden=true;panel('Elbow',n)}
+ for(const [kind,button] of [['Elbow',elbow],['Kick',kick]])button.onclick=()=>{menu.hidden=true;panel(kind,n)}
  again.onclick=()=>readUsage(true)
  readUsage(false)
  deskCall('desk',{action:'view',name:n}).then(show,problem)
 }
-// Elbow lets Zach pick from what the assistant's own tool offers on this computer.
-function elbowView(n){
- return '<p>Applies to '+n+'’s next reply or launch. Work already running keeps going as it started.</p><div id="picker" data-agent="'+n+'">Checking which models '+n+' has…</div>'
+// Elbow changes the speed and Kick changes the model, from what the assistant's own tool offers on this computer.
+function pickView(n){
+ return '<p>Applies to '+n+'’s next reply or launch. Work already running keeps going as it started.</p><div id="picker">Checking what '+n+' offers…</div>'
 }
-async function openElbow(n){
+async function openPick(kind,n){
  choices=null
  const box=$('#picker')
  try{
   const [list,now]=await Promise.all([deskCall('models',{name:n}),deskCall('desk',{action:'view',name:n})])
-  if($('#picker')!==box||active!=='Elbow')return
-  choices={name:n,...list}
-  // A model saved earlier may have left the list. Show it, so that saving does not change it silently.
-  if(now.model&&!list.models.some(m=>m.id===now.model))choices.models=[...list.models,{id:now.model,label:now.model+' · no longer listed',about:'',efforts:null}]
-  box.innerHTML=(list.error?'<p role="status">'+esc(list.error)+' You can still change the speed.</p>':'')+
-   '<label>Model <select id="pickModel" onchange="pickSpeeds()"><option value="">Default · '+esc(n)+'’s own setting</option>'+choices.models.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.label)+'</option>').join('')+'</select></label><p id="pickAbout"></p>'+
-   '<label>Speed <select id="pickSpeed"></select></label><p><small>Faster means less thinking. Slower speeds and bigger models use more of the plan.</small></p><nav><button class="go" id="pickSave" onclick="saveElbow()">Elbow '+esc(n)+'</button></nav>'
-  $('#pickModel').value=now.model;pickSpeeds(now.effort)
+  if($('#picker')!==box)return
+  choices={name:n,kind,now,...list}
+  // A model picked earlier may have left the list. Show it, so that saving does not change it silently.
+  if(now.model&&!list.models.some(m=>m.id===now.model))choices.models=[...list.models,{id:now.model,label:now.model+' · not on the list',about:'',efforts:null}]
+  const kick=kind==='Kick',about=modelNamed(now.model)
+  const items=kick?[['',"Default · its own setting"],...choices.models.map(m=>[m.id,m.label])]:speedsFor(about).map(e=>[e,speeds[e]+(e?'':' · its own setting')])
+  box.innerHTML=(list.error?'<p role="status">'+esc(list.error)+'</p>':'')+(kick?'':'<p>Model: '+esc(about?.label||'Default')+'</p>')+
+   '<label>'+(kick?'Model':'Speed')+' <select id="pick" onchange="pickNote()">'+items.map(([v,label])=>'<option value="'+esc(v)+'">'+esc(label)+'</option>').join('')+'</select></label><p id="pickAbout"></p><nav><button class="go" id="pickSave" onclick="savePick()">'+kind+' '+n+'</button></nav>'
+  $('#pick').value=kick?now.model:keepSpeed(about,now.effort);pickNote()
  }catch(e){if($('#picker')===box)box.textContent='The choices could not be loaded. Check that the office server is running.'}
 }
-function pickSpeeds(chosen=$('#pickSpeed').value){
- const model=choices.models.find(m=>m.id===$('#pickModel').value)
- const offered=[...(model?.needsSpeed?[]:['']),...(model?.efforts||choices.efforts)]
- $('#pickSpeed').innerHTML=offered.map(e=>'<option value="'+e+'">'+speeds[e]+(e?'':' · its own setting')+'</option>').join('')
- $('#pickSpeed').value=offered.includes(chosen)?chosen:offered.includes('')?'':offered.includes('medium')?'medium':offered[0]
- $('#pickAbout').textContent=model?.about||''
+const modelNamed=id=>choices.models.find(m=>m.id===id)
+const speedsFor=model=>[...(model?.needsSpeed?[]:['']),...(model?.efforts||choices.efforts)]
+// Each model has its own speeds. One that the new model lacks gives way to Normal, or to the middle.
+function keepSpeed(model,speed){
+ const offered=speedsFor(model)
+ return [speed,'','medium'].find(e=>offered.includes(e))??offered[0]
 }
-async function saveElbow(){
- const n=choices.name,button=$('#pickSave')
+function picked(){
+ const {kind,now}=choices,value=$('#pick').value
+ return kind==='Kick'?{model:value,effort:keepSpeed(modelNamed(value),now.effort)}:{model:now.model,effort:value}
+}
+function pickNote(){
+ const {kind,now}=choices,{model,effort}=picked()
+ $('#pickAbout').textContent=kind==='Elbow'?'Faster means less thinking. Slower speeds use more of the plan.':
+  [modelNamed(model)?.about,'Speed '+(effort===now.effort?'stays ':'changes to ')+speeds[effort]+'.'].filter(Boolean).join(' · ')
+}
+async function savePick(){
+ const {name,kind}=choices,button=$('#pickSave')
  button.disabled=true
  try{
-  const d=await deskCall('desk',{action:'elbow',name:n,model:$('#pickModel').value,effort:$('#pickSpeed').value})
-  pop.close();elbowed(n,d)
+  const d=await deskCall('desk',{action:'pick',name,...picked()})
+  pop.close();picksChanged(kind,name,d)
  }catch(e){button.disabled=false;warehouseError(e)}
 }
-function elbowed(n,{model,effort}){
+function picksChanged(kind,n,{model,effort}){
  if(n==='Codex'){S.effort=effort||'medium';S.model=model;save()}
- const actor=team.find(a=>a.name===n)
  bonk=n;setTimeout(()=>bonk='',350)
- say(actor,effort==='low'?'Ow! Picking it up.':effort?'Ow! Taking my time.':'Ow! Got it.')
+ say(team.find(a=>a.name===n),kind==='Kick'?'Hey! New brain, same desk.':{low:'Ow! Picking it up.',"":'Ow! Back to normal.'}[effort]||'Ow! Taking my time.')
  msg.textContent=n+' · '+(model||'default model')+', '+speeds[effort]+' from the next reply or launch.'
 }
 async function fireAgent(n){
@@ -1674,7 +1684,7 @@ else if(n==='Task')h='<input type=hidden id=taskId value="'+esc(target)+'">'+job
 else if(n==='Codex')h=(staged?'<p>Assignment · '+esc(jobs.find(j=>j.id===staged).title)+'</p>':'')+'<div id="connection"></div><pre id="stream"></pre><label>Windows project folder<input id="dir" placeholder="C:\\Projects\\ScapeZ" value="'+esc(S.dir)+'"></label><textarea id="ask" rows="4" placeholder="Give Codex a task or follow up…" oninput="draft=this.value">'+esc(draft)+'</textarea><label>Effort on next turn <select id="eff">'+options(['low','medium','high','xhigh','max'],S.effort)+'</select></label><input id="model" placeholder="Optional CLI model ID · blank uses default" value="'+esc(S.model)+'"><label><input type=checkbox id="write"> Allow project edits this turn</label><label><input type=checkbox id="fresh"> Start fresh (automatic on permission changes)</label><nav><button class="go" id="run" onclick="send()">Send to Codex</button><button id="fire" onclick="localTask(\'stop\')">Fire · stop task</button></nav><small>Uses local CLI access and usage. Stopping keeps edits already made.</small>'
 else if(n==='Zach')h=`<p>Zach Salinas · Studio boss</p>${btn(bossPC,'Merge pull requests')}${btn('Codex','Use terminal')}<button onclick="openTube('Zach')">Office tube</button>${btn('Projects','Milestones')}`
 else if(n==='Award')h=awards(target)
-else if(n==='Elbow')h=elbowView(target)
+else if(n==='Elbow'||n==='Kick')h=pickView(target)
 else if(n.startsWith('Guest '))h='<p>Contractor station · review shared work or prepare a dispatch.</p>'+btn('Whiteboard')+btn('Warehouse')+btn('Mail','Tubes')
 else if(n==='Dispatch hub')h='<button onclick="openInbox()">Tube inbox</button>'+btn('Mail','Write a tube')+btn('Warehouse','Exchange with guest')
 else if(n==='Spare workbench')h='<p>Unassigned · available for a future station.</p>'
@@ -1685,7 +1695,7 @@ else if(n==='Mail')h=tubeView(target)
 else if(n==='Projects'||n==='Library')h='<p>Record a verified mod milestone. Unlock stars at 1, 2 and 3 completed milestones.</p><input id="win" placeholder="ScapeZ · First boss tested"><button onclick="if($(\'#win\').value.trim()){officeAction(ownerId,\'milestone\',null,$(\'#win\').value);panel(\'Projects\')}">Record win</button>'+S.wins.map(w=>'<p>★ '+esc(w)+'</p>').join('')+agents.map(a=>'<button onclick="panel(\'Award\',\''+a+'\')">Reward '+a+'</button>').join('')
 else if(n==='Showroom')h=`<label>View <select onchange="filter=this.value;panel('Showroom')">${projectOptions()}</select></label><label>Save to <select id="album">${projectOptions(false)}</select></label><input type=file multiple accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/ogg" onchange="storeClips(this.files)"><small>Local browser storage · 100 MiB per file · keep originals</small><div id="gallery"></div>`
 else if(n==='Git')h='<p>Review local repository changes through Codex.</p><button onclick="draft=\'Summarize git status and the current diff. Do not modify anything.\';panel(\'Codex\')">Prepare Git review</button>'
-else if(n==='Pam'||n==='Reception')h='<div id="pamBox">'+pamView()+'</div><details><summary>How to get around</summary><p>Click open floor to walk. Click a workstation to approach it. Right-click a teammate to send mail, award a trophy, bonk them, see how much usage they have left, elbow them to change speed or fire them from what they are working on.</p></details>'
+else if(n==='Pam'||n==='Reception')h='<div id="pamBox">'+pamView()+'</div><details><summary>How to get around</summary><p>Click open floor to walk. Click a workstation to approach it. Right-click a teammate to send mail, award a trophy, bonk them, see how much usage they have left, elbow them to change speed, kick them to change model or fire them from what they are working on.</p></details>'
 else if(n==='Whiteboard'){previewSheet=null;h=whiteboard()}
 else if(n==='Warehouse')h=depotView()
 else if(n==='Dispatch')h=cardView()
@@ -1696,7 +1706,7 @@ if(agents.includes(n))h=`<button onclick="panel('GitHub','${n}')">${n==='Claude'
 pop.innerHTML='<button style="float:right" onclick="pop.close()">×</button><h2>'+n+'</h2>'+h+'<div id="error"></div>';pop.showModal();sync()
 if(n==='Showroom'&&typeof window!=='undefined')showMedia()
 if(n===bossPC)readPulls()
-if(n==='Elbow')openElbow(target)
+if(n==='Elbow'||n==='Kick')openPick(n,target)
 if(n==='Mail'||n==='Inbox')showLine()
 if(n==='Pam'||n==='Reception')readPam(60000)
 const row=crew.indexOf(n.startsWith('Guest ')?'Guest':n)

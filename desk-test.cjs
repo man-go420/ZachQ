@@ -54,13 +54,14 @@ async function until(ready){for(let i=0;i<600;i++){if(await ready())return;await
  assert.deepEqual(await shop.check('Gemini',{model:'gemini-4-neon',effort:'low'}),{model:'gemini-4-neon',effort:'low'})
  for(const bad of [{model:'gemini-4-neon'},{model:'gemini-4-neon',effort:'max'},{model:'gemini-pro-orchestrator',effort:'low'},{model:'other'}])await assert.rejects(shop.check('Gemini',bad))
  assert.equal(reads,1);answer=Error('No list');assert.equal((await shop.list('Claude')).error,'No list')
+ answer=TypeError('x of undefined');assert.match((await shop.list('Codex')).error,/does not know yet/)
  assert.deepEqual(await shop.check('Claude',{effort:'high'}),{model:'',effort:'high'});await assert.rejects(shop.check('Claude',{model:'opus'}),/not on the list/)
  const file=path.join(dir,'talk.json'),calls=[]
  const quick=talk.create({file,execute:async(bin,args)=>{calls.push(args);return 'Hi'}})
- quick.elbow('Claude',{model:'opus',effort:'low'});assert.equal(quick.desk('Claude').effort,'low')
+ quick.pick('Claude',{model:'opus',effort:'low'});assert.equal(quick.desk('Claude').effort,'low')
  quick.handle({action:'send',to:'Claude',text:'Hi',limit:3});await until(()=>quick.handle({action:'view'}).status==='idle')
  assert(calls[0].includes('low')&&calls[0].includes('opus'));assert.equal(talk.create({file}).desk('Claude').model,'opus')
- quick.elbow('Claude',{});assert.deepEqual(quick.desk('Claude'),{model:'',effort:'',tube:''});assert.throws(()=>quick.elbow('Claude',{effort:'warp'}))
+ quick.pick('Claude',{});assert.deepEqual(quick.desk('Claude'),{model:'',effort:'',tube:''});assert.throws(()=>quick.pick('Claude',{effort:'warp'}))
  // A speed saved before models could be picked is kept.
  fs.writeFileSync(file,JSON.stringify({seq:0,messages:[],queue:[],effort:{Claude:'high',Gemini:'bad'}}));const older=talk.create({file});assert.equal(older.desk('Claude').effort,'high');assert.equal(older.desk('Gemini').effort,'')
 
