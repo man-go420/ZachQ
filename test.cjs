@@ -363,6 +363,35 @@ office({protocol:'http:'})(`
 `)
 console.log('Passed: banter from real facts only, one talk at a time per floor, interruptions and no server calls.')
 
+// The office yells only about merges that can happen now, after 30 seconds, until they are gone.
+office({protocol:'http:'})(`
+{
+ api=pollLine=()=>{};fetch=()=>{throw Error('Yelling must not call the server')}
+ let now=1e12;Date.now=()=>now
+ const pull=(number,more)=>({number,title:'Door',agent:'claude',blocked:'',changesRequested:false,...more}),mail=S.mail.length
+ const loud=()=>team.filter(a=>a.until>t&&a.line&&a.loud===a.line)
+ const run=ms=>{const seen=[];for(const end=t+ms;t<end;){t+=50;now+=50;pamBoard.at=now;staffFrame(3);pamFrame(3);banterFrame();for(const a of loud())if(!seen.includes(a.line))seen.push(a.line)}return seen}
+ pamBoard={issues:[],note:'',at:now,pulls:[pull(1,{blocked:'Still a draft. Mark it ready first.'}),pull(2,{blocked:'Tests failed. Send it back for a fix.'}),pull(3,{changesRequested:true})]}
+ assert.equal(run(60000).length,0)
+ pamBoard.pulls.push(pull(46));assert.equal(run(29000).length,0)
+ const first=run(20000);assert(first.length>2&&first.some(s=>s.includes('#46'))&&!first.some(s=>/#[123]\\b/.test(s)))
+ assert(run(150000).some(s=>/#46 HAS WAITED [23] MINUTES/.test(s)))
+ for(let i=0;i<999&&!yells.length;i++)run(50)
+ switchFloor();run(5000);assert(loud().some(a=>a.level===1)&&!loud().some(a=>a.level===0));switchFloor();run(5000)
+ // A real delivery stays on screen, and everyone stops the moment it is merged.
+ for(let i=0;i<999&&!loud().length;i++)run(50)
+ say(team[0],'Tube delivery!',2200);run(1000);assert.equal(team[0].line,'Tube delivery!')
+ for(let i=0;i<999&&!loud().length;i++)run(50)
+ assert(loud().length);pamBoard.pulls.pop();run(50);assert.equal(loud().length,0);assert.equal(run(40000).length,0)
+ // Old GitHub news and guests keep quiet, and Pam still gets home.
+ pamBoard.pulls.push(pull(47));run(40000);assert(nextYell);now+=200000;banterFrame();assert.equal(nextYell,0)
+ role='guest';assert.equal(run(40000).length,0);role='boss'
+ let home=false;run(35000);for(let i=0;i<400;i++){run(500);home||=pam.turn%5===1&&!!pam.seated}assert(home)
+ assert.equal(S.mail.length,mail)
+}
+`)
+console.log('Passed: yelling only for merges that can happen, after 30 seconds, until they are gone.')
+
 // Check every directional cell and all strip boundaries without a browser.
 office()(`
 {
@@ -577,17 +606,20 @@ tubeLimit=quiet;const before=S.mail.length;post('Gemini');assert.equal(calls.len
 office()("openTube('Claude');assert(!pop.innerHTML.includes('Replies allowed'))")
 // The cats visit both floors and the tree, stay on walkable floor, and never join the staff.
 office()(`{
- const seen=cats.map(()=>new Set()),far=cats.map(()=>0),naps=new Set(),perched=new Set()
+ const seen=cats.map(()=>new Set()),far=cats.map(()=>0),naps=new Set(),perched=new Set(),beds=new Set()
  const from=cats.map(a=>[a.x,a.y]),ok=a=>{const k=Math.floor(a.x/cell)+Math.floor(a.y/cell)*cols;return [0,1,-1,cols,-cols].some(d=>reach[a.level][k+d])}
  assert(cats.every(ok)&&reach[0][Math.floor(tree.front[0]/cell)+Math.floor(tree.front[1]/cell)*cols])
+ assert(walkable(...catBed.front,0))
  const run=()=>{t+=50;catFrame(6);cats.forEach(a=>assert(a.lift?a.level===tree.level&&!a.path.length:ok(a),'A cat left the floor at '+[a.level,a.x,a.y,a.goal]))}
  for(let i=0;i<40000;i++){
   run()
+  assert(cats.filter(a=>a.lift&&a.spot===catBed).length<2)
   cats.forEach((a,k)=>{
+   if(a.lift&&a.spot===catBed)beds.add(k)
    seen[k].add(a.level);if(a.lift)perched.add(k);far[k]=Math.max(far[k],Math.hypot(a.x-from[k][0],a.y-from[k][1]));naps.add(a.nap)
   })
  }
- assert(seen.every(s=>s.size===2)&&far.every(d=>d>200)&&naps.size===2&&perched.size===2)
+ assert(seen.every(s=>s.size===2)&&far.every(d=>d>200)&&naps.size===2&&perched.size===2&&beds.size===2)
  assert(!team.some(a=>cats.includes(a)))
  // Off the stairs, a cat always heads somewhere on the new floor instead of straight back.
  for(let i=0;i<60;i++){
@@ -597,7 +629,7 @@ office()(`{
  // A door opens for a cat like it does for anyone else.
  {const d=doors[0],[[x,y],[u,v]]=d.base;Object.assign(cats[0],{level:0,x:(x+u)/2,y:(y+v)/2,path:[]})
  for(const k of doors){k.open=0;k.hold=0}
- moveDoors(cats,t,1000);assert.equal(d.open,1);cats[0].level=1;d.hold=0;moveDoors(cats,t,1000);assert.equal(d.open,0)}
+ moveDoors([cats[0]],t,1000);assert.equal(d.open,1);cats[0].level=1;d.hold=0;moveDoors([cats[0]],t,1000);assert.equal(d.open,0)}
  // A click on a cat offers both, on either button. Without art there is no cat to click.
  cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756})
  const cat=cats[0];Object.assign(cat,{x:600,y:480,level:0,path:[],lift:0,toy:null,next:1e9})
@@ -609,6 +641,11 @@ office()(`{
  moves['Pet Buckets']();assert(!cat.purr||cat.purr<t)
  for(let i=0;i<600&&me.path.length;i++){step(me,3);run()}
  assert(cat.purr>t&&!cat.path.length&&Math.hypot(me.x-cat.x,me.y-cat.y)<40)
+ // A cat in the bed on the side desk can be petted there and hops down in front of it to play.
+ Object.assign(cat,{x:catBed.x,y:catBed.y,lift:catBed.lift,spot:catBed,level:0,path:[],nap:true,purr:0,next:1e9});assert.equal(catAt(catBed.x,catBed.y-catBed.lift-10),cat)
+ petCat(cat);for(let i=0;i<900&&me.path.length;i++){step(me,3);run()}
+ assert(cat.purr>t&&cat.lift);playWithCat(cat);assert(!cat.lift&&Math.hypot(cat.x-catBed.front[0],cat.y-catBed.front[1])<12)
+ Object.assign(cat,{x:600,y:480,path:[],toy:null,purr:0,next:1e9})
  // Five throws, then it settles down again.
  moves['Play with Buckets']();let throws=new Set(),n=0
  while(cat.toy&&n++<20000){throws.add(cat.toy.left);run();if(cat.toy)assert(cat.toy.x>0)}
@@ -618,7 +655,7 @@ office()(`{
  for(let i=0;i<2000&&!cat.path.length;i++)run()
  assert(cat.path.length&&!cat.purr)
 }`)
-console.log('Passed: both cats wander both floors, use the tree, stay on walkable floor, and can be petted and played with.')
+console.log('Passed: both cats wander both floors, use the tree and the bed, stay on walkable floor, and can be petted and played with.')
 // Read tubes leave the list after 30 minutes, but stay saved and can be shown again.
 office()(`
 S.mail.length=0;S.mail.push(['Zach','Old note','Claude',true],['Zach','Fresh note','Claude',false],['Zach','Unread note','Claude',false])

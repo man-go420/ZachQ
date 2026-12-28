@@ -530,15 +530,17 @@ function wrapLine(s,max=s.length>38?Math.ceil(s.length/Math.ceil(s.length/38))+7
  }
  return rows
 }
+const calm=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion:reduce)').matches
 function speech(a,placed){
  if(a.until<=t||!a.line)return
- const rows=wrapLine(a.line),h=12+18*rows.length
+ const rows=wrapLine(a.line),h=12+18*rows.length,loud=a.loud===a.line,fill=loud?'#ffb3a8':'#fff1ce'
  const w=Math.max(...rows.map(s=>s.length))*9+24,x=Math.round(Math.max(w/2+4,Math.min(1340-w/2,a.x)))
  let y=Math.round(a.y)-85-h,b
  while(b=placed.find(b=>Math.abs(b.x-x)<(w+b.w)/2+5&&y<b.y+b.h+10&&b.y<y+h+10))y=b.y-h-11
  placed.push({x,y,w,h})
- r(x-w/2,y,w,h,ink);r(x-w/2+3,y+3,w-6,h-6,'#fff1ce')
- r(x-6,y+h,12,5,ink);r(x-3,y+h-2,6,5,'#fff1ce')
+ if(loud&&!calm)y+=Math.floor(t/70)%2*3
+ r(x-w/2,y,w,h,ink);r(x-w/2+3,y+3,w-6,h-6,fill)
+ r(x-6,y+h,12,5,ink);r(x-3,y+h-2,6,5,fill)
  rows.forEach((s,i)=>text(s,x,y+20+18*i,ink,14))
 }
 function paintStaff(a){
@@ -748,9 +750,15 @@ const cats=[['CatBlack','Buckets'],['CatTabby','Swirley']].map(([sheet,label],i)
 })
 // The tree stands in the open floor behind reception. Each cat has its own perch: sideways, then up from the base.
 const catSize=52,tree={x:322,y:374,level:0,front:[326,388],size:112,perches:[[0,85],[-15,45]]}
+// The bed on the side desk in the boss office is painted into the background. One cat fits.
+const catBed={x:368,y:690,level:0,front:[424,662],lift:26}
+function napSpots(cat){
+ const [dx,lift]=tree.perches[cats.indexOf(cat)],taken=cats.some(a=>a!==cat&&(a.goal==='bed'||a.lift&&a.spot===catBed))
+ return {tree:{x:tree.x+dx,y:tree.y+1,level:tree.level,front:tree.front,lift},...taken?{}:{bed:catBed}}
+}
 function restCat(cat,ms){cat.next=t+ms;cat.goal='floor'}
 function sendCat(cat,x,y,goal){
- if(cat.lift)[cat.x,cat.y]=tree.front
+ if(cat.lift)[cat.x,cat.y]=cat.spot.front
  cat.lift=0;cat.nap=false;cat.goal=goal;walk(x,y,null,cat)
 }
 function somewhere(level,ok=()=>true){
@@ -770,15 +778,18 @@ function catFrame(speed){
     // Off the stairs on the other floor, and straight on to somewhere new.
     cat.level=1-cat.level;[cat.x,cat.y]=aisles[cat.level][stairs[cat.level]]
     sendCat(cat,...somewhere(cat.level),'floor');continue
-   }else if(cat.goal==='tree'){
-    const [dx,up]=tree.perches[cats.indexOf(cat)]
-    Object.assign(cat,{x:tree.x+dx,y:tree.y+1,lift:up,nap:true});restCat(cat,25000+Math.random()*20000)
+   }else if(cat.goal==='tree'||cat.goal==='bed'){
+    const spot=napSpots(cat)[cat.goal]
+    Object.assign(cat,{x:spot.x,y:spot.y,lift:spot.lift,spot,nap:true});restCat(cat,25000+Math.random()*20000)
    }else{cat.nap=Math.random()<.25;restCat(cat,(cat.nap?20000:3000)+Math.random()*9000)}
   }
   if(t<cat.next)continue
   const pick=Math.random()
   if(pick<.2)sendCat(cat,...aisles[cat.level][stairs[cat.level]],'stairs')
-  else if(pick<.4&&cat.level===tree.level&&!cat.lift)sendCat(cat,...tree.front,'tree')
+  else if(pick<.4&&cat.level===tree.level&&!cat.lift){
+   const spots=napSpots(cat),goal=pick<.3&&spots.bed?'bed':'tree'
+   sendCat(cat,...spots[goal].front,goal)
+  }
   else sendCat(cat,...somewhere(cat.level),'floor')
  }
 }
@@ -800,7 +811,7 @@ function playFrame(cat,speed){
 }
 function playWithCat(cat){
  if(cat.level!==floor||cat.toy)return
- const [x,y]=cat.lift?tree.front:[cat.x,cat.y]
+ const [x,y]=cat.lift?cat.spot.front:[cat.x,cat.y]
  cat.lift=0;Object.assign(cat,{x,y,purr:0,toy:{x,y,roll:0,left:5,wait:0}});throwYarn(cat)
  msg.textContent='You toss a ball of yarn for '+cat.label+'.'
 }
@@ -2049,7 +2060,7 @@ function workFacts(){
   if(name===line.current)add('tube',name+line.seq,a,'Answering a tube'+from+'.','Writing back. The tube was'+(from||' for me')+'.')
   else add('wait',name+line.seq,a,'I have a tube'+from+' to answer.','My turn at the tubes is coming up.')
  }
- // GitHub is read every five minutes, so older news than that is not repeated.
+ // GitHub is read about once a minute. When that keeps failing, old news is dropped.
  const fresh=Date.now()-pamBoard.at<660000
  if(fresh)for(const p of pamBoard.pulls){
   const a=team[agents.findIndex(n=>n.toLowerCase()===p.agent)],n='#'+p.number,title=quote(parseAssignment(p.title)?.task||p.title)
@@ -2103,8 +2114,54 @@ function talkFrame(f){
  const ms=2200+45*next.text.length
  say(next.a,next.text,ms);talk.at++;talk.next=t+ms+250
 }
+// A merge that keeps waiting gets the whole floor yelling at Zach until it is merged or no longer ready.
+const waiting=new Map(),patience=30000
+let yells=[],nextYell=0,yellTurn=0,yellFloor=0
+const mergeable=()=>role==='boss'&&Date.now()-pamBoard.at<180000?pamBoard.pulls.filter(p=>p.blocked===''&&!p.changesRequested):[]
+const shouts=[
+ n=>'BOSS! '+n+' IS READY!',n=>'MERGE IT! MERGE '+n+'!',()=>'ZACH! THE BUTTON! PRESS IT!',n=>n+' PASSED ITS TESTS! WHAT MORE DO YOU WANT?',
+ ()=>'YOUR COMPUTER, BOSS! GO!',n=>'WE ARE ALL LOOKING AT '+n+'!',()=>'CLICK! IT! CLICK! IT!'
+],hoarse=[
+ (n,m)=>n+' HAS WAITED '+m+' MINUTES!',()=>'I AM LOSING MY VOICE, ZACH!',n=>'THE FERN COULD HAVE MERGED '+n+' BY NOW!',
+ ()=>'MY COFFEE WENT COLD! TWICE!',(n,m)=>m+' MINUTES, BOSS! '+m+'!',n=>'PLEASE! '+n+' HAS A FAMILY!'
+]
+function overdue(now=Date.now()){
+ const ready=mergeable()
+ for(const n of waiting.keys())if(!ready.some(p=>p.number===n))waiting.delete(n)
+ for(const p of ready)if(!waiting.has(p.number))waiting.set(p.number,now)
+ return ready.filter(p=>now-waiting.get(p.number)>=patience).sort((a,b)=>waiting.get(a.number)-waiting.get(b.number))
+}
+// Yelling happens on the floor Zach is on. Returns that floor while it lasts.
+function yellFrame(){
+ const late=overdue()
+ if(!late.length){
+  if(nextYell)for(const a of team)if(a.line&&a.loud===a.line)a.until=0
+  yells=[];nextYell=0
+  return -1
+ }
+ // The yelling follows Zach to the other floor.
+ if(floor!==yellFloor){yellFloor=floor;yells=[];nextYell=t}
+ if(t>=nextYell){
+  const p=late[yellTurn%late.length],owner=p.agent
+  const crowd=team.filter(a=>standing(a,floor)).sort((a,b)=>(b.name.toLowerCase()===owner)-(a.name.toLowerCase()===owner))
+  if(talks[floor]){for(const l of talks[floor].lines)if(l.a.line===l.text)l.a.until=0;talks[floor]=null}
+  const minutes=Math.floor((Date.now()-waiting.get(p.number))/60000),lines=minutes<2?shouts:hoarse
+  yells=crowd.map((a,i)=>({a,at:t+i*700,number:p.number,text:lines[(yellTurn*3+i)%lines.length]('#'+p.number,minutes)}))
+  yellTurn++;nextYell=t+(crowd.length?10000:1000)
+ }
+ while(yells[0]?.at<=t){
+  const {a,number,text}=yells.shift()
+  // Real news on someone's screen stays there.
+  if(!standing(a,floor)||a.until>t||!late.some(p=>p.number===number))continue
+  if(!a.seated)a.flip=me.x<a.x
+  a.loud=text;say(a,text,3600)
+ }
+ return floor
+}
 function banterFrame(){
+ const noisy=yellFrame()
  for(let f=0;f<2;f++){
+  if(f===noisy)continue
   if(talks[f]){talkFrame(f);continue}
   if(!hushed(f))continue
   // Two people who met up share their joke first, then the news.
@@ -2209,5 +2266,5 @@ async function send(){
 }
 if(!hosted)heartbeat()
 tidyTubes()
-if(hosted){api('state');setInterval(()=>api('state'),900);pollLine(true);setInterval(pollLine,1500);pollWork(true);setInterval(pollWork,3000);readPam();setInterval(readPam,300000)}else sync()
+if(hosted){api('state');setInterval(()=>api('state'),900);pollLine(true);setInterval(pollLine,1500);pollWork(true);setInterval(pollWork,3000);readPam();setInterval(()=>readPam(mergeable().length?20000:50000),30000)}else sync()
 </script>
