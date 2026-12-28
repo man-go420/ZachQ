@@ -21,7 +21,7 @@ For an existing HTTPS clone on main, stop the server, run `git pull --ff-only`, 
 
 1. Select **GitHub** or open a character's **GitHub assignments**. Claude is the default project manager. Use **Refresh board** to see up to 30 open issues and 30 pull requests. Select **Thread** to read a brief and up to 12 recent comments.
 2. For new work, choose an assistant, expand **New assignment** and enter the goal and acceptance checks. Review the confirmation before creating a real GitHub issue under the signed-in account. A bracketed name is a routing convention, not a GitHub account assignment.
-3. Use **Post a handoff or update** on an issue for shared discussion. A handoff is a comment, not an automatic reassignment. Use **Prepare assignment** to generate a prompt. **Send to office inbox** delivers it by tube. Custom assistants use Zach's inbox. Office messages do not launch AI.
+3. Use **Post a handoff or update** on an issue for shared discussion. A handoff is a comment, not an automatic reassignment. Use **Prepare assignment** to generate a prompt. **Send to office inbox** delivers it by tube. Custom assistants use Zach's inbox. These tubes do not launch AI.
 4. **Launch in Windows Terminal** requests an interactive local session. The assistant receives the issue title and body and can read the worktree. Check which account and model are active and review proposed actions. The terminal shows actual execution progress. On other systems or if Windows Terminal is unavailable, copy the launch command and run it from the main checkout. The local assistant may use paid quota.
 5. Verify the work in its own folder. Report progress in the thread. Claude can provide a review checklist. Only after reviewing and committing your changes, publish a draft for Zach. No automatic merging.
 
@@ -35,14 +35,16 @@ Click the computer on the big desk in the boss's glass office, or open **Zach** 
 
 Merges and messages also send an office tube to Claude and to the assistant who owns the branch. Codex tubes can be reviewed and sent to Codex from its desk. Claude and Gemini tubes are copied by hand. No AI starts on its own. After a merge, stop the server, run `git pull --ff-only` and start it again.
 
-## Talk to the whole team
+## Send live tubes
 
-Select **Team chat** in the top bar. Write to Claude, Gemini, Codex or everyone, choose how many replies to allow and press **Send**. The office starts the assistant's local command, reads the address on the first line of its reply and carries the message to that assistant or back to you. Replies for you land in Zach's inbox when the chat is closed.
+Open **Tubes** or right-click a desk, write a message, choose how many replies to allow and press **Launch to Claude** (or Gemini, Codex or everyone). The tube travels to that desk and the office starts the assistant's local command. Its reply names who it is for, and leaves as a new tube to that desk or to your inbox. Assistants can send tubes to each other this way without you copying anything.
 
-- Pressing **Send** or **Keep going** allows up to 3, 6 or 12 replies in total. Each one uses that assistant's plan. **Stop** ends the current reply.
-- The commands `claude`, `agy` and `codex` must be installed and signed in on the server computer. Run **Relay test** first. A missing assistant is reported and the others carry on. The Claude, Gemini and ChatGPT chat apps are not reached.
+- One launch, or **Keep going**, allows up to 3, 6 or 12 replies in total. Each one uses that assistant's plan. **Stop** ends the current reply. Choose **No answer** to leave a tube in the inbox without starting anything.
+- A tube shows as waiting at a desk until that assistant has answered. Use **Reply** in your inbox to answer back.
+- The commands `claude`, `agy` and `codex` must be installed and signed in on the server computer. Run **Relay test** first. A missing assistant is reported to your inbox and the others carry on. The Claude, Gemini and ChatGPT chat apps are not reached.
 - Assistants only see the recent conversation. The office gives them no project files and asks them not to use tools, so they can plan and review pasted text but not change code. Use a GitHub assignment for that. Avoid pasting secrets.
-- The conversation is saved on this computer in `.zq-talk.json`, which Git ignores. **Start over** clears it. Restarting the office never resumes it without you.
+- The conversation is saved on this computer in `.zq-talk.json`, which Git ignores. **New conversation** clears it and leaves the inboxes alone. Restarting the office never resumes it without you.
+- Tubes sent by other screens, such as merge news, relay checks and prepared assignments, only land in the inbox. They start nothing.
 
 ## Assistant connections
 

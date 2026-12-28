@@ -85,5 +85,5 @@ const route=v=>v.messages.map(m=>m.from+'>'+m.to).join(' ')
  const alive=()=>{try{process.kill(pid,0);return true}catch{return false}}
  for(let i=0;i<200&&alive();i++)await new Promise(ok=>setTimeout(ok,10))
  assert(!alive());assert.equal(leaving.handle({action:'view'}).status,'paused')
- console.log('Passed: team chat routing, reply limits, stop, restart, missing assistants, time limit and message size.')
+ console.log('Passed: live tube routing, reply limits, stop, restart, missing assistants, time limit and message size.')
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>fs.rmSync(dir,{recursive:true,force:true,maxRetries:4}))
