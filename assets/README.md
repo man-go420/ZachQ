@@ -23,3 +23,4 @@ The original crew and mail boards are references only. The live office uses the 
 - build.webp from IMG_3567.webp
 - priority.webp from IMG_3568.webp
 - Zach.webp from IMG_3569.webp
+- Pam.webp drawn by Gemini on 2026-12-28 for issue 18. Claude removed the green background and aligned the 32 frames to the same 128 × 128 grid. Her walk is four poses played twice.

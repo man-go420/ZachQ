@@ -70,7 +70,7 @@ if(req.url==='/life.js'&&req.method==='GET'){
  res.setHeader('Content-Type','application/javascript')
  return res.end(fs.readFileSync(path.join(__dirname,'life.js')))
 }
-if(req.method==='GET'&&/^\/assets\/((office|warehouse|awards|Zach|Codex|Gemini|Claude|Guest|code|research|plans|urgent|build|priority)\.webp|poses\.js)$/.test(req.url)){
+if(req.method==='GET'&&/^\/assets\/((office|warehouse|awards|Zach|Codex|Gemini|Claude|Guest|Pam|code|research|plans|urgent|build|priority)\.webp|poses\.js)$/.test(req.url)){
  const file=path.join(__dirname,req.url)
  try{const meta=fs.lstatSync(file);if(!meta.isFile()||meta.size>4000000)throw Error()
  const bytes=fs.readFileSync(file);res.setHeader('Content-Type',req.url.endsWith('.js')?'application/javascript':'image/webp');res.setHeader('X-Content-Type-Options','nosniff');return res.end(bytes)}
@@ -81,6 +81,7 @@ if(req.headers['x-office']!==key||req.method!=='POST'||req.headers.origin!==url)
 try{let raw='';req.setEncoding('utf8');for await(let s of req){raw+=s;if(raw.length>50000)throw Error('Prompt too long')}
 let d=JSON.parse(raw)
 if(req.url==='/relay')return res.end(JSON.stringify(await require('./relay.cjs').probe(d,[exe,...prefix])))
+if(req.url==='/pam')return res.end(JSON.stringify(await require('./pam.cjs').ask(d)))
 if(req.url==='/talk')return res.end(JSON.stringify(talk.handle(d)))
 if(req.url==='/github'){try{return res.end(JSON.stringify(await require('./team.cjs').github(d)))}catch{res.writeHead(503);return res.end('GitHub unavailable')}}
 if(req.url==='/run')task(d)
