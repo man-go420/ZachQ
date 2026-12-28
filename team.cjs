@@ -23,7 +23,7 @@ async function board(exec=promisify(execFile)){
  return {issues,pulls}
 }
 const signatures=[[/^:\) Claude$/m,'Claude'],[/^;\) Gemini$/m,'Gemini'],[/^:\] Codex$/m,'Codex']]
-const pullFields='number,title,state,isDraft,isCrossRepository,baseRefName,headRefName,headRefOid,mergeable,statusCheckRollup,reviews,comments'
+const pullFields='number,title,state,isDraft,isCrossRepository,baseRefName,headRefName,headRefOid,mergeable,statusCheckRollup,reviews,comments,author'
 function checkState(list){
  if(!list?.length)return 'none'
  const results=list.map(x=>x.status&&x.status!=='COMPLETED'?'PENDING':x.conclusion||x.state||'PENDING')
@@ -31,11 +31,22 @@ function checkState(list){
  if(results.some(x=>['PENDING','EXPECTED'].includes(x)))return 'running'
  return results.includes('SUCCESS')?'passed':'none'
 }
+// Anyone but Zach's own account is a guest, and so is every guest/ branch.
+const isGuest=p=>p.headRefName.startsWith('guest/')||p.author?.login?.toLowerCase()!==repo.split('/')[0]
+// A renamed file counts at both its old and its new place.
+function guestBlock(files){
+ if(files.length>=100)return 'This guest changed 100 files or more. Ask them to split it up.'
+ const paths=files.flatMap(f=>[f.filename,f.previous_filename].filter(Boolean))
+ if(paths.some(x=>!/^guests\/[^/]+\/./.test(x)))return 'This guest changed files outside their own folder in guests. Ask one of your assistants to review it.'
+ if(paths.some(x=>/\/\.|\/(agents|claude|gemini)[^/]*\.md$/i.test(x)))return 'This guest added hidden files or instructions for your assistants. Ask one of your assistants to review it.'
+ return ''
+}
 // One reason at a time. An empty string means Zach can merge this exact version.
-function blocker(p,checks){
+function blocker(p,checks,guest=''){
  if(p.state!=='OPEN')return 'This pull request is no longer open.'
  if(p.baseRefName!=='main')return 'This does not target main. Handle it on GitHub.'
  if(p.isCrossRepository)return 'This comes from another repository. Handle it on GitHub.'
+ if(guest)return guest
  if(p.mergeable==='CONFLICTING')return 'It conflicts with main. Send it back for an update.'
  if(checks==='failed')return 'Tests failed. Send it back for a fix.'
  if(checks==='running')return 'Tests are still running. Refresh shortly.'
@@ -44,7 +55,7 @@ function blocker(p,checks){
  if(p.mergeable!=='MERGEABLE')return 'GitHub is still checking for conflicts. Refresh shortly.'
  return ''
 }
-function pullView(p){
+function pullView(p,guest){
  const checks=checkState(p.statusCheckRollup)
  const branch=/^ai\/([a-z][a-z0-9-]{0,30})\/|^(claude|gemini|codex)\//.exec(p.headRefName)
  const all=[...(p.reviews||[]).map(x=>({...x,at:x.submittedAt})),...(p.comments||[]).map(x=>({...x,at:x.createdAt}))]
@@ -55,13 +66,23 @@ function pullView(p){
    body:x.body.slice(0,2000),stale:!!x.commit?.oid&&x.commit.oid!==p.headRefOid
   }))
  const verdict=all.filter(x=>x.from==='Claude').at(-1)
- return {number:p.number,title:p.title,sha:p.headRefOid,draft:!!p.isDraft,agent:branch?.[1]||branch?.[2]||'',checks,
-  blocked:blocker(p,checks),changesRequested:/^\W*changes requested/i.test(verdict?.body||''),notes:all.slice(-5)}
+ return {number:p.number,title:p.title,sha:p.headRefOid,draft:!!p.isDraft,agent:isGuest(p)?'guest':branch?.[1]||branch?.[2]||'',checks,
+  blocked:blocker(p,checks,guest),changesRequested:/^\W*changes requested/i.test(verdict?.body||''),notes:all.slice(-5)}
 }
 // Merging happens only on Zach's click, for the exact commit the panel displayed.
 async function pulls(d,exec){
  const call=async args=>(await exec('gh',['pr',...args,'--repo',repo],{timeout:25000,windowsHide:true,maxBuffer:16*1024*1024})).stdout.trim()
- if(d.action==='pulls')return {pulls:JSON.parse(await call(['list','--state','open','--limit','30','--json',pullFields])).map(pullView)}
+ const guestCheck=async p=>{
+  if(!isGuest(p))return ''
+  try{
+   const {stdout}=await exec('gh',['api','repos/'+repo+'/pulls/'+ticket(p.number)+'/files?per_page=100'],{timeout:25000,windowsHide:true,maxBuffer:16*1024*1024})
+   return guestBlock(JSON.parse(stdout))
+  }catch{return 'Could not check which files this guest changed. Refresh to try again.'}
+ }
+ if(d.action==='pulls'){
+  const list=JSON.parse(await call(['list','--state','open','--limit','30','--json',pullFields]))
+  return {pulls:await Promise.all(list.map(async p=>pullView(p,await guestCheck(p))))}
+ }
  const id=ticket(d.number)
  if(d.action==='pull-comment'){
   await call(['comment',id,'--body='+required(d.body,4000)])
@@ -76,7 +97,7 @@ async function pulls(d,exec){
   if(item.isDraft)await call(['ready',id])
   return {done:true}
  }
- const reason=blocker(item,checkState(item.statusCheckRollup))
+ const reason=blocker(item,checkState(item.statusCheckRollup),await guestCheck(item))
  if(reason)return {done:false,reason}
  let failed=false
  try{await call(['merge',id,'--merge','--match-head-commit',d.sha])}catch{failed=true}
