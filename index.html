@@ -680,7 +680,7 @@ document.onkeydown=e=>{if(e.key==='Escape')menu.hidden=true}
 const btn=(n,l=n)=>'<button onclick="panel(\''+n+'\')">'+l+'</button>'
 const options=(arr,v)=>arr.map(s=>'<option '+(s===v?'selected':'')+'>'+s+'</option>').join('')
 // Warehouse exchange. Task cards and reviewed whiteboard snapshots.
-const guestDesks=['Codex','Claude']
+const guestDesks=['Codex','Claude','Gemini']
 const stages={offer:'Offered',accept:'Accepted',decline:'Declined',result:'For review',close:'Closed',withdraw:'Called off'}
 const transitions={offer:['accept','decline','withdraw'],accept:['result','withdraw'],result:['close'],decline:[],close:[],withdraw:[]}
 const bossMoves=['close','withdraw']
@@ -791,11 +791,11 @@ function depotView(){
  return btn('Whiteboard','Project whiteboard')+'<nav><button onclick="switchRole()">'+(role==='boss'?'Boss · switch to guest':'Guest · switch to boss')+'</button><button onclick="pairFolder()">'+(depot?'Disconnect folder':'Link shared folder')+'</button></nav><p>'+esc(depot?'Linked to '+depot.name+' · checking every 5 seconds':'Manual exchange · send .json cards or link a dedicated synced folder in Edge or Chrome.')+'</p><small>Only exchange cards with someone you trust. Shared files do not authenticate the sender.</small><label>Import card or whiteboard<input type=file accept=".json" onchange="importCard(this.files[0])"></label>'+(role==='boss'?'<input id="projectName" maxlength=90 placeholder="Project name"><textarea id="brief" rows=3 maxlength=6000 placeholder="Assignment for guest"></textarea><button class=go onclick="createCard()">Create dispatch</button>':'<p>Accept a brief before staging it. No task runs automatically.</p>'+guestChoices())+'<div id="queue">'+queueView()+'</div>'
 }
 // A guest decides what the boss can see and stop. Both start switched off.
-const guestFile='zq-guest.json',guestSeat={'Guest 1':'Codex','Guest 3':'Claude'}
+const guestFile='zq-guest.json',guestSeat={'Guest 1':'Codex','Guest 2':'Gemini','Guest 3':'Claude'}
 let sharedAt=0,draftCard=''
 function guestChoices(){
- return `<label><input type="checkbox" ${S.shareUsage?'checked':''} onchange="setGuestChoice('shareUsage',this.checked)"> Let the boss see how much Codex and Claude usage I have left</label>
- <label><input type="checkbox" ${S.bossMayStop?'checked':''} onchange="setGuestChoice('bossMayStop',this.checked)"> If the boss calls off a brief, stop my Codex when it is working on that brief</label>
+ return `<label><input type="checkbox" ${S.shareUsage?'checked':''} onchange="setGuestChoice('shareUsage',this.checked)"> Let the boss see how much Codex, Claude and Gemini usage I have left</label>
+ <label><input type="checkbox" ${S.bossMayStop?'checked':''} onchange="setGuestChoice('bossMayStop',this.checked)"> If the boss calls off a brief, stop my assistant when it is working on that brief</label>
  <small>Usage is shared through the linked folder about every 15 minutes while this page is open. Switching it off removes the numbers from the folder.</small>`
 }
 function setGuestChoice(key,on){
@@ -839,6 +839,7 @@ async function shareUsage(folder){
 function calledOff(card){
  const actor=team[card.tube==='Claude'?5:card.tube==='Codex'?3:4]
  say(actor,'Called off. Putting it down.')
+ if(S.bossMayStop&&asking===card.id)stopGuestAsk()
  if(S.bossMayStop&&state.busy&&S.cardRun?.id===card.id&&S.cardRun.run===state.runId)localTask('stop')
 }
 function openDispatches(n){
@@ -848,7 +849,7 @@ function openDispatches(n){
 function openGuest(n){
  const seat=guestSeat[n],box=document.createElement('div'),shared=S.guestUsage?.usage.find(u=>u.name===seat),work=role==='boss'?openDispatches(n):[]
  box.id='desk'
- box.innerHTML='<h3>'+n+(seat?' · guest '+seat:'')+'</h3>'+(role!=='boss'?'<small>Your own Claude and Codex are upstairs. Right-click them there.</small>':
+ box.innerHTML='<h3>'+n+(seat?' · guest '+seat:'')+'</h3>'+(role!=='boss'?'<small>Your own assistants are upstairs. Right-click them there.</small>':
   !seat?'<small>No assistant is linked to this desk yet.</small>':shared?usageView(shared)+'<small>Shared by your guest</small>':'<small>Usage not shared. Your guest can switch it on in their Warehouse screen, using the same shared folder.</small>')
  menu.prepend(box)
  if(role!=='boss')return
@@ -932,19 +933,62 @@ function cardView(){
  let v=current(),actions=transitions[v.stage].filter(k=>(role==='boss')===bossMoves.includes(k))
  let own=role==='boss'?['offer',...bossMoves].includes(v.stage):['accept','result','decline'].includes(v.stage)
  return '<h3>'+esc(v.project)+' · '+stages[v.stage]+'</h3><pre>'+esc(v.summary)+'</pre>'+(v.reply?'<pre>'+esc(v.reply)+'</pre>':'')+
- (actions.includes('result')?(v.tube==='Claude'?'<button onclick="copyForClaude()">Copy for Claude</button>':'<button onclick="stageGuest()">Stage for my Codex</button>')+'<p>Review your reply before sharing. Include a pull request link if applicable.</p><textarea rows=5 maxlength=6000 id="reply" placeholder="Reviewed result or notes"></textarea>':'')+
+ (actions.includes('result')?askView(v)+(v.tube&&v.tube!=='Codex'?'<button onclick="copyBrief()">Copy for '+v.tube+'</button>':'<button onclick="stageGuest()">Stage for my Codex</button>')+'<p>Review your reply before sharing. Include a pull request link if applicable.</p><textarea rows=5 maxlength=6000 id="reply" oninput="keepReply(this.value)" placeholder="Reviewed result or notes">'+esc(S.replies?.[v.id]||'')+'</textarea>':'')+passView(v)+
  '<nav>'+actions.map(k=>'<button onclick="advanceCard(\''+k+'\')">'+({accept:'Accept',decline:'Decline',result:'Save reply',close:'Approve & close',withdraw:'Call it off'})[k]+'</button>').join('')+
  (own?'<button class=go onclick="deliverCard()">'+(depot?'Send to folder':'Download card')+'</button>':'')+btn('Warehouse','Return')+'</nav><p id="delivery"></p>'
 }
-async function copyForClaude(){
+async function copyBrief(){
  const v=current()
- if(role!=='guest'||v.stage!=='accept'||v.tube!=='Claude')return
- try{await navigator.clipboard.writeText(v.summary);msg.textContent='Copied · paste into Claude'}
- catch{warehouseError(Error('Select the brief above and copy it into Claude.'))}
+ if(role!=='guest'||v.stage!=='accept'||!v.tube||v.tube==='Codex')return
+ try{await navigator.clipboard.writeText(v.summary);msg.textContent='Copied · paste into '+v.tube}
+ catch{warehouseError(Error('Select the brief above and copy it into '+v.tube+'.'))}
+}
+// The guest starts their own assistant here. Its answer waits in the reply box until they send it.
+let asking='',askStopped=false,askNote={id:'',text:''}
+function askView(v){
+ if(!hosted||!v.tube)return ''
+ if(asking)return '<p role="status">'+(asking===v.id?'Waiting for your '+v.tube+'…</p><button onclick="stopGuestAsk()">Stop</button>':'Your assistant is answering another guest tube.</p>')
+ return (askNote.id===v.id?'<p role="status">'+esc(askNote.text)+'</p>':'')+'<button class="go" onclick="askGuest()">Ask my '+v.tube+'</button><small>Sends the message above to your own '+v.tube+' and uses your plan. Nothing goes back until you send it.</small>'
+}
+function keepReply(value,id=selectedCard){
+ S.replies={...S.replies,[id]:value}
+ if(!value)delete S.replies[id]
+ save()
+}
+async function askGuest(){
+ const v=current()
+ if(asking||role!=='guest'||!v?.tube||v.stage!=='accept')return
+ asking=v.id;askStopped=false;askNote={id:'',text:''}
+ const failed=text=>askNote={id:v.id,text}
+ openCard(v.id)
+ try{
+  const r=await deskCall('guest',{name:v.tube,text:v.summary})
+  // Stop can arrive just after the assistant finished. That answer is dropped too.
+  if(askStopped||r.error)failed(askStopped?'Stopped.':r.error)
+  else if(cards.find(a=>a.id===v.id)?.stage==='accept'){
+   const typed=S.replies?.[v.id]
+   keepReply(((typed?typed+'\n\n':'')+r.answer).slice(0,6000),v.id)
+   msg.textContent='Your '+v.tube+' answered · read it, then send it back'
+  }
+ }catch(e){failed(e.message||'Server unreachable.')}
+ asking=''
+ if(active==='Dispatch'&&pop.open)openCard(selectedCard)
+}
+function stopGuestAsk(){askStopped=true;return deskCall('guest',{action:'stop'}).catch(()=>{})}
+// A guest's answer reaches Zach's assistants only when Zach passes it on.
+function passView(v){
+ if(role!=='boss'||!hosted||!v.tube||!v.reply||!['result','close'].includes(v.stage))return ''
+ return '<p>Pass this reply to an assistant · up to '+replyLimit()+' replies</p><nav>'+agents.map(n=>`<button onclick="passReply('${n}')">${n}</button>`).join('')+'</nav>'
+}
+async function passReply(name){
+ const v=current()
+ if(role!=='boss'||!v?.tube||!v.reply||!agents.includes(name))return
+ try{await lineCall({action:'send',from:'Guest '+v.tube,to:name,text:v.reply,limit:replyLimit(),guests:knowsGuest()});pop.close();msg.textContent='Reply passed to '+name}
+ catch(e){warehouseError(e)}
 }
 function stageGuest(){
  let v=current()
- if(role!=='guest'||v.stage!=='accept'||v.tube==='Claude')return
+ if(role!=='guest'||v.stage!=='accept'||v.tube&&v.tube!=='Codex')return
  draft=v.tube?v.summary:v.project+'\n'+v.summary;draftCard=v.id;panel('Codex');$('#fresh').checked=true;$('#dir').value='';$('#write').checked=false
 }
 function createCard(){
@@ -956,6 +1000,7 @@ function advanceCard(k){
  if(!transitions[a.stage].includes(k)||(role==='boss')!==bossMoves.includes(k))return
  try{let next=checkCard({...a,stage:k,reply:k==='result'?$('#reply').value:a.reply})
  Object.assign(a,next)
+ if(k==='result')keepReply('')
  if(k==='accept')acknowledge(team[a.tube==='Claude'?5:a.tube==='Codex'?3:4])
  save();notifyWarehouse();openCard(a.id)}catch(e){warehouseError(e)}
 }
@@ -1157,21 +1202,27 @@ function openTube(name,source='Zach'){
  tubeSource=source;panel('Mail',name)
 }
 function mailbox(name){
- const items=S.mail.map(([to,body,from='Zach',seen,cardId,live],i)=>to!==name?'':`<article>
- <p>${seen?'':'● '}${cardId?(name==='Zach'?'Guest '+cards.find(a=>a.id===cardId)?.tube:'Boss'):esc(from)} → ${name}</p><pre>${esc(body)}</pre>
- <nav>${cardId?`<button onclick="openCard(S.mail[${i}][4])">Review dispatch</button>`:name==='Codex'&&!live?`<button onclick="stageTube(${i})">Review & send to Codex</button>`:name==='Zach'&&agents.includes(from)?`<button onclick="openTube('${from}')">Reply to ${from}</button>`:''}
+ const items=S.mail.map(([to,body,from='Zach',seen,cardId,live,guest],i)=>to!==name?'':`<article>
+ <p>${seen?'':'● '}${cardId?(name==='Zach'?'Guest '+cards.find(a=>a.id===cardId)?.tube:'Boss'):esc(from)} → ${guest?'Guest '+guest+' · waiting for your OK':name}</p><pre>${esc(body)}</pre>
+ <nav>${cardId?`<button onclick="openCard(S.mail[${i}][4])">Review dispatch</button>`:guest?`<button onclick="sendOnward(${i})">Review & send to Guest ${guest}</button>`:name==='Codex'&&!live?`<button onclick="stageTube(${i})">Review & send to Codex</button>`:name==='Zach'&&agents.includes(from)?`<button onclick="openTube('${from}')">Reply to ${from}</button>`:''}
  <button onclick="copyTube(${i})">Copy</button>
  <button onclick="newBrief(S.mail[${i}][1])">Make task</button>
  ${seen?'':`<button onclick="markTube(${i})">Mark read</button>`}</nav>
  </article>`).join('')
  return items||'<p>No capsules at this station.</p>'
 }
-function prepareGuestTube(desk){
+function prepareGuestTube(desk,body=$('#idea').value,project='Guest '+desk+' · tube'){
  if(role!=='boss'||!guestDesks.includes(desk))return
  try{
-  const card=checkCard({id:crypto.randomUUID(),stage:'offer',tube:desk,project:'Guest '+desk+' · tube',summary:$('#idea').value,reply:''})
+  const card=checkCard({id:crypto.randomUUID(),stage:'offer',tube:desk,project,summary:body,reply:''})
   cards.unshift(card);save();notifyWarehouse();tubeDraft='';openCard(card.id)
  }catch(e){warehouseError(e)}
+}
+// An assistant's tube for a guest stops in Zach's inbox. He reads it and sends the card himself.
+function sendOnward(i){
+ const [,body,from,,,,desk]=S.mail[i]
+ if(!desk)return
+ S.mail[i][3]=true;prepareGuestTube(desk,body,from+' → guest '+desk)
 }
 function pickCapsule(value){
  $('#capsule').value=value
@@ -1198,7 +1249,8 @@ async function copyTube(i){
  catch{warehouseError(Error('Select the message and copy it manually.'))}
 }
 function deliverTube(from,to,body,cardId,type){
- if(!Object.hasOwn(stops,from)||!mailboxes.includes(to)||!body.trim())return false
+ const stop=from.startsWith('Guest ')?'Warehouse':from
+ if(!Object.hasOwn(stops,stop)||!mailboxes.includes(to)||!body.trim())return false
  S.mail.unshift([to,body,from,false,cardId]);save()
  if(agents.includes(to)&&!(to==='Codex'&&state.busy)){
   const a=team[agents.indexOf(to)]
@@ -1208,8 +1260,7 @@ function deliverTube(from,to,body,cardId,type){
  if(active==='Inbox'&&pop.open)$('#previews').innerHTML=previews()
  const list=$('#mailList')
  if(active==='Mail'&&pop.open&&list?.dataset)list.innerHTML=mailbox(list.dataset.box)
- if(from===to)from='Suggestions'
- routeTube(stops[from],stops[to],type)
+ routeTube(stops[stop===to?'Suggestions':stop],stops[to],type)
  msg.textContent='Capsule delivered to '+to+' · local inbox'
  return true
 }
@@ -1310,6 +1361,9 @@ async function runRelay(){
 // Live tubes. The server asks each assistant and keeps the order. Every message travels as a tube.
 let line={seq:0,messages:[],queue:[],status:'idle',current:'',note:''},tubeLimit=6,tubeType,lineCalls=0,lineTurn=Promise.resolve()
 const quiet='No answer'
+function replyLimit(){return tubeLimit===quiet?6:tubeLimit}
+// Assistants hear about guests only once Zach has linked a folder or sent a guest a tube.
+function knowsGuest(){return role==='boss'&&(!!depot||cards.some(a=>a.tube))}
 function liveTube(name){return hosted&&tubeSource==='Zach'&&name!=='Zach'&&tubeLimit!==quiet}
 function showLine(problem=''){
  const box=$('#tubeLine')
@@ -1317,7 +1371,7 @@ function showLine(problem=''){
  const working=line.status==='working',waiting=line.queue.join(', ')
  const text=problem||(working?'Waiting for '+line.current+'…':line.note+(waiting?' Still to answer: '+waiting+'.':''))
  box.innerHTML=(text?'<p role="status">'+esc(text)+'</p>':'')+'<nav>'+
-  (working?'<button onclick="lineAction(\'stop\')">Stop</button>':waiting?'<button class="go" onclick="lineAction(\'continue\')">Keep going · up to '+(tubeLimit===quiet?6:tubeLimit)+' replies</button>':'')+
+  (working?'<button onclick="lineAction(\'stop\')">Stop</button>':waiting?'<button class="go" onclick="lineAction(\'continue\')">Keep going · up to '+replyLimit()+' replies</button>':'')+
   (!working&&line.messages.length?'<button onclick="if(confirm(\'Start a new conversation? The assistants forget this one. Tubes stay in the inboxes.\'))lineAction(\'clear\')">New conversation</button>':'')+'</nav>'
 }
 function receiveLine(next){
@@ -1327,7 +1381,8 @@ function receiveLine(next){
  for(const m of line.messages){
   if(m.id<=seen)continue
   const type=m.from==='Zach'?tubeType:undefined
-  for(const to of m.to==='Everyone'?agents:[m.to])if(deliverTube(m.from==='Office'?'Suggestions':m.from,to,m.text,null,type))S.mail[0][5]=m.id
+  const guest=guestDesks.find(n=>m.to==='Guest '+n)
+  for(const to of m.to==='Everyone'?agents:[guest?'Zach':m.to])if(deliverTube(m.from==='Office'?'Suggestions':m.from,to,m.text,null,type)){S.mail[0][5]=m.id;if(guest)S.mail[0][6]=guest}
  }
  // A tube waits at a desk until that assistant has answered.
  for(const m of S.mail)if(m[5]&&m[0]!=='Zach')m[3]||=!line.queue.includes(m[0])
@@ -1350,10 +1405,10 @@ function lineCall(data){
  return result
 }
 async function lineAction(action){
- try{await lineCall({action,limit:tubeLimit===quiet?6:tubeLimit})}catch(e){warehouseError(e)}
+ try{await lineCall({action,limit:replyLimit(),guests:knowsGuest()})}catch(e){warehouseError(e)}
 }
 async function sendLive(to,text){
- try{await lineCall({action:'send',to,text,limit:tubeLimit});tubeDraft='';pop.close();msg.textContent='Tube sent to '+(to==='Everyone'?'everyone':to)+' · waiting for a reply'}
+ try{await lineCall({action:'send',to,text,limit:tubeLimit,guests:knowsGuest()});tubeDraft='';pop.close();msg.textContent='Tube sent to '+(to==='Everyone'?'everyone':to)+' · waiting for a reply'}
  catch(e){warehouseError(e)}
 }
 async function pollLine(first){
