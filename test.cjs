@@ -363,6 +363,35 @@ office({protocol:'http:'})(`
 `)
 console.log('Passed: banter from real facts only, one talk at a time per floor, interruptions and no server calls.')
 
+// The office yells only about merges that can happen now, after 30 seconds, until they are gone.
+office({protocol:'http:'})(`
+{
+ api=pollLine=()=>{};fetch=()=>{throw Error('Yelling must not call the server')}
+ let now=1e12;Date.now=()=>now
+ const pull=(number,more)=>({number,title:'Door',agent:'claude',blocked:'',changesRequested:false,...more}),mail=S.mail.length
+ const loud=()=>team.filter(a=>a.until>t&&a.line&&a.loud===a.line)
+ const run=ms=>{const seen=[];for(const end=t+ms;t<end;){t+=50;now+=50;pamBoard.at=now;staffFrame(3);pamFrame(3);banterFrame();for(const a of loud())if(!seen.includes(a.line))seen.push(a.line)}return seen}
+ pamBoard={issues:[],note:'',at:now,pulls:[pull(1,{blocked:'Still a draft. Mark it ready first.'}),pull(2,{blocked:'Tests failed. Send it back for a fix.'}),pull(3,{changesRequested:true})]}
+ assert.equal(run(60000).length,0)
+ pamBoard.pulls.push(pull(46));assert.equal(run(29000).length,0)
+ const first=run(20000);assert(first.length>2&&first.some(s=>s.includes('#46'))&&!first.some(s=>/#[123]\\b/.test(s)))
+ assert(run(150000).some(s=>/#46 HAS WAITED [23] MINUTES/.test(s)))
+ for(let i=0;i<999&&!yells.length;i++)run(50)
+ switchFloor();run(5000);assert(loud().some(a=>a.level===1)&&!loud().some(a=>a.level===0));switchFloor();run(5000)
+ // A real delivery stays on screen, and everyone stops the moment it is merged.
+ for(let i=0;i<999&&!loud().length;i++)run(50)
+ say(team[0],'Tube delivery!',2200);run(1000);assert.equal(team[0].line,'Tube delivery!')
+ for(let i=0;i<999&&!loud().length;i++)run(50)
+ assert(loud().length);pamBoard.pulls.pop();run(50);assert.equal(loud().length,0);assert.equal(run(40000).length,0)
+ // Old GitHub news and guests keep quiet, and Pam still gets home.
+ pamBoard.pulls.push(pull(47));run(40000);assert(nextYell);now+=200000;banterFrame();assert.equal(nextYell,0)
+ role='guest';assert.equal(run(40000).length,0);role='boss'
+ let home=false;run(35000);for(let i=0;i<400;i++){run(500);home||=pam.turn%5===1&&!!pam.seated}assert(home)
+ assert.equal(S.mail.length,mail)
+}
+`)
+console.log('Passed: yelling only for merges that can happen, after 30 seconds, until they are gone.')
+
 // Check every directional cell and all strip boundaries without a browser.
 office()(`
 {
