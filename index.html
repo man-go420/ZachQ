@@ -1523,7 +1523,7 @@ async function bossAction(kind,number){
 // Pam at reception. Her status comes from real records only, never from the simulated routines.
 const pamSeat=19,pamBreak=23
 const pam={name:'Pam',level:0,x:aisles[0][pamSeat][0],y:aisles[0][pamSeat][1],path:[],flip:true,goal:pamSeat,seated:1,rise:0,key:'',line:'',until:0,next:4000,turn:0}
-let pamBoard={issues:[],pulls:[],at:0,note:''},pamChat=[],pamDraft='',pamBusy=false,pamReading=false,pamError=''
+let pamBoard={issues:[],pulls:[],at:0,note:''},pamChat=[],pamDraft='',pamBusy=false,pamReading=null,pamError=''
 const clip70=s=>s.length>70?s.slice(0,69)+'…':s
 const staffName=slug=>agents.find(a=>a.toLowerCase()===slug)||slug
 // Each entry has a full sentence, a short version for her speech bubble and the desk it is about.
@@ -1537,7 +1537,7 @@ function pamFacts(){
  if(line.status==='working'&&line.current)now.push([line.current+' is answering a tube.',line.current+' is writing a tube.',line.current])
  for(const p of pamBoard.pulls){
   const who=p.agent?staffName(p.agent):'Someone',label='#'+p.number+' '+quote(p.title)
-  if(!p.blocked)zach.push([label+(p.changesRequested?' passed its tests, but Claude asked for changes.':' passed its tests and is ready for you to merge.'),p.changesRequested?'#'+p.number+' needs changes.':'#'+p.number+' is ready to merge!',who])
+  if(p.blocked==='')zach.push([label+(p.changesRequested?' passed its tests, but Claude asked for changes.':' passed its tests and is ready for you to merge.'),p.changesRequested?'#'+p.number+' needs changes.':'#'+p.number+' is ready to merge!',who])
   else now.push([who+' has pull request '+label+' open. '+p.blocked,who+' has #'+p.number+' open.',who])
  }
  const review=jobs.filter(j=>j.phase==='Review'),paused=jobs.filter(j=>j.phase==='Paused'),mail=inboxCount('Zach')
@@ -1570,15 +1570,17 @@ function showPam(){
  if(typing){$('#pamAsk').focus();$('#pamAsk').setSelectionRange(at,at)}
 }
 // GitHub reads use the signed-in GitHub command, not an AI.
-async function readPam(age=0){
- if(!hosted||pamReading||age&&Date.now()-pamBoard.at<age)return
- pamReading=true
+function readPam(age=0){
+ if(!hosted||!pamReading&&age&&Date.now()-pamBoard.at<age)return Promise.resolve()
+ // Everyone who asks during a check waits for that same check.
+ return pamReading??=checkPam().finally(()=>{pamReading=null})
+}
+async function checkPam(){
  try{
   const [{pulls},{issues}]=await Promise.all([gitCall({action:'pulls'}),gitCall({})])
   const numbered=list=>list.filter(x=>Number.isSafeInteger(x.number)&&typeof x.title==='string')
   pamBoard={pulls:numbered(pulls),issues:numbered(issues),at:Date.now(),note:'GitHub checked at '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'.'}
  }catch{pamBoard.note='I could not reach GitHub'+(pamBoard.at?', so that part may be old.':'.')}
- finally{pamReading=false}
  showPam()
 }
 async function askPam(){
@@ -1589,7 +1591,8 @@ async function askPam(){
  try{
   await readPam(60000)
   const {now,zach,lists}=pamFacts(),tell=(label,rows)=>rows.map(([s])=>label+': '+s)
-  const facts=[...tell('Now',now),...tell('Waiting on Zach',zach),...tell('Assigned list',lists),pamBoard.note||'GitHub has not been checked.']
+  const all=[...tell('Waiting on Zach',zach),...tell('In progress',now),...tell('Assigned list',lists)]
+  const facts=[pamBoard.note||'GitHub has not been checked.',...all.length>50?[all.length-50+' more items are not shown here.']:[],...all.slice(0,50)]
   const res=await fetch('/pam',{method:'POST',headers:{'X-Office':officeKey},body:JSON.stringify({question,facts,past:pamChat})})
   if(!res.ok)throw Error(await res.text())
   const {answer,error}=await res.json()

@@ -494,7 +494,7 @@ async function pamTest(){
  var pull={number:5,title:'Add <b>',agent:'gemini',blocked:'',changesRequested:false}
  gitCall=async d=>d.action==='pulls'?{pulls:[pull,{...pull,number:6,agent:'codex',blocked:'Tests failed. Send it back for a fix.'},{...pull,number:7,changesRequested:true},{number:'<x>',title:'bad'}]}:{issues:[{number:12,title:'[codex] Review <i>'},{number:13,title:'Loose end'}],pulls:[]}
  `)
- await new Promise(setImmediate)
+ await run('readPam()')
  await run('readPam()')
  run(`{
  let f=pamFacts();const all=()=>JSON.stringify(pamFacts())
@@ -521,7 +521,7 @@ async function pamTest(){
  await run('askPam()')
  run(`
  assert.equal(sent.length,1);assert.equal(sent[0][0],'/pam');assert.equal(sent[0][1].question,'Who is busy?')
- assert(sent[0][1].facts.some(x=>x.startsWith('Now: Codex is working on')))
+ assert(sent[0][1].facts.some(x=>x.startsWith('In progress: Codex is working on')))
  assert(pamView().includes('Codex has &lt;it&gt;.'));assert.equal(pamDraft,'')
  fetch=async()=>({ok:true,json:async()=>({error:'Claude is out of usage for now.'})});pamDraft='And now?'
  `)

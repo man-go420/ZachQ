@@ -14,9 +14,17 @@ async function check(){
  // Windows caps a command line at 32,767 characters.
  const long='x'.repeat(9000)
  await ask({question:'q'.repeat(1000),facts:Array(99).fill(long),past:Array(9).fill({question:long,answer:long})},async(bin,args)=>{assert(args.join(' ').length<32000);return 'ok'})
+ await ask({question:'"'.repeat(1000),facts:['First',...Array(99).fill('\\"'.repeat(150))],past:Array(3).fill({question:'"'.repeat(1000),answer:'\\'.repeat(3000)})},async(bin,args)=>{
+  const text=args.at(-1);assert(text.replace(/["\\]/g,'xx').length<=28000);assert(text.includes('First'));return 'ok'
+ })
  const fail=e=>ask(base,async()=>{throw Object.assign(Error('x'),e)})
  assert((await fail({code:'ENOENT'})).error.includes('not installed'))
- assert((await fail({killed:true})).error.includes('too long'))
+ // A command that hangs is ended for real.
+ const hung=await ask(base,(bin,args,cwd,input,{started})=>new Promise((ok,no)=>{
+  const c=require('node:child_process').spawn(process.execPath,['-e','setTimeout(()=>{},60000)'],{cwd})
+  c.on('exit',()=>no(Error('ended')));started(c)
+ }),200)
+ assert(hung.error.includes('too long'))
  assert((await fail({stderr:'usage limit reached'})).error.includes('out of usage'))
  assert((await ask(base,async()=>' ')).error.includes('empty'))
  let finish

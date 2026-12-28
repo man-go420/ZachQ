@@ -107,4 +107,4 @@ if(req.url==='/run')task(d)
 if(req.url==='/stop')stop()
 updateClock();res.end(JSON.stringify({officeClock,clockWarning,runId,offset,version,status,log,busy:!!job,project}))}catch(e){res.writeHead(400);res.end(e.message)}
 }).listen(47823,'127.0.0.1',()=>{console.log(url,version);if(win)spawn('explorer.exe',[url])})
-process.on('SIGINT',()=>{try{talk.close();stop()}finally{process.exit()}})
+process.on('SIGINT',()=>{try{talk.close();require('./pam.cjs').close();stop()}finally{process.exit()}})
