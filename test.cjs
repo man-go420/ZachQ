@@ -104,6 +104,35 @@ for(const desk of ['Codex','Claude']){
  sender("assert.equal(inboxCount('Zach'),1);assert.equal(S.mail[0][1],'Reviewed');assert.equal(current().stage,'result')")
 }
 files.clear()
+// The guest chooses what to share and whether the boss can stop work. Nothing leaves before that.
+const lead=office(),helper=office({protocol:'http:'})
+helper("role='guest';depot=folder;var asked=[],stopped=0;api=async()=>true;deskCall=async(path,d)=>{asked.push(d.name);return {name:d.name,checkedAt:5,limits:[{label:'5-hour limit',left:40,resetsAt:null}],error:'private note',account:'private'}}")
+lead("$('#idea').value='Check the lobby';prepareGuestTube('Codex')")
+await lead('deliverCard()');await helper('scanDepot()')
+assert(!files.has('zq-guest.json'));helper("assert.equal(asked.length,0);assert(guestChoices().match(/checked>/g)===null)")
+helper("S.shareUsage=true");await helper('scanDepot()');await helper('scanDepot()')
+helper("assert.equal(asked.join(),'Codex,Claude')");assert(!files.get('zq-guest.json').data.includes('private'))
+await lead('scanDepot()')
+lead(`assert.equal(S.guestUsage.usage[0].limits[0].left,40)
+for(const bad of [{label:'x',left:101,resetsAt:null},{label:'x',left:'<img>',resetsAt:null},{label:5,left:1,resetsAt:null},{label:'x',left:1,resetsAt:-1},null])assert.throws(()=>checkedGuestUsage({...S.guestUsage,usage:[{name:'Codex',checkedAt:1,limits:[bad]}]}))
+assert.throws(()=>checkedGuestUsage({...S.guestUsage,usage:[S.guestUsage.usage[0],S.guestUsage.usage[0]]}))
+assert(!receiveGuestUsage(S.guestUsage))
+// A guest whose clock ran fast can still correct or withdraw the numbers.
+S.guestUsage.time+=3600000`)
+// A failed write is not counted as shared, and asking to stop sharing survives a reload.
+helper("sharedAt=0;var write=exportJSON;exportJSON=async()=>{throw Error('locked')}");await helper('scanDepot()')
+helper("assert(Date.now()-sharedAt>800000);exportJSON=write")
+// Calling off a brief stops only the run started from that brief, and only with the guest's permission.
+helper("openCard(cards[0].id);advanceCard('accept');stageGuest();assert.equal(draftCard,cards[0].id);localTask=async a=>{if(a==='stop')stopped++};S.cardRun={id:cards[0].id,run:'r1'};state={...state,busy:true,runId:'r2'};S.bossMayStop=true;calledOff(cards[0]);state.runId='r1';S.bossMayStop=false;calledOff(cards[0]);assert.equal(stopped,0);S.bossMayStop=true")
+lead("globalThis.confirm=()=>true;assert.equal(openDispatches('Guest 1').length,1);assert.equal(openDispatches('Guest 3').length,0)")
+await helper('deliverCard()');await lead('scanDepot()');lead("assert.equal(cards[0].stage,'accept')")
+await lead("fireGuest('Guest 1')");await helper('scanDepot()');await helper('scanDepot()')
+helper("assert.equal(cards[0].stage,'withdraw');assert.equal(stopped,1);advanceCard('result');assert.equal(cards[0].stage,'withdraw')")
+lead("assert.equal(openDispatches('Guest 1').length,0)")
+helper("setGuestChoice('shareUsage',false);assert.equal(JSON.parse(localStorage.zq).clearUsage,true)");for(let i=0;i<5;i++)await new Promise(ok=>setTimeout(ok,5));await helper('scanDepot()')
+await lead('scanDepot()');lead("assert.equal(S.guestUsage.usage.length,0)")
+console.log('Passed: guest usage only with permission, calling off a brief and guarded stops.')
+files.clear()
 const host=office(),visitor=office()
 host(`
  jobs.push({id:'local-id',project:'ZachQ',title:'Lobby',phase:'Working',urgent:true,body:'SECRET',result:'SECRET'},{project:'SECRET',title:'hidden'})
@@ -231,6 +260,7 @@ for(let f=0;f<2;f++)for(const [x,y] of aisles[f]){
   step(a,4);const near=closest(a.x,a.y,f);assert(Math.hypot(near.x-a.x,near.y-a.y)<6,f+' '+a.x+' '+a.y);assert(Math.hypot(a.x-last[0],a.y-last[1])<4.01)
  }
 }
+for(const g of ground)for(const v of g.covers)assert(v.base.length>1&&v.base.every((p,i)=>!i||p[0]>v.base[i-1][0]))
 // A room opens from its furniture and can be walked into from its bare floor.
 cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756})
 const tap=(x,y)=>{active='';cv.onclick({preventDefault(){},clientX:x,clientY:y});while(me.path.length)step(me,10)}
@@ -239,6 +269,9 @@ tap(330,90);assert.equal(active,'Cafe');assert.deepEqual([me.x,me.y],aisles[0][1
 // The workshop crew takes the stairs to the break room and goes back afterwards.
 const guest=team[4],plan=(key,node,floor)=>{world={plans:[]};world.plans[4]={key,node,floor,line:''};for(let n=0;n<2500;n++)animateStaff(4,4)}
 plan('coffee',22,0);assert.equal(guest.level,0);assert.deepEqual([guest.x,guest.y],aisles[0][22])
+document.createElement=()=>({});menu.replaceChildren=()=>menu.items=[];menu.append=el=>menu.items.push(el);menu.prepend=()=>{};menu.style={}
+Object.assign(globalThis,{innerWidth:1344,innerHeight:756});active=''
+cv.oncontextmenu({preventDefault(){},clientX:guest.x,clientY:guest.y-40});menu.items.find(el=>el.textContent==='Open Guest 2').onclick();assert.equal(active,'Guest 2')
 plan('idle',life.idle[4][0],1);assert.equal(guest.level,1);assert.deepEqual([guest.x,guest.y],aisles[1][life.idle[4][0]])
 // Everyone sits in their cubicle while they have a tube or a task, and leaves when it is done.
 const settle=()=>{for(let n=0;n<900;n++){t+=16;for(let i=0;i<6;i++)animateStaff(i,4)}},seats=()=>team.filter(a=>a.seated).map(a=>a.name).join()
