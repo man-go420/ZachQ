@@ -759,9 +759,9 @@ function openTube(name,source='Zach'){
  tubeSource=source;panel('Mail',name)
 }
 function mailbox(name){
- const items=S.mail.map(([to,body,from='Zach',seen,cardId],i)=>to!==name?'':`<article>
+ const items=S.mail.map(([to,body,from='Zach',seen,cardId,live],i)=>to!==name?'':`<article>
  <p>${seen?'':'● '}${cardId?(name==='Zach'?'Guest '+cards.find(a=>a.id===cardId)?.tube:'Boss'):esc(from)} → ${name}</p><pre>${esc(body)}</pre>
- <nav>${cardId?`<button onclick="openCard(S.mail[${i}][4])">Review dispatch</button>`:name==='Codex'?`<button onclick="stageTube(${i})">Review & send to Codex</button>`:''}
+ <nav>${cardId?`<button onclick="openCard(S.mail[${i}][4])">Review dispatch</button>`:name==='Codex'&&!live?`<button onclick="stageTube(${i})">Review & send to Codex</button>`:name==='Zach'&&agents.includes(from)?`<button onclick="openTube('${from}')">Reply to ${from}</button>`:''}
  <button onclick="copyTube(${i})">Copy</button>
  <button onclick="newBrief(S.mail[${i}][1])">Make task</button>
  ${seen?'':`<button onclick="markTube(${i})">Mark read</button>`}</nav>
@@ -781,11 +781,13 @@ function pickCapsule(value){
 }
 function tubeView(name){
  return `<nav>${mailboxes.map(n=>`<button class="${n===name?'go':''}" onclick="switchBox('${n}')">${n} · ${inboxCount(n)}</button>`).join('')}</nav>
- <small>${tubeSource==='Zach'?'CEO office':'Suggestion box'} → ${name} · ${name==='Codex'?'Stage locally, then approve at terminal':name==='Zach'?'Personal inbox':'Offline · local inbox and manual copy'}</small>
+ <small>${tubeSource==='Zach'?'CEO office':'Suggestion box'} → ${name} · ${name==='Zach'?'Personal inbox':liveTube(name)?'Answers through its local command':name==='Codex'?'Stage locally, then approve at terminal':'Local inbox and manual copy'}</small>
+ <div id="tubeLine"></div>
  <textarea id="idea" rows=3 maxlength=6000 placeholder="Message for ${name}…" oninput="tubeDraft=this.value">${esc(tubeDraft)}</textarea>
  <div class="caps">${['Code','Research','Plans','Urgent bug','Warehouse build','Boss priority'].map((v,i)=>`<button title="${v}" aria-label="${v}" aria-pressed="false" style="background-image:url(${art[capsules[i]]?.src||'assets/'+capsules[i]+'.webp'})" onclick="pickCapsule('${i}')"></button>`).join('')}</div>
  <label>Capsule <select id="capsule" onchange="pickCapsule(this.value)"><option value="">Desk color</option>${['Code','Research','Plans','Urgent bug','Warehouse build','Boss priority'].map((v,i)=>`<option value="${i}">${v}</option>`).join('')}</select></label>
- <button class=go onclick="post('${name}')">Launch to ${name}</button>
+ ${hosted&&tubeSource==='Zach'&&name!=='Zach'?`<label>Replies allowed <select id="tubeLimit" onchange="tubeLimit=Number(this.value)||quiet;switchBox('${name}')">${options([3,6,12,quiet],tubeLimit)}</select></label><small>Assistants can answer you or send tubes to each other until this many replies. Each one uses that assistant’s plan.</small>`:''}
+ <nav><button class=go onclick="post('${name}')">Launch to ${name}</button>${liveTube(name)?`<button onclick="post('Everyone')">Launch to everyone</button>`:''}</nav>
  ${role==='boss'?`<p>Send this message to a guest via Warehouse · review before sharing</p>
  <nav>${guestDesks.map(d=>`<button onclick="prepareGuestTube('${d}')">Guest ${d} →</button>`).join('')}</nav>`:''}
  <h3>${name} inbox</h3><div id="mailList" data-box="${name}">${mailbox(name)}</div>`
@@ -815,11 +817,15 @@ function deliverTube(from,to,body,cardId,type){
 }
 function post(name){
  const body=$('#idea').value.trim()
+ if(liveTube(name)){
+  tubeType=$('#capsule').value===''?undefined:Number($('#capsule').value)
+  return body?sendLive(name,body):warehouseError(Error('Enter your message.'))
+ }
  if(!deliverTube(tubeSource,name,body,null,$('#capsule').value===''?undefined:Number($('#capsule').value)))return warehouseError(Error('Enter your message.'))
  tubeDraft='';pop.close()
 }
 function stageTube(i){
- if(S.mail[i][0]!=='Codex'||S.mail[i][4])return
+ if(S.mail[i][0]!=='Codex'||S.mail[i][4]||S.mail[i][5])return
  draft=S.mail[i][1];S.mail[i][3]=true;save();panel('Codex','tube')
 }
 function checkReturn(){
@@ -901,6 +907,60 @@ async function runRelay(){
   else acceptRelay(data.answer,'CLI')
  }catch{relay.error='Server unreachable. No reply confirmed.'}
  finally{relay.pending=false;showRelay()}
+}
+
+// Live tubes. The server asks each assistant and keeps the order. Every message travels as a tube.
+let line={seq:0,messages:[],queue:[],status:'idle',current:'',note:''},tubeLimit=6,tubeType,lineCalls=0,lineTurn=Promise.resolve()
+const quiet='No answer'
+function liveTube(name){return hosted&&tubeSource==='Zach'&&name!=='Zach'&&tubeLimit!==quiet}
+function showLine(problem=''){
+ const box=$('#tubeLine')
+ if(!box||!['Mail','Inbox'].includes(active)||!pop.open)return
+ const working=line.status==='working',waiting=line.queue.join(', ')
+ const text=problem||(working?'Waiting for '+line.current+'…':line.note+(waiting?' Still to answer: '+waiting+'.':''))
+ box.innerHTML=(text?'<p role="status">'+esc(text)+'</p>':'')+'<nav>'+
+  (working?'<button onclick="lineAction(\'stop\')">Stop</button>':waiting?'<button class="go" onclick="lineAction(\'continue\')">Keep going · up to '+(tubeLimit===quiet?6:tubeLimit)+' replies</button>':'')+
+  (!working&&line.messages.length?'<button onclick="if(confirm(\'Start a new conversation? The assistants forget this one. Tubes stay in the inboxes.\'))lineAction(\'clear\')">New conversation</button>':'')+'</nav>'
+}
+function receiveLine(next){
+ line=next
+ // A smaller number means the saved conversation was removed. Start counting again.
+ const seen=S.lineSeen>line.seq?0:S.lineSeen??0
+ for(const m of line.messages){
+  if(m.id<=seen)continue
+  const type=m.from==='Zach'?tubeType:undefined
+  for(const to of m.to==='Everyone'?agents:[m.to])if(deliverTube(m.from==='Office'?'Suggestions':m.from,to,m.text,null,type))S.mail[0][5]=m.id
+ }
+ // A tube waits at a desk until that assistant has answered.
+ for(const m of S.mail)if(m[5]&&m[0]!=='Zach')m[3]||=!line.queue.includes(m[0])
+ S.lineSeen=line.seq;save();sync()
+ const list=$('#mailList')
+ if(active==='Mail'&&pop.open&&list?.dataset)list.innerHTML=mailbox(list.dataset.box)
+ if(active==='Inbox'&&pop.open)$('#previews').innerHTML=previews()
+ showLine()
+}
+// One request at a time, so an older answer can never replace a newer one.
+function lineCall(data){
+ const job=async()=>{
+  const res=await fetch('/talk',{method:'POST',headers:{'X-Office':officeKey},body:JSON.stringify(data)})
+  if(!res.ok)throw Error(await res.text())
+  receiveLine(await res.json())
+ }
+ lineCalls++
+ const result=lineTurn.then(job).finally(()=>lineCalls--)
+ lineTurn=result.catch(()=>{})
+ return result
+}
+async function lineAction(action){
+ try{await lineCall({action,limit:tubeLimit===quiet?6:tubeLimit})}catch(e){warehouseError(e)}
+}
+async function sendLive(to,text){
+ try{await lineCall({action:'send',to,text,limit:tubeLimit});tubeDraft='';pop.close();msg.textContent='Tube sent to '+(to==='Everyone'?'everyone':to)+' · waiting for a reply'}
+ catch(e){warehouseError(e)}
+}
+async function pollLine(first){
+ if(lineCalls||!first&&line.status!=='working')return
+ try{await lineCall({action:'view'})}catch{showLine('Server unreachable. Replies will appear when it is back.')}
 }
 
 function gitHubDesk(owner='Claude'){
@@ -1113,7 +1173,7 @@ if(n===bossPC)h=bossDesk()
 else if(n==='Relay')h='<div id="relayBox">'+relayView()+'</div>'
 else if(n==='GitHub')h=gitHubDesk(arguments.length>1?target:'Claude')
 else if(n==='Studio')h=studio()
-else if(n==='Inbox')h=`<nav><button class="go" onclick="openTube('Codex')">New tube</button>${mailboxes.map(n=>`<button onclick="openTube('${n}')">${n}</button>`).join('')}</nav><h3>Unread tubes</h3><div id="previews">${previews()}</div>`
+else if(n==='Inbox')h=`<nav><button class="go" onclick="openTube('Codex')">New tube</button>${mailboxes.map(n=>`<button onclick="openTube('${n}')">${n}</button>`).join('')}</nav><div id="tubeLine"></div><h3>Unread tubes</h3><div id="previews">${previews()}</div>`
 else if(n==='Board'||n==='Meeting')h=board()
 else if(n==='Assignment')h=`<label>Project <select id="project">${projectOptions(false)}</select></label><input id="other" maxlength=80 placeholder="Or enter a new project"><input id="title" maxlength=100 placeholder="Short title"><textarea id="briefText" rows=6 maxlength=5700 placeholder="What should the agent do?"></textarea><label><input type="checkbox" id="urgent"> High priority</label><button class="go" onclick="addJob()">Queue assignment</button>`
 else if(n==='Task')h='<input type=hidden id=taskId value="'+esc(target)+'">'+jobView(target)
@@ -1135,12 +1195,13 @@ else if(n==='Whiteboard'){previewSheet=null;h=whiteboard()}
 else if(n==='Warehouse')h=depotView()
 else if(n==='Dispatch')h=cardView()
 else if(n==='Cafe')h='<p>Codex visits after a reported usage limit. Retry manually once access returns.</p>'+btn('Codex')
-else h=`<p>Offline · messages stay in this desk’s inbox.</p><button onclick="openTube('${n}')">Tubes · ${inboxCount(n)} unread</button>`
+else h=`<p>${hosted?'Send a tube from your office and '+n+' can answer.':'Offline · messages stay in this desk’s inbox.'}</p><button onclick="openTube('${n}')">Tubes · ${inboxCount(n)} unread</button>`
 if(n==='Codex')h=`<button onclick="openTube('Codex')">Codex tubes · ${inboxCount('Codex')}</button>`+h+`<label><input type=checkbox id="returnReply" ${target==='tube'?'checked':''}> Tube final reply to my office</label>`
 if(agents.includes(n))h=`<button onclick="panel('GitHub','${n}')">${n==='Claude'?'Project manager · ':''}GitHub assignments</button>`+h
 pop.innerHTML='<button style="float:right" onclick="pop.close()">×</button><h2>'+n+'</h2>'+h+'<div id="error"></div>';pop.showModal();sync()
 if(n==='Showroom'&&typeof window!=='undefined')showMedia()
 if(n===bossPC)readPulls()
+if(n==='Mail'||n==='Inbox')showLine()
 const row=crew.indexOf(n.startsWith('Guest ')?'Guest':n)
 if(row>=0&&art[crew[row]]){
  const face=document.createElement('canvas');face.width=128;face.height=128;face.style='float:left;width:76px;margin:0 12px 10px 0'
@@ -1168,5 +1229,5 @@ async function send(){
  sync()
 }
 if(!hosted)heartbeat()
-if(hosted){api('state');setInterval(()=>api('state'),900)}else sync()
+if(hosted){api('state');setInterval(()=>api('state'),900);pollLine(true);setInterval(pollLine,1500)}else sync()
 </script>
