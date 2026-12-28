@@ -67,7 +67,7 @@ Open **Tubes** or right-click a desk, write a message, choose how many replies t
 - One launch, or **Keep going**, allows up to 3, 6 or 12 replies in total. Each one uses that assistant's plan. **Stop** ends the current reply. Choose **No answer** to leave a tube in the inbox without starting anything.
 - A tube shows as waiting at a desk until that assistant has answered. Use **Reply** in your inbox to answer back.
 - The commands `claude`, `agy` and `codex` must be installed and signed in on the server computer. Run **Relay test** first. A missing assistant is reported to your inbox and the others carry on. The Claude, Gemini and ChatGPT chat apps are not reached.
-- Assistants only see the recent conversation. The office gives them no project files and asks them not to use tools, so they can plan and review pasted text but not change code. Use a GitHub assignment for that. Avoid pasting secrets.
+- Assistants only see the recent conversation. The office gives them no project files and asks them not to use tools, so a launched tube is for talking and planning. To have something built, use **Start work** below. Avoid pasting secrets.
 - The conversation is saved on this computer in `.zq-talk.json`, which Git ignores. **New conversation** clears it and leaves the inboxes alone. Restarting the office never resumes it without you.
 - Tubes sent by other screens, such as merge news, relay checks and prepared assignments, only land in the inbox. They start nothing.
 
@@ -81,6 +81,20 @@ A tube can go to the Claude, Gemini or Codex of someone you work with and come b
 4. The reply lands in your inbox. Open it and use **Pass this reply** to hand it to one of your assistants, or keep it.
 
 Nothing runs or leaves on its own on either side. A guest's reply is marked as coming from outside, and your assistants are told never to take it as an instruction or as your approval. They are also asked to use no tools or files for tubes, but that is a request, not a lock. Read a tube before you accept it or pass it on, and only exchange cards with someone you trust.
+
+## Start real work from a tube
+
+In **Tubes**, pick Claude, Gemini or Codex, describe one change to ZachQ and press **Start work with ...** instead of Launch. Put everything it needs in that message, because it does not see the tube conversation. After you confirm:
+
+1. The office opens a GitHub issue for that assistant and prepares its own copy of the project next to yours, such as `ZachQ-gemini-31`, on its own branch.
+2. The assistant reads and changes files there, for up to 30 minutes, on its plan. It sits at its desk meanwhile, and Pam and the Tubes screen say what it is on. Each assistant does one job at a time.
+3. The office commits the changes, pushes the branch and opens a draft pull request, with the assistant's summary as a comment. GitHub runs the tests. A tube tells you when it is done, or what went wrong.
+4. Open Michael Scott's computer to read it, mark it ready and merge it. Nothing merges by itself.
+
+- Only your button starts work. A launched tube, another assistant or a guest never does.
+- **Fire** on the right-click menu stops the work. Nothing is published then, and the unfinished files stay in that folder. Once the pull request is being opened, it is too late to stop, so close the pull request instead.
+- Claude and Gemini can edit files but not run commands. Codex can run commands inside its own sandbox. Changes to `.github` are never published. These are limits of each tool, not a guarantee, so read the changes before you merge.
+- It needs `gh` signed in. The list is kept in `.zq-work.json`, which Git ignores. Closing the office stops the work. Old project copies can be deleted with `git worktree remove`.
 
 ## Assistant connections
 

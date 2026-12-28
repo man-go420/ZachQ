@@ -483,6 +483,31 @@ assert.equal(calls.map(d=>d.action+d.to+d.text+d.limit).join(),'sendGeminiHello6
 tubeLimit=quiet;const before=S.mail.length;post('Gemini');assert.equal(calls.length,2);assert.equal(S.mail.length,before+1)
 `)
 office()("openTube('Claude');assert(!pop.innerHTML.includes('Replies allowed'))")
+require('./work-test.cjs')
+const workOffice=office({protocol:'http:'})
+;(async()=>{
+ workOffice(`
+ openTube('Gemini');assert(pop.innerHTML.includes('Start work with Gemini'))
+ for(const m of pop.innerHTML.matchAll(/on(?:click|change|input)="([^"]+)"/g))new Function(m[1])
+ openTube('Zach');assert(!pop.innerHTML.includes('Start work'));openTube('Gemini','Suggestions');assert(!pop.innerHTML.includes('Start work'))
+ var asked=[],said=false,job={id:0,name:'Gemini',title:'Two <b>cats</b>',phase:'working',url:''},board={seq:0,events:[],jobs:[job]}
+ confirm=text=>{asked.push(text);return said};deskCall=async(path,d)=>{asked.push([path,d]);return board}
+ openTube('Gemini');$('#idea').value='Two cats'
+ `)
+ await workOffice("startWork('Gemini')")
+ workOffice("assert.equal(asked.length,1);assert(asked[0].includes('draft pull request'));assert.equal(S.mail.length,0);said=true")
+ await workOffice("startWork('Gemini')")
+ workOffice(`
+ assert.equal(asked[2].map(x=>x.action||x).join(),'work,start');assert.equal(inboxCount('Gemini'),0);assert(onTask(team.findIndex(a=>a.name==='Gemini'))&&!onTask(team.findIndex(a=>a.name==='Claude')))
+ openInbox();showLine();assert($('#tubeLine').innerHTML.includes('Gemini is working on')&&!$('#tubeLine').innerHTML.includes('<b>cats'))
+ assert(pamFacts().now.some(x=>x[0].includes('Gemini is working on')))
+ board={seq:1,events:[{seq:1,name:'Gemini',text:'Done'}],jobs:[{...job,phase:'done'}]};receiveWork(board);receiveWork(board)
+ assert.equal(inboxCount('Zach'),1);assert(!onTask(team.findIndex(a=>a.name==='Gemini')))
+ `)
+})().catch(e=>{console.error(e);process.exitCode=1})
+office()("openTube('Gemini');assert(!pop.innerHTML.includes('Start work'))")
+// A guest never gets the button, and a guest's reply that Zach passes on stays a talking tube.
+office({protocol:'http:'})("role='guest';assert(!canWork('Gemini'))")
 // Claude asks a guest's Gemini. Each person approves their half, and Zach passes the answer on.
 async function guestTubeTest(){
  files.clear()
@@ -510,7 +535,7 @@ async function guestTubeTest(){
  jake("$('#reply').value='Yes';advanceCard('result');assert.equal(Object.keys(S.replies).length,0)")
  await jake('deliverCard()');await zach('scanDepot()')
  zach("var sent=[];lineCall=async d=>{sent.push(d)};openCard(cards[0].id);assert.equal(sent.length,0);assert(pop.innerHTML.includes('Pass this reply'))")
- buttons(zach);await zach("passReply('Claude')")
+ zach("deskCall=async path=>{assert.notEqual(path,'work');return {}}");buttons(zach);await zach("passReply('Claude')")
  zach(`assert.equal(JSON.stringify(sent),JSON.stringify([{action:'send',from:'Guest Gemini',to:'Claude',text:'Yes',limit:6,guests:true}]))
  receiveLine({seq:3,messages:[{id:3,from:'Guest Gemini',to:'Claude',text:'Yes'}],queue:['Claude'],status:'working',current:'Claude',note:''})
  assert(mailbox('Claude').includes('Guest Gemini → Claude'))`)

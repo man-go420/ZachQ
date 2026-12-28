@@ -392,7 +392,7 @@ function acknowledge(a){
 // Someone with a tube to answer or a task to do sits in their cubicle until it is finished.
 function onTask(i){
  if(i===0&&state.busy)return true
- if(i<3)return line.status==='working'&&line.queue.includes(team[i].name)
+ if(i<3)return line.status==='working'&&line.queue.includes(team[i].name)||!!workOf(team[i].name)
  return cards.some(a=>a.stage==='accept'&&(a.tube==='Claude'?5:a.tube==='Codex'?3:4)===i)
 }
 // The spot at the stairs on each floor.
@@ -548,7 +548,7 @@ function usageView(u){
   (u.error?`<p role="status">${esc(u.error)}</p>`:'')+(u.checkedAt?`<small>Checked ${esc(clock(u.checkedAt))}</small>`:'')
 }
 function workList(d){
- return [d.tube&&(d.tube==='answering'?'a tube reply':'a waiting tube'),d.task&&'the current task',...d.assignments.map(id=>'assignment #'+id)].filter(Boolean)
+ return [d.tube&&(d.tube==='answering'?'a tube reply':'a waiting tube'),d.task&&'the current task',d.work&&d.work.phase!=='publishing'&&'work on '+(d.work.id?'issue #'+d.work.id:'its new issue'),...d.assignments.map(id=>'assignment #'+id)].filter(Boolean)
 }
 function openDesk(n){
  const serial=++deskSerial,live=()=>serial===deskSerial&&!menu.hidden
@@ -639,7 +639,7 @@ async function fireAgent(n){
   const d=await deskCall('desk',{action:'fire',name:n})
   if(d.stopped.length)say(team.find(a=>a.name===n),'Fired?! Fine. Off that one.')
   msg.textContent=[d.stopped.length?n+' is off '+d.stopped.join(' and ')+'.':n+' had nothing running.',d.problem].filter(Boolean).join(' ')
-  pollLine(true);api('state')
+  pollLine(true);pollWork(true);api('state')
  }catch(e){msg.textContent=e.message}
 }
 function draw(time){
@@ -1237,6 +1237,7 @@ function tubeView(name){
  <label>Capsule <select id="capsule" onchange="pickCapsule(this.value)"><option value="">Desk color</option>${['Code','Research','Plans','Urgent bug','Warehouse build','Boss priority'].map((v,i)=>`<option value="${i}">${v}</option>`).join('')}</select></label>
  ${hosted&&tubeSource==='Zach'&&name!=='Zach'?`<label>Replies allowed <select id="tubeLimit" onchange="tubeLimit=Number(this.value)||quiet;switchBox('${name}')">${options([3,6,12,quiet],tubeLimit)}</select></label><small>Assistants can answer you or send tubes to each other until this many replies. Each one uses that assistant’s plan.</small>`:''}
  <nav><button class=go onclick="post('${name}')">Launch to ${name}</button>${liveTube(name)?`<button onclick="post('Everyone')">Launch to everyone</button>`:''}</nav>
+ ${canWork(name)?`<nav><button id="startWork" onclick="startWork('${name}')">Start work with ${name}</button></nav><small>Launch only talks. Start work lets ${name} change ZachQ itself, in its own copy, and opens a draft pull request for you.</small>`:''}
  ${role==='boss'?`<p>Send this message to a guest via Warehouse · review before sharing</p>
  <nav>${guestDesks.map(d=>`<button onclick="prepareGuestTube('${d}')">Guest ${d} →</button>`).join('')}</nav>`:''}
  <h3>${name} inbox</h3><div id="mailList" data-box="${name}">${mailbox(name)}</div>`
@@ -1263,6 +1264,35 @@ function deliverTube(from,to,body,cardId,type){
  routeTube(stops[stop===to?'Suggestions':stop],stops[to],type)
  msg.textContent='Capsule delivered to '+to+' · local inbox'
  return true
+}
+// Work tubes. Only Zach's button starts one. The server runs it and reports back with a tube.
+let works={seq:0,events:[],jobs:[]}
+const busyPhases=['starting','working','publishing']
+function canWork(name){return hosted&&role==='boss'&&tubeSource==='Zach'&&agents.includes(name)}
+function workOf(name){return works.jobs.find(j=>j.name===name&&busyPhases.includes(j.phase))}
+function receiveWork(next){
+ works=next
+ // A smaller number means the saved list was removed. Start counting again.
+ const seen=S.workSeen>works.seq?0:S.workSeen??0
+ for(const e of works.events)if(e.seq>seen)deliverTube(e.name,'Zach',e.text)
+ if(S.workSeen!==works.seq){S.workSeen=works.seq;save()}
+ showLine()
+}
+async function startWork(name){
+ const text=$('#idea').value.trim()
+ if(!canWork(name)||!text)return warehouseError(Error('Describe the work first.'))
+ if(!confirm('Start real work with '+name+'?\n\n'+text.slice(0,300)+(text.length>300?'…':'')+'\n\nThis creates a GitHub issue, lets '+name+' change files in its own copy for up to 30 minutes on its plan, and opens a draft pull request. You decide what gets merged. Fire stops it.'))return
+ const button=$('#startWork');button.disabled=true
+ try{
+  receiveWork(await deskCall('work',{action:'start',to:name,text}))
+  tubeDraft='';pop.close();deliverTube('Zach',name,text)
+  S.mail[0][3]=true;save();sync()
+  msg.textContent=name+' started working · a tube arrives when it is done'
+ }catch(e){button.disabled=false;warehouseError(e)}
+}
+async function pollWork(first){
+ if(first!==true&&!works.jobs.some(j=>busyPhases.includes(j.phase)))return
+ try{receiveWork(await deskCall('work',{action:'view'}))}catch{}
 }
 function post(name){
  const body=$('#idea').value.trim()
@@ -1370,7 +1400,8 @@ function showLine(problem=''){
  if(!box||!['Mail','Inbox'].includes(active)||!pop.open)return
  const working=line.status==='working',waiting=line.queue.join(', ')
  const text=problem||(working?'Waiting for '+line.current+'…':line.note+(waiting?' Still to answer: '+waiting+'.':''))
- box.innerHTML=(text?'<p role="status">'+esc(text)+'</p>':'')+'<nav>'+
+ const jobsNow=works.jobs.filter(j=>busyPhases.includes(j.phase)).map(j=>'<p role="status">'+esc(j.name+' is '+({starting:'getting ready to work on',working:'working on',publishing:'opening the pull request for'})[j.phase]+' '+(j.id?'#'+j.id+' · ':'')+j.title)+'</p>').join('')
+ box.innerHTML=jobsNow+(text?'<p role="status">'+esc(text)+'</p>':'')+'<nav>'+
   (working?'<button onclick="lineAction(\'stop\')">Stop</button>':waiting?'<button class="go" onclick="lineAction(\'continue\')">Keep going · up to '+replyLimit()+' replies</button>':'')+
   (!working&&line.messages.length?'<button onclick="if(confirm(\'Start a new conversation? The assistants forget this one. Tubes stay in the inboxes.\'))lineAction(\'clear\')">New conversation</button>':'')+'</nav>'
 }
@@ -1632,6 +1663,7 @@ function pamFacts(){
   const j=jobs.find(j=>j.phase==='Working'&&j.run===state.runId)
   now.push(['Codex is working on '+(j?quote(j.project+' · '+j.title):'a task from its terminal')+'.','Codex is on a task.','Codex'])
  }
+ for(const j of works.jobs)if(busyPhases.includes(j.phase))now.push([j.name+' is working on '+(j.id?'issue #'+j.id+' ':'')+quote(j.title)+'.',j.name+' is on '+(j.id?'#'+j.id:'a new job')+'.',j.name])
  if(line.status==='working'&&line.current)now.push([line.current+' is answering a tube.',line.current+' is writing a tube.',line.current])
  for(const p of pamBoard.pulls){
   const who=p.agent?staffName(p.agent):'Someone',label='#'+p.number+' '+quote(p.title)
@@ -1795,5 +1827,5 @@ async function send(){
  sync()
 }
 if(!hosted)heartbeat()
-if(hosted){api('state');setInterval(()=>api('state'),900);pollLine(true);setInterval(pollLine,1500);readPam();setInterval(readPam,300000)}else sync()
+if(hosted){api('state');setInterval(()=>api('state'),900);pollLine(true);setInterval(pollLine,1500);pollWork(true);setInterval(pollWork,3000);readPam();setInterval(readPam,300000)}else sync()
 </script>
