@@ -1,6 +1,6 @@
 <!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>ZachQ • Night shift</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#090f19;color:#e1edda;font:15px monospace}main{max-width:1320px;margin:auto;padding:2vw}header,footer,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{margin-bottom:16px}strong{font:bold 32px monospace;letter-spacing:-2px;color:#c2ff82}b{color:#ff7099}small,footer{color:#a1b9be}button,input,select,textarea{font:inherit;color:inherit;background:#182b38;border:1px solid #3d5360;padding:10px;border-radius:4px;max-width:100%}button{cursor:pointer}button:hover,.go{background:#bbf685;color:#10232a}button:disabled{opacity:.45;cursor:default}.end{margin-left:auto}canvas{width:100%;image-rendering:pixelated;cursor:crosshair;display:block;touch-action:manipulation;border:2px solid #35505d}footer{margin:12px 0}dialog,#menu{color:inherit;background:#101d2a;border:2px solid #64e8dc;box-shadow:6px 6px #050a10;padding:18px;width:min(520px,94vw);max-height:90dvh;overflow:auto}dialog::backdrop{background:#05081690}#menu{position:fixed;width:205px;padding:6px}#menu button{width:100%;text-align:left}h2{color:#bcf788;margin:4px 0 20px}textarea,input:not([type=checkbox]),pre,video,img{width:100%}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#08131e;padding:12px;max-height:210px;overflow:auto;color:#9de8dc}dialog>*{margin-bottom:10px}label{display:block}#msg{color:#ffca81}p{line-height:1.5}summary{cursor:pointer}
+*{box-sizing:border-box}body{margin:0;background:#090f19;color:#e1edda;font:15px monospace}main{max-width:1320px;margin:auto;padding:2vw}header,footer,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{margin-bottom:16px}strong{font:bold 32px monospace;letter-spacing:-2px;color:#c2ff82}b{color:#ff7099}small,footer{color:#a1b9be}button,input,select,textarea{font:inherit;color:inherit;background:#182b38;border:1px solid #3d5360;padding:10px;border-radius:4px;max-width:100%}button{cursor:pointer}button:hover,.go{background:#bbf685;color:#10232a}button:disabled{opacity:.45;cursor:default}.end{margin-left:auto}canvas{width:100%;image-rendering:pixelated;cursor:crosshair;display:block;touch-action:manipulation;border:2px solid #35505d}footer{margin:12px 0}dialog,#menu{color:inherit;background:#101d2a;border:2px solid #64e8dc;box-shadow:6px 6px #050a10;padding:18px;width:min(520px,94vw);max-height:90dvh;overflow:auto}dialog::backdrop{background:#05081690}#menu{position:fixed;width:290px;padding:6px}#menu button{width:100%;text-align:left}#desk{padding:6px 8px 10px}#desk h3{margin:0 0 6px}#desk p{display:flex;justify-content:space-between;gap:10px;margin:8px 0 4px}#desk small{display:block;margin-top:4px}h2{color:#bcf788;margin:4px 0 20px}textarea,input:not([type=checkbox]),pre,video,img{width:100%}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#08131e;padding:12px;max-height:210px;overflow:auto;color:#9de8dc}dialog>*{margin-bottom:10px}label{display:block}#msg{color:#ffca81}p{line-height:1.5}summary{cursor:pointer}
 .ticket{width:100%;text-align:left;margin:3px 0;overflow-wrap:anywhere}#error{color:#ff998e}dialog{overflow-wrap:anywhere}button:focus-visible{outline:2px solid #65eded}h3{color:#72e2da}.progress{background:#314158;height:8px}.progress div{height:100%;background:#bcf788}article{border-top:1px solid #4b6871;padding:12px 0}article nav{margin-top:8px}#gallery{overflow-wrap:anywhere}
 #tubeButton::before{content:"";display:inline-block;width:12px;height:7px;border:solid currentColor;border-width:2px 5px;border-radius:4px;margin-right:8px;transform:rotate(-24deg)}
 #tubeButton.unread{background:#ffca81;color:#101626;border-color:#ffca81}
@@ -504,15 +504,97 @@ function hit(e,right){
  if(!right)for(const [name,[x,y]] of signals()){
   if(Math.abs(a-x)<24&&Math.abs(b-y+10)<22)return openTube(name)
  }
- const n=zone?.[0]
+ const n=right&&agentAt(a,b)||zone?.[0]
  if(n==='Whiteboard')return panel(n)
  const actions={'Walk here':()=>walk(a,b)},bare=openFloor(a,b,n)
- if(n)actions['Open '+n]=()=>walk(...aisles[floor][zone[5]],()=>visit(n))
-if(agents.includes(n)){actions['Send tube to '+n]=()=>openTube(n);actions['Award trophy']=()=>panel('Award',n);actions['Bonk']=()=>{bonk=n;msg.textContent='HR has been notified. HR is a fern.';setTimeout(()=>bonk='',1100)}}
-if(n==='Codex'){actions['Elbow · effort ↑']=()=>{S.effort='high';save();panel('Codex')};if(state.busy)actions['Fire · stop task']=()=>localTask('stop')}
+ if(n)actions['Open '+n]=()=>walk(...aisles[floor][zones[floor].find(([name])=>name===n)[5]],()=>visit(n))
+if(agents.includes(n))agentActions(n,actions)
 if(!right)return actions[n&&!bare?'Open '+n:'Walk here']()
 menu.replaceChildren();for(let [k,v] of Object.entries(actions)){let el=document.createElement('button');el.textContent=k;el.onclick=()=>{menu.hidden=true;v()};menu.append(el)}
-menu.hidden=false;menu.style.left=Math.min(innerWidth-210,e.clientX)+'px';menu.style.top=Math.max(0,Math.min(innerHeight-menu.offsetHeight,e.clientY))+'px'}
+menu.hidden=false
+if(hosted&&agents.includes(n))openDesk(n)
+menu.style.left=Math.max(0,Math.min(innerWidth-menu.offsetWidth-8,e.clientX))+'px';placeMenu(e.clientY)}
+// Right-click menu for an assistant. Usage, speed and running work come from the local server.
+const speeds={low:'Fast',"":'Normal',high:'Careful'},nextSpeed={"":'low',low:'high',high:''}
+let deskSerial=0
+function agentAt(x,y){
+ return team.filter(a=>a.level===floor&&agents.includes(a.name)&&Math.abs(x-a.x)<30&&y>a.y-84&&y<a.y+6).sort((a,b)=>b.y-a.y)[0]?.name
+}
+function placeMenu(y=parseFloat(menu.style.top)){
+ menu.style.top=Math.max(0,Math.min(innerHeight-menu.offsetHeight-8,y))+'px'
+}
+function agentActions(n,actions){
+ actions['Send tube to '+n]=()=>openTube(n)
+ actions['Award trophy']=()=>panel('Award',n)
+ actions['Bonk']=()=>{bonk=n;msg.textContent='HR has been notified. HR is a fern.';setTimeout(()=>bonk='',1100)}
+}
+async function deskCall(path,data){
+ const res=await fetch('/'+path,{method:'POST',headers:{'X-Office':officeKey},body:JSON.stringify(data)})
+ if(!res.ok)throw Error(await res.text())
+ return res.json()
+}
+function clock(ms,now=Date.now()){
+ const d=new Date(ms),time=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
+ return d.toDateString()===new Date(now).toDateString()?time:d.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})+' '+time
+}
+function usageView(u){
+ return u.limits.map(l=>`<p>${esc(l.label)}<b>${l.left}% left</b></p><div class="progress"><div style="width:${l.left}%${l.left<15?';background:#ff7198':''}"></div></div>`+
+  (l.resetsAt?`<small>Resets ${esc(clock(l.resetsAt))}</small>`:'')).join('')+
+  (u.error?`<p role="status">${esc(u.error)}</p>`:'')+(u.checkedAt?`<small>Checked ${esc(clock(u.checkedAt))}</small>`:'')
+}
+function workList(d){
+ return [d.tube&&(d.tube==='answering'?'a tube reply':'a waiting tube'),d.task&&'the current task',...d.assignments.map(id=>'assignment #'+id)].filter(Boolean)
+}
+function openDesk(n){
+ const serial=++deskSerial,live=()=>serial===deskSerial&&!menu.hidden
+ const add=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el}
+ const box=add('div',''),numbers=add('div','Checking usage…'),again=add('button','Check usage again'),elbow=add('button','Elbow'),fire=add('button','Fire')
+ box.id='desk';box.append(add('h3',n),numbers);menu.prepend(box);menu.append(elbow,fire,again)
+ elbow.disabled=fire.disabled=again.disabled=true
+ const problem=e=>{msg.textContent=e.message}
+ async function readUsage(fresh){
+  again.disabled=true
+  try{const u=await deskCall('usage',{name:n,again:fresh});if(!live())return;numbers.innerHTML=usageView(u)}
+  catch{if(live())numbers.textContent='Usage unavailable. Check that the office server is running.'}
+  if(live()){again.disabled=false;placeMenu()}
+ }
+ function show(d){
+  if(!live())return
+  const work=workList(d)
+  elbow.textContent='Elbow · '+speeds[d.effort]+' → '+speeds[nextSpeed[d.effort]]
+  elbow.disabled=false
+  fire.textContent=work.length?'Fire · stop '+work.join(' and '):'Fire · nothing to stop'
+  fire.disabled=!work.length
+  fire.onclick=()=>{
+   if(!confirm('Fire '+n+' from '+work.join(' and ')+'? Work that is not finished stops here. Edits already made stay in their folder, and '+n+' keeps the desk.'))return
+   menu.hidden=true;fireAgent(n)
+  }
+  if(d.problem)msg.textContent=d.problem
+  placeMenu()
+ }
+ elbow.onclick=async()=>{
+  elbow.disabled=true
+  try{const d=await deskCall('desk',{action:'elbow',name:n});elbowed(n,d.effort);show(d)}catch(e){problem(e);elbow.disabled=false}
+ }
+ again.onclick=()=>readUsage(true)
+ readUsage(false)
+ deskCall('desk',{action:'view',name:n}).then(show,problem)
+}
+function elbowed(n,effort){
+ if(n==='Codex'){S.effort=effort||'medium';save()}
+ const actor=team.find(a=>a.name===n)
+ bonk=n;setTimeout(()=>bonk='',350)
+ say(actor,{low:'Ow! Picking it up.',high:'Ow! Taking my time.',"":'Ow! Back to normal.'}[effort])
+ msg.textContent=n+' · '+speeds[effort]+' from the next reply or launch. Work already running keeps its speed.'
+}
+async function fireAgent(n){
+ try{
+  const d=await deskCall('desk',{action:'fire',name:n})
+  if(d.stopped.length)say(team.find(a=>a.name===n),'Fired?! Fine. Off that one.')
+  msg.textContent=[d.stopped.length?n+' is off '+d.stopped.join(' and ')+'.':n+' had nothing running.',d.problem].filter(Boolean).join(' ')
+  pollLine(true);api('state')
+ }catch(e){msg.textContent=e.message}
+}
 function draw(time){
  t=time
  const speed=Math.min(10,Math.max(1,(time-previous)*.21));previous=time
@@ -1366,7 +1448,7 @@ else if(n==='Mail')h=tubeView(target)
 else if(n==='Projects'||n==='Library')h='<p>Record a verified mod milestone. Unlock stars at 1, 2 and 3 completed milestones.</p><input id="win" placeholder="ScapeZ · First boss tested"><button onclick="if($(\'#win\').value.trim()){officeAction(ownerId,\'milestone\',null,$(\'#win\').value);panel(\'Projects\')}">Record win</button>'+S.wins.map(w=>'<p>★ '+esc(w)+'</p>').join('')+agents.map(a=>'<button onclick="panel(\'Award\',\''+a+'\')">Reward '+a+'</button>').join('')
 else if(n==='Showroom')h=`<label>View <select onchange="filter=this.value;panel('Showroom')">${projectOptions()}</select></label><label>Save to <select id="album">${projectOptions(false)}</select></label><input type=file multiple accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/ogg" onchange="storeClips(this.files)"><small>Local browser storage · 100 MiB per file · keep originals</small><div id="gallery"></div>`
 else if(n==='Git')h='<p>Review local repository changes through Codex.</p><button onclick="draft=\'Summarize git status and the current diff. Do not modify anything.\';panel(\'Codex\')">Prepare Git review</button>'
-else if(n==='Reception')h='<p>Click open floor to walk. Click a workstation to approach it. Right-click a teammate to send mail, award a trophy or bonk them. Elbow selects high effort for the next Codex turn.</p>'+btn('Codex')
+else if(n==='Reception')h='<p>Click open floor to walk. Click a workstation to approach it. Right-click a teammate to send mail, award a trophy, bonk them, see how much usage they have left, elbow them to change speed or fire them from what they are working on.</p>'+btn('Codex')
 else if(n==='Whiteboard'){previewSheet=null;h=whiteboard()}
 else if(n==='Warehouse')h=depotView()
 else if(n==='Dispatch')h=cardView()

@@ -414,7 +414,19 @@ assert.throws(()=>require('./relay.cjs').request('Other','123456abcdef','Zach'))
 assert.throws(()=>require('./relay.cjs').request('Codex','x; invalid','Zach'))
 require('./relay-test.cjs')
 require('./talk-test.cjs')
+require('./desk-test.cjs')
 const liveOffice=office({protocol:'http:'})
+// Right-clicking a walking assistant finds them away from their desk, and the menu opens their own desk.
+office()(`
+{const claude=team.find(a=>a.name==='Claude');Object.assign(claude,{x:290,y:370})
+assert.equal(agentAt(290,330),'Claude');assert.equal(agentAt(290,200),undefined)
+const buttons=[];document.createElement=()=>({});menu.replaceChildren=()=>{};menu.append=b=>buttons.push(b);menu.style={}
+cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756});globalThis.innerWidth=1344;globalThis.innerHeight=756;menu.offsetHeight=menu.offsetWidth=0
+hit({preventDefault(){},clientX:290,clientY:330},true)
+buttons.find(b=>b.textContent==='Open Claude').onclick();const end=me.path.at(-1),desk=aisles[0][17]
+assert(Math.hypot(end[0]-desk[0],end[1]-desk[1])<10)}
+assert(usageView({limits:[{label:'<img>',left:2,resetsAt:null}],error:'No answer',checkedAt:1}).includes('&lt;img&gt;'))
+`)
 liveOffice(`
 $('#mailList').dataset={box:'Zach'}
 openTube('Claude');assert(pop.innerHTML.includes('Launch to everyone')&&pop.innerHTML.includes('Replies allowed'))

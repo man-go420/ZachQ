@@ -35,6 +35,16 @@ Click the computer on the big desk in the boss's glass office, or open **Zach** 
 
 Merges and messages also send an office tube to Claude and to the assistant who owns the branch. Codex tubes can be reviewed and sent to Codex from its desk. Claude and Gemini tubes are copied by hand. No AI starts on its own. After a merge, stop the server, run `git pull --ff-only` and start it again.
 
+## Check usage, elbow and fire
+
+Right-click Claude, Gemini or Codex, either the person or the desk.
+
+- **Usage** shows how much of each plan limit is left, when it resets and when it was checked. The office asks the `claude`, `agy` or `codex` command itself. No prompt is sent, so checking uses none of the plan. It checks when you open the menu, at most every 3 minutes, or when you press **Check usage again**. If a command cannot say, the menu says so and keeps the last real numbers with their time.
+- **Elbow** switches between Normal, Fast and Careful. Fast asks for low effort and Careful for high effort. Normal leaves the tool's own setting alone, which may already be high. It applies to the next tube reply and the next assignment launched from the office, and for Codex also to the effort chosen in its terminal. Work already running keeps its speed. The choice is saved.
+- **Fire** stops what that assistant is working on: its tube reply, the Codex task, and assignments started with **Launch in Windows Terminal** or `node team.cjs run`. The others carry on. Edits already made stay in their folder, the GitHub issue stays open and the assistant stays in the office.
+
+Assistants you opened yourself, in a chat app or your own terminal, cannot be stopped from here. Assignments launched before this version cannot either.
+
 ## Send live tubes
 
 Open **Tubes** or right-click a desk, write a message, choose how many replies to allow and press **Launch to Claude** (or Gemini, Codex or everyone). The tube travels to that desk and the office starts the assistant's local command. Its reply names who it is for, and leaves as a new tube to that desk or to your inbox. Assistants can send tubes to each other this way without you copying anything.
