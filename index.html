@@ -541,14 +541,14 @@ function onTask(i){
  if(i<3)return tubesLeft(team[i])||!!workOf(team[i].name)
  return cards.some(a=>a.stage==='accept'&&(a.tube==='Claude'?5:a.tube==='Codex'?3:4)===i)
 }
-// Tubes still to answer count while the line is paused too. Once at the desk, an assistant also waits
-// for its last tube to land and for everyone else in the same conversation to finish.
+// Tubes still to answer count while the line is paused too. An assistant at the desk, or on the way there,
+// also waits for its last tube to land and for everyone else in the same conversation to finish.
 function tubesLeft(a){
  if(line.queue.includes(a.name))return true
- if(!a.seated)return false
+ if(a.goal!==life.desks[team.indexOf(a)])return false
  if([parcel,...pendingTubes].some(p=>p?.ends.includes(a.name)))return true
  const start=line.messages.findLastIndex(m=>m.from==='Zach')
- return line.status==='working'&&line.messages.slice(Math.max(0,start)).some(m=>m.from===a.name||[a.name,'Everyone'].includes(m.to))
+ return !!line.queue.length&&line.messages.slice(Math.max(0,start)).some(m=>m.from===a.name||[a.name,'Everyone'].includes(m.to))
 }
 // The spot at the stairs on each floor.
 const stairs=[12,15]
