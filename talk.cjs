@@ -1,6 +1,6 @@
 // One shared conversation. Zach starts it, the office carries each reply to whoever it is addressed to.
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path')
-const {execFile}=require('node:child_process')
+const {execFile,execFileSync}=require('node:child_process')
 const {command,invoke}=require('./relay.cjs')
 const names=['Claude','Gemini','Codex'],limits=[3,6,12]
 const maxText=6000,maxHistory=12000,maxKept=80,maxWait=180000
@@ -42,10 +42,13 @@ function reason(name,e){
  if(/log(ged)?[ -]?in|sign(ed)?[ -]?in|unauthori[sz]ed|authenticat/i.test(said))return `Sign in by running ${tool} in a terminal, then try again.`
  return `The ${tool} command failed. Run it in a terminal to see why.`
 }
-function endProcess(child){
+function endProcess(child,leaving){
+ if(process.platform!=='win32')return child.kill()
  // Ending only the parent on Windows would leave its helpers running.
- if(process.platform==='win32')execFile('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true},()=>{})
- else child.kill()
+ const args=['/PID',String(child.pid),'/T','/F']
+ if(!leaving)return execFile('taskkill.exe',args,{windowsHide:true},()=>{})
+ // The office is closing, so wait. Otherwise this command would end with it.
+ try{execFileSync('taskkill.exe',args,{windowsHide:true,timeout:5000,stdio:'ignore'})}catch{}
 }
 function create({codex=['codex'],file=path.join(__dirname,'.zq-talk.json'),execute=invoke,wait=maxWait}={}){
  let state={seq:0,messages:[],queue:[],down:[],left:0,status:'idle',current:'',note:''}
@@ -70,9 +73,9 @@ function create({codex=['codex'],file=path.join(__dirname,'.zq-talk.json'),execu
   const {seq,messages,queue,left,status,current,note}=state
   return {seq,messages,queue,left,status,current,note}
  }
- function halt(note){
+ function halt(note,leaving){
   turn++
-  if(child)endProcess(child)
+  if(child)endProcess(child,leaving)
   child=null
   Object.assign(state,{status:state.queue.length?'paused':'idle',current:'',note})
   save()
@@ -140,6 +143,6 @@ function create({codex=['codex'],file=path.join(__dirname,'.zq-talk.json'),execu
   }else if(d.action!=='view')throw Error('Unknown operation')
   return view()
  }
- return {handle,close(){if(state.status==='working')halt('Stopped.')}}
+ return {handle,close(){if(state.status==='working')halt('Stopped.',true)}}
 }
 module.exports={create,prompt,address}
