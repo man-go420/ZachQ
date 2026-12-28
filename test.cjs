@@ -199,6 +199,8 @@ clickAt(1100,350);assert.equal(floor,0)
 assert.equal(prizes.length,15)
 equip('Claude',14);assert(!S.prizes.Claude)
 equip('Claude',0);assert.equal(S.prizes.Claude,prizes[0])
+equip('Guest 2',0);assert.equal(JSON.parse(localStorage.zq).prizes['Guest 2'],prizes[0]);assert.throws(()=>officeAction(ownerId,'award','Guest 4',''))
+panel('Projects');assert(pop.innerHTML.includes('Reward Guest 3'))
 for(let i=0;i<6;i++){
  parcel=null;pendingTubes.length=0;deliverTube('Zach','Codex','test',null,i);assert.equal(parcel.type,i)
 }
@@ -295,6 +297,14 @@ plan('coffee',22,0);assert.equal(guest.level,0);assert.deepEqual([guest.x,guest.
 document.createElement=()=>({});menu.replaceChildren=()=>menu.items=[];menu.append=el=>menu.items.push(el);menu.prepend=()=>{};menu.style={}
 Object.assign(globalThis,{innerWidth:1344,innerHeight:756});active=''
 cv.oncontextmenu({preventDefault(){},clientX:guest.x,clientY:guest.y-40});menu.items.find(el=>el.textContent==='Open Guest 2').onclick();assert.equal(active,'Guest 2')
+// A guest on break can be slapped, bonked and rewarded, but gets no tube from this menu.
+for(const [kind,said] of [['Slap','Ow!'],['Bonk','']]){
+ guest.until=0;cv.oncontextmenu({preventDefault(){},clientX:guest.x,clientY:guest.y-40});assert(!menu.items.some(el=>el.textContent.startsWith('Send tube')))
+ menu.items.find(el=>el.textContent===kind).onclick();while(me.path.length)step(me,4)
+ assert.equal(me.move.kind,kind);t+=300;finishMove();assert(t<guest.struck);if(said)assert(guest.line.startsWith(said));t+=900;finishMove();assert.equal(me.move,null)
+}
+menu.items.find(el=>el.textContent==='Award trophy').onclick();assert(pop.innerHTML.includes("equip('Guest 2',0)")&&active==='Award')
+assert.equal(lookOf('Guest 2'),'Guest');art.Guest2={};assert.equal(lookOf('Guest 2'),'Guest2');assert.equal(lookOf('Claude'),'Claude');delete art.Guest2;active=''
 plan('idle',life.idle[4][0],1);assert.equal(guest.level,1);assert.deepEqual([guest.x,guest.y],aisles[1][life.idle[4][0]])
 // Everyone sits in their cubicle while they have a tube or a task, and leaves when it is done.
 const settle=()=>{for(let n=0;n<900;n++){t+=16;for(let i=0;i<6;i++)animateStaff(i,4)}},seats=()=>team.filter(a=>a.seated).map(a=>a.name).join()
@@ -368,18 +378,18 @@ office()(`
    for(let i=0;i<8;i++){step(actor,13);sprite(actor,name)}
   }
  }
- assert.equal(seen.size,192)
+ assert.equal(seen.size,288)
  for(const [i,name] of capsules.entries()){
   const large=[0,4,5].includes(i)
   art[name]={name,width:large?1449:512,height:large?182:64}
   parcel=null;routeTube(stops.Zach,stops.Claude,i)
   for(let f=0;f<8;f++){t=parcel.t+65*f;drawTube()}
  }
- assert.equal(seen.size,240)
+ assert.equal(seen.size,336)
  c.drawImage=old
 }
 `)
-console.log('Passed: 192 walk cells and 48 in-transit capsule frames.')
+console.log('Passed: 288 walk cells and 48 in-transit capsule frames.')
 office()(`
 panel('GitHub')
 assert(pop.innerHTML.includes('man-go420/ZachQ'))
