@@ -1503,7 +1503,7 @@ async function bossAction(kind,number){
   if(kind!=='note'){
    const r=await gitCall({action:kind,number,sha:p.sha})
    if(!r.done)throw Error(r.reason)
-   result=kind==='merge'?'Merged #'+number+'. To play the new version, stop the office, run git pull --ff-only and start it again.':'#'+number+' is ready.'
+   result=kind==='merge'?'Merged #'+number+'. To play the new version, close the office window and open Start.cmd again.':'#'+number+' is ready.'
   }
   if(kind==='merge')tellTeam(p,'Zach merged pull request '+label+' into main. Start new work from the latest main.'+(body?'\n\nZach says: '+body:''))
   if(body&&kind!=='ready'){
