@@ -38,6 +38,7 @@ function reason(name,e){
  const said=String(e.stderr||'')+String(e.stdout||''),tool=tools[name]
  if(e.code==='ENOENT')return `The ${tool} command is not installed on this computer.`
  if(e.timedOut)return 'It took too long to answer.'
+ if(/effort/i.test(said))return `Its model has no speed setting. Elbow ${name} back to Normal.`
  if(/usage limit|quota|rate limit|resource.?exhausted/i.test(said))return 'It is out of usage for now.'
  if(/log(ged)?[ -]?in|sign(ed)?[ -]?in|unauthori[sz]ed|authenticat/i.test(said))return `Sign in by running ${tool} in a terminal, then try again.`
  return `The ${tool} command failed. Run it in a terminal to see why.`
@@ -51,18 +52,19 @@ function endProcess(child,leaving){
  try{execFileSync('taskkill.exe',args,{windowsHide:true,timeout:5000,stdio:'ignore'})}catch{}
 }
 function create({codex=['codex'],file=path.join(__dirname,'.zq-talk.json'),execute=invoke,wait=maxWait}={}){
- let state={seq:0,messages:[],queue:[],down:[],left:0,status:'idle',current:'',note:''}
- let child=null,turn=0
+ let state={seq:0,messages:[],queue:[],down:[],left:0,status:'idle',current:'',note:'',effort:{Claude:'',Gemini:'',Codex:''}}
+ let child=null,turn=0,fired=''
  try{
   const old=JSON.parse(fs.readFileSync(file,'utf8'))
   const valid=Number.isSafeInteger(old.seq)&&Array.isArray(old.messages)&&old.messages.every(m=>Number.isSafeInteger(m.id)&&[m.from,m.to,m.text].every(x=>typeof x==='string'))&&Array.isArray(old.queue)
   if(!valid)throw Error('Unreadable conversation')
+  for(const n of names)if(['low','high'].includes(old.effort?.[n]))state.effort[n]=old.effort[n]
   const queue=old.queue.filter(n=>names.includes(n))
   Object.assign(state,{seq:old.seq,messages:old.messages,queue,status:queue.length?'paused':'idle',note:queue.length?'The office restarted before everyone answered.':''})
  }catch(e){if(e.code!=='ENOENT')console.warn('Starting a new tube conversation.')}
 
  function save(){
-  try{fs.writeFileSync(file+'.tmp',JSON.stringify({seq:state.seq,messages:state.messages,queue:state.queue}));fs.renameSync(file+'.tmp',file)}
+  try{fs.writeFileSync(file+'.tmp',JSON.stringify({seq:state.seq,messages:state.messages,queue:state.queue,effort:state.effort}));fs.renameSync(file+'.tmp',file)}
   catch{state.note||='This conversation is in memory only. Check folder write access.'}
  }
  function add(from,to,text){
@@ -84,7 +86,7 @@ function create({codex=['codex'],file=path.join(__dirname,'.zq-talk.json'),execu
   let cwd,timer,timedOut=false
   try{
    cwd=fs.mkdtempSync(path.join(os.tmpdir(),'zq-talk-'))
-   const text=prompt(name,state),[bin,args]=command(name,text,codex)
+   const text=prompt(name,state),[bin,args]=command(name,text,codex,state.effort[name])
    const answer=await execute(bin,args,cwd,name==='Codex'?text:'',{timeout:0,started(c){
     child=c
     timer=setTimeout(()=>{timedOut=true;endProcess(c)},wait)
@@ -103,9 +105,11 @@ function create({codex=['codex'],file=path.join(__dirname,'.zq-talk.json'),execu
   while(state.queue.length&&state.left>0){
    const name=state.current=state.queue[0]
    save()
-   const reply=await ask(name,mine)
+   fired=''
+   let reply=await ask(name,mine)
    // Stopped or restarted while waiting. The late answer belongs to nobody.
    if(mine!==turn)return
+   if(fired===name)reply={error:'You fired it from this one.'}
    state.queue.shift();state.left--
    if(reply.error||!reply.text){
     state.down.push(name)
@@ -121,6 +125,28 @@ function create({codex=['codex'],file=path.join(__dirname,'.zq-talk.json'),execu
   if(!limits.includes(limit))throw Error('Choose a reply limit.')
   state.left=limit;state.down=[]
   run().catch(e=>{console.error(e);halt('The conversation stopped unexpectedly.')})
+ }
+ // Slower and more careful, or quicker. A reply already under way keeps the speed it started with.
+ function elbow(name){
+  state.effort[name]={'':'low',low:'high',high:''}[state.effort[name]]
+  save()
+ }
+ // Stops one assistant. The others carry on, and it gets no more tubes until the next launch.
+ function fire(name){
+  if(!state.queue.includes(name))return false
+  if(state.status==='working'&&state.current===name){
+   fired=name
+   if(child)endProcess(child)
+   return true
+  }
+  state.queue=state.queue.filter(n=>n!==name)
+  if(state.status==='working')state.down.push(name)
+  else if(!state.queue.length)Object.assign(state,{status:'idle',note:''})
+  save()
+  return true
+ }
+ function desk(name){
+  return {effort:state.effort[name],tube:!state.queue.includes(name)?'':state.status==='working'&&state.current===name?'answering':'waiting'}
  }
  function handle(d){
   const working=state.status==='working'
@@ -143,6 +169,6 @@ function create({codex=['codex'],file=path.join(__dirname,'.zq-talk.json'),execu
   }else if(d.action!=='view')throw Error('Unknown operation')
   return view()
  }
- return {handle,close(){if(state.status==='working')halt('Stopped.',true)}}
+ return {handle,elbow,fire,desk,close(){if(state.status==='working')halt('Stopped.',true)}}
 }
-module.exports={create,prompt,address}
+module.exports={create,prompt,address,endProcess}

@@ -383,6 +383,7 @@ assert.throws(()=>require('./relay.cjs').request('Other','123456abcdef','Zach'))
 assert.throws(()=>require('./relay.cjs').request('Codex','x; invalid','Zach'))
 require('./relay-test.cjs')
 require('./talk-test.cjs')
+require('./desk-test.cjs')
 const liveOffice=office({protocol:'http:'})
 liveOffice(`
 $('#mailList').dataset={box:'Zach'}
