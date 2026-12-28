@@ -69,7 +69,7 @@ function equip(name,i){
  if(i>S.wins.length||i>=15)return
  officeAction(ownerId,'award',name,i<0?'':prizes[i]);pop.close()
 }
-if(typeof Image!=='undefined')for(const key of ['office','warehouse','awards',...crew,...['Codex','Gemini','Claude','Guest','Pam'].map(n=>n+'Sit'),...capsules]){
+if(typeof Image!=='undefined')for(const key of ['office','warehouse','awards',...crew,...['Codex','Gemini','Claude','Guest','Pam'].map(n=>n+'Sit'),'CatBlack','CatTabby','CatTree',...capsules]){
  const img=new Image()
  img.onload=()=>{art[key]=img}
  img.src=window.zqImages?.[key]||'assets/'+key+'.webp'
@@ -83,12 +83,16 @@ function sprite(actor,name,lift=0){
  const moving=actor.path.length>0
  const row=sitting?0:moving&&actor.back?(actor.flip?2:3):(actor.flip?1:0)
  const col=sitting?(rising||t-actor.seated<250?0:1+Math.floor((t-actor.seated)/240)%3):moving?Math.floor((actor.distance||0)/13)%8:0
- const x=Math.round(actor.x)-44,y=Math.round(actor.y)-84-lift,from=[col*128,row*128,128,128]
+ paintBehind(actor,sheet,col,row,88,lift)
+}
+// Paint one 128 pixel frame at the given size. The feet are 6 pixels above the bottom of the frame.
+function paintBehind(actor,sheet,col,row,size,lift=0){
+ const x=Math.round(actor.x)-size/2,y=Math.round(actor.y)-Math.round(size*122/128)-lift,from=[col*128,row*128,128,128]
  const covers=stage?ground[actor.level??floor].covers.filter(v=>actor.y<baseline(v.base,actor.x)):[]
- if(!covers.length)return c.drawImage(sheet,...from,x,y,88,88)
+ if(!covers.length)return c.drawImage(sheet,...from,x,y,size,size)
  // Rub out whatever stands behind a wall, desk or pane of glass.
  stage.setTransform(1,0,0,1,0,0);stage.globalCompositeOperation='source-over';stage.globalAlpha=1
- stage.clearRect(0,0,88,88);stage.imageSmoothingEnabled=false;stage.drawImage(sheet,...from,0,0,88,88)
+ stage.clearRect(0,0,96,96);stage.imageSmoothingEnabled=false;stage.drawImage(sheet,...from,0,0,size,size)
  stage.translate(-x,-y);stage.globalCompositeOperation='destination-out'
  for(const v of covers){
   stage.globalAlpha=1-(v.see||0)
@@ -96,7 +100,7 @@ function sprite(actor,name,lift=0){
  }
  c.drawImage(stage.canvas,x,y)
 }
-const stage=typeof document.createElement==='function'?Object.assign(document.createElement('canvas'),{width:88,height:88}).getContext('2d'):null
+const stage=typeof document.createElement==='function'?Object.assign(document.createElement('canvas'),{width:96,height:96}).getContext('2d'):null
 // Height of a base line at x. The end segments run on past their ends.
 function baseline(base,x){
  let i=1
@@ -132,7 +136,9 @@ const ground=[
    [[440,392],[440,330],[580,262],[684,314],[684,368],[540,440],[508,422]],
    [[584,464],[584,404],[713,332],[824,386],[824,440],[690,510],[656,494]],
    [[728,534],[728,470],[862,400],[976,456],[976,518],[840,584],[804,566]],
-   [[952,406],[952,392],[988,392],[988,406]]],
+   [[952,406],[952,392],[988,392],[988,406]],
+   // The cat tree.
+   [[296,362],[322,348],[348,362],[322,375]]],
   // Stairs and freight elevator.
   [[[1080,540],[1102,568],[1165,602],[1190,608],[1226,621],[1254,606],[1266,592],[1320,578],[1320,590],[1262,618],[1226,637],[1178,652],[1160,618],[1072,574]]],
   // Meeting room, around the table, with its glass door.
@@ -496,7 +502,7 @@ function locate(e){
 }
 // Bare floor inside a room is for walking. Furniture opens the room's panel.
 function openFloor(x,y,n){return !['Stairs','Elevator'].includes(n)&&walkable(x,y)&&!ground[floor].covers.some(v=>!v.see&&y<baseline(v.base,x)&&v.shapes.some(shape=>inside(shape,x,y)))}
-cv.onmousemove=e=>{const at=locate(e);hover=openFloor(at.x,at.y,at.zone?.[0])?null:at.zone;cv.style.cursor=hover?'pointer':'crosshair'}
+cv.onmousemove=e=>{const at=locate(e),cat=catAt(at.x,at.y);hover=cat||openFloor(at.x,at.y,at.zone?.[0])?null:at.zone;cv.style.cursor=hover||cat?'pointer':'crosshair'}
 cv.onmouseleave=()=>hover=null
 function hit(e,right){
  e.preventDefault();menu.hidden=true
@@ -505,14 +511,14 @@ function hit(e,right){
   if(Math.abs(a-x)<24&&Math.abs(b-y+10)<22)return openTube(name)
  }
  if(pamAt(a,b))return panel('Pam')
- const n=right&&agentAt(a,b)||zone?.[0]
+ const cat=catAt(a,b),n=cat?undefined:right&&agentAt(a,b)||zone?.[0]
  if(n==='Whiteboard')return panel(n)
- const actions={'Walk here':()=>walk(a,b)},bare=openFloor(a,b,n)
+ const actions=cat?catActions(cat):{'Walk here':()=>walk(a,b)},bare=openFloor(a,b,n)
  // Someone on a break may have their desk on the other floor. Then open it without walking there.
  const spot=zones[floor].find(([name])=>name===n)?.[5]
  if(n)actions['Open '+n]=()=>spot===undefined?visit(n):walk(...aisles[floor][spot],()=>visit(n))
 if(agents.includes(n))agentActions(n,actions)
-if(!right)return actions[n&&!bare?'Open '+n:'Walk here']()
+if(!right&&!cat)return actions[n&&!bare?'Open '+n:'Walk here']()
 menu.replaceChildren();for(let [k,v] of Object.entries(actions)){let el=document.createElement('button');el.textContent=k;el.onclick=()=>{menu.hidden=true;v()};menu.append(el)}
 menu.hidden=false
 if(hosted&&agents.includes(n))openDesk(n)
@@ -599,6 +605,106 @@ async function fireAgent(n){
   pollLine(true);api('state')
  }catch(e){msg.textContent=e.message}
 }
+// Two office cats. They are scenery: they never work or use anyone's plan. Click one to pet it or play with it.
+const cats=[['CatBlack','the black cat'],['CatTabby','the tabby']].map(([sheet,label],i)=>{
+ const [x,y]=aisles[i][i?20:28]
+ return {sheet,label,level:i,x,y,path:[],lift:0,goal:'floor',next:0,nap:false,purr:0,toy:null}
+})
+// The tree stands in the open floor behind reception. Each cat has its own perch: sideways, then up from the base.
+const catSize=48,tree={x:322,y:362,level:0,front:[326,386],perches:[[0,74],[-14,40]]}
+function restCat(cat,ms){cat.next=t+ms;cat.goal='floor'}
+function sendCat(cat,x,y,goal){
+ if(cat.lift)[cat.x,cat.y]=tree.front
+ cat.lift=0;cat.nap=false;cat.goal=goal;walk(x,y,null,cat)
+}
+function somewhere(level,ok=()=>true){
+ for(let i=0;i<4000;i++){
+  const k=Math.floor(Math.random()*reach[level].length),at=[(k%cols+.5)*cell,(Math.floor(k/cols)+.5)*cell]
+  if(reach[level][k]&&ok(at))return at
+ }
+}
+function catFrame(speed){
+ for(const cat of cats){
+  if(cat.toy){playFrame(cat,speed);continue}
+  if(cat.path.length){
+   step(cat,speed*.55)
+   if(cat.path.length)continue
+   if(cat.goal==='stairs'){
+    // Off the stairs on the other floor, and straight on to somewhere new.
+    cat.level=1-cat.level;[cat.x,cat.y]=aisles[cat.level][stairs[cat.level]];restCat(cat,0)
+   }else if(cat.goal==='tree'){
+    const [dx,up]=tree.perches[cats.indexOf(cat)]
+    Object.assign(cat,{x:tree.x+dx,y:tree.y+1,lift:up,nap:true});restCat(cat,25000+Math.random()*20000)
+   }else{cat.nap=Math.random()<.25;restCat(cat,(cat.nap?20000:3000)+Math.random()*9000)}
+  }
+  if(t<cat.next)continue
+  const pick=Math.random()
+  if(pick<.2)sendCat(cat,...aisles[cat.level][stairs[cat.level]],'stairs')
+  else if(pick<.4&&cat.level===tree.level&&!cat.lift)sendCat(cat,...tree.front,'tree')
+  else sendCat(cat,...somewhere(cat.level),'floor')
+ }
+}
+// The ball of yarn rolls a little way over open floor and the cat runs after it, five times.
+function throwYarn(cat){
+ const from=[cat.x,cat.y]
+ cat.toy.to=somewhere(cat.level,at=>{const d=Math.hypot(at[0]-from[0],at[1]-from[1]);return d>50&&d<170&&clear(from,at,cat.level)})||from
+ sendCat(cat,...cat.toy.to,'floor')
+}
+function playFrame(cat,speed){
+ const toy=cat.toy,dx=toy.to[0]-toy.x,dy=toy.to[1]-toy.y,d=Math.hypot(dx,dy),go=Math.min(d,speed*1.9)
+ if(d){toy.x+=dx/d*go;toy.y+=dy/d*go;toy.roll+=go}
+ step(cat,speed*1.15)
+ if(cat.path.length){toy.wait=t+450;return}
+ if(t<toy.wait)return
+ if(--toy.left)return throwYarn(cat)
+ cat.toy=null;cat.purr=t+4000;restCat(cat,6000)
+ msg.textContent=cat.label[0].toUpperCase()+cat.label.slice(1)+' caught the yarn.'
+}
+function playWithCat(cat){
+ if(cat.level!==floor||cat.toy)return
+ const {x,y}=closest(cat.x,cat.y,cat.level)
+ cat.lift=0;Object.assign(cat,{x,y,purr:0,toy:{x,y,roll:0,left:5,wait:0}});throwYarn(cat)
+ msg.textContent='You toss a ball of yarn for '+cat.label+'.'
+}
+// The cat waits while Zach walks over. If he goes elsewhere instead, it wanders off again.
+function petCat(cat){
+ if(cat.level!==floor)return
+ Object.assign(cat,{path:[],toy:null,nap:false});restCat(cat,15000)
+ msg.textContent='Walking over to pet '+cat.label+'.'
+ walk(cat.x+(me.x<cat.x?-26:26),cat.y+(cat.lift?24:4),()=>{
+  if(cat.level!==floor||cat.path.length||cat.toy||Math.hypot(cat.x-me.x,cat.y-me.y)>70)return
+  me.flip=cat.x<me.x;me.back=false;cat.purr=t+5000;restCat(cat,7000)
+  msg.textContent=cat.label[0].toUpperCase()+cat.label.slice(1)+' purrs.'
+ })
+}
+function catAt(x,y){
+ return cats.filter(a=>a.level===floor&&art[a.sheet]&&Math.abs(x-a.x)<22&&y>a.y-a.lift-40&&y<a.y-a.lift+7).sort((a,b)=>b.y-a.y)[0]
+}
+function catActions(cat){return {['Pet '+cat.label]:()=>petCat(cat),['Play with '+cat.label]:()=>playWithCat(cat)}}
+// Rows are the same four directions as the people, with four steps each. The last row is two sitting and two napping frames.
+function paintCat(cat){
+ const sheet=art[cat.sheet]
+ if(!sheet)return
+ const moving=cat.path.length>0
+ const row=moving?(cat.back?(cat.flip?2:3):(cat.flip?1:0)):4
+ const col=moving?Math.floor((cat.distance||0)/7)%4:(cat.nap?2:0)+Math.floor(t/900)%2
+ paintBehind(cat,sheet,col,row,catSize,cat.lift)
+}
+function paintYarn({x,y,roll}){
+ const turn=roll/6
+ c.fillStyle=ink;c.beginPath();c.arc(x,y-5,7,0,7);c.fill()
+ c.fillStyle=pink;c.beginPath();c.arc(x,y-5,5.5,0,7);c.fill()
+ c.strokeStyle=white;c.lineWidth=1
+ for(const a of [turn,turn+2]){c.beginPath();c.arc(x,y-5,3.5,a,a+1.6);c.stroke()}
+}
+function paintHearts(cat){
+ if(cat.purr<=t)return
+ for(let i=0;i<3;i++){
+  const rise=(t/1400+i/3)%1
+  c.globalAlpha=1-rise;text('♥',cat.x+(i-1)*11,cat.y-cat.lift-32-rise*26,pink,16)
+ }
+ c.globalAlpha=1
+}
 function draw(time){
  t=time
  const speed=Math.min(10,Math.max(1,(time-previous)*.21));previous=time
@@ -615,13 +721,17 @@ function draw(time){
  }
  staffFrame(speed)
  pamFrame(speed)
+ catFrame(speed)
  const visible=[...team,pam].filter(a=>a.level===floor).sort((a,b)=>a.y-b.y)
  if(me.path.length){
   const [x,y]=me.path.at(-1)
   c.beginPath();c.moveTo(x-26,y);c.lineTo(x,y-13);c.lineTo(x+26,y);c.lineTo(x,y+13);c.closePath();c.strokeStyle=ice;c.lineWidth=3;c.stroke()
  }
  step(me,speed)
- for(const a of [...visible,me].sort((a,b)=>a.y-b.y))a===me?sprite(me,'Zach'):paintStaff(a)
+ const here=cats.filter(a=>a.level===floor),props=floor===tree.level&&art.CatTree?[tree]:[]
+ for(const {toy} of here)if(toy)paintYarn(toy)
+ for(const a of [...visible,...here,...props,me].sort((a,b)=>a.y-b.y))a===me?sprite(me,'Zach'):a===tree?paintBehind(tree,art.CatTree,0,0,96):cats.includes(a)?paintCat(a):paintStaff(a)
+ here.forEach(paintHearts)
  if(parcel)drawTube()
  drawSignals()
  const placed=[];for(const a of visible)speech(a,placed)
