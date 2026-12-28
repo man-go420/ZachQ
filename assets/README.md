@@ -23,7 +23,7 @@ The original crew and mail boards are references only. The live office uses the 
 - build.webp from IMG_3567.webp
 - priority.webp from IMG_3568.webp
 - Zach.webp from IMG_3569.webp
-- Pam.webp drawn by Gemini on 2026-12-28 for issue 18. Claude removed the green background and aligned the 32 frames to the same 128 × 128 grid. Her walk is four poses played twice.
+- Pam.webp drawn by Gemini on 2026-12-28 for issue 18. Claude removed the green background and aligned the 32 frames to the same 128 × 128 grid. Her walk is four poses played twice. Gemini redrew this sheet and PamSit.webp the same day for issue 56, with a smaller head to match the other characters.
 
 Gemini also drew the sitting sheets on 2026-12-28 and Claude cut them out. They are optional and are named PamSit.webp, CodexSit.webp, GeminiSit.webp, ClaudeSit.webp and GuestSit.webp. Each is 512 × 128 with one row of four frames: half seated, then three frames of typing. The chair base centre is at (64,116). Without a sheet the character stands at the seat.
 
@@ -35,6 +35,8 @@ Gemini drew the cats and their tree on 2026-12-28 for issue 32, and Claude cut t
 
 doors.webp holds the office doors, drawn by Gemini on 2026-12-28. The seven door areas listed in `doors` in index.html sit side by side, half open in the top row and fully open in the bottom row. The closed doors are part of office.webp, including the glass door Gemini added to the boss office. Without the sheet the doors stay shut.
 
-Gemini drew the elevator ride on 2026-12-28 for issue 52, and Claude cut it out. ElevatorShaft.webp is the cutaway of the building, 1008 × 1792, with an empty shaft in the middle. ElevatorCar.webp is the car seen from the front, and ElevatorGate.webp is the folding gate, flat and fully shut. The game slants the gate into the cage doorways listed in `lifts` in index.html. The cages themselves are part of office.webp and warehouse.webp. If any of the three is missing, the elevator changes floor at once.
+Gemini drew the elevator ride on 2026-12-28 for issue 52, and Claude cut it out. ElevatorShaft.webp is the cutaway of the building, 1008 × 1792, with an empty shaft in the middle. ElevatorCar.webp is the car seen from the front, and ElevatorGate.webp is the folding gate, flat and fully shut. The game slants the gate into the cage doorways listed in `ways` in index.html. The cages themselves are part of office.webp and warehouse.webp. If any of the three is missing, the elevator changes floor at once.
 
 On 2026-12-28 Claude painted the old terminal out of the boss office in office.webp, at Zach's request, and drew a cat bed and a dish of kibble on that side desk. `catBed` in index.html places a napping cat in it. On the same day Claude also cleared the message tubes that were painted inside the pipes in office.webp, warehouse.webp and doors.webp. The pipes stay, so the only tubes in them are the ones the game sends.
+
+Stairwell.webp is the cutaway of the stairs, 1440 × 1080, drawn by Gemini on 2026-12-28. The steps run from the upper left to the lower right, and `flight` in index.html is the line that Zach and the cats follow. Without it the stairs change floor at once.

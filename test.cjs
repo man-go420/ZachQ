@@ -170,7 +170,7 @@ office()(`
 assert.equal($('#tubeButton').className,'')
 for(const name of mailboxes)deliverTube('Suggestions',name,'Idea <test>')
 draw(800);openInbox()
-assert.equal(active,'Inbox');assert.equal($('#tubeButton').textContent,'Tubes · 4')
+assert.equal(active,'Inbox');assert.equal($('#tubeButton').textContent,'Info tube · 4')
 assert.equal($('#tubeButton').className,'unread')
 assert(previews().includes('&lt;test&gt;'))
 cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756})
@@ -333,34 +333,47 @@ cards.at(-1).stage='result';settle();assert.equal(seats(),'')
 `)
 assert([3,4,5].every(i=>{const s=sim.create(start);for(let k=0;k<400;k++){sim.advance(s,start+k*sim.interval);if(s.plans[i].key==='coffee'&&s.plans[i].floor===0)return true}}))
 console.log('Passed: every room reachable, walks stay on the floor, room clicks, doors, no walking through walls, workshop coffee breaks upstairs and cubicle seats.')
-// The elevator: walk in, gate, ride, gate, walk out, on both floors.
-const rider=office()
-rider(`
+// Elevator and stairs: walk in, travel, walk out, both ways, with and without the cats.
+for(const way of ['Elevator','Stairs'])office()(`
 cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756})
+const way='${way}',place=(f)=>ways[way].ends[f].path[0]
 const click=(x,y)=>cv.onclick({preventDefault(){},clientX:x,clientY:y})
 let now=1000
-const play=until=>{const steps=[];for(let n=0;!until();n++){assert(n<2000,'ride never ends');draw(now+=16);if(ride&&steps.at(-1)!==ride.step)steps.push(ride.step)}return steps.join()}
-const press=()=>{const [,x,y,w,h]=zones[floor].find(z=>z[0]==='Elevator');click(x+w-10,y+h/2);play(()=>ride||!me.path.length)}
-const landed=f=>{assert.equal(ride,null);assert.equal(floor,f);assert.equal(me.path.length,0);const p=closest(me.x,me.y,f);assert.deepEqual([p.x,p.y],[me.x,me.y]);assert(Math.hypot(me.x-lifts[f].path[0][0],me.y-lifts[f].path[0][1])<12)}
+const play=until=>{const steps=[];for(let n=0;!until();n++){assert(n<2000,'trip never ends');draw(now+=16);if(ride&&steps.at(-1)!==ride.step)steps.push(ride.step)}return steps.join()}
+const press=pets=>{const [,x,y,w,h]=zones[floor].find(z=>z[0]===way);click(x+w-10,y+h/2);play(()=>ride||!me.path.length);if(ride)ride.cats=cats.slice(0,pets||0)}
+const onFloor=a=>{const p=closest(a.x,a.y,a.level??floor);assert.deepEqual([p.x,p.y],[a.x,a.y])}
+const landed=f=>{assert.equal(ride,null);assert.equal(floor,f);assert.equal(me.path.length,0);onFloor(me);assert(Math.hypot(me.x-place(f)[0],me.y-place(f)[1])<12);assert(cats.every(a=>!a.aboard))}
 // Without the art it changes floor at once.
 press();assert.equal(ride,null);assert.equal(floor,1);switchFloor();assert.equal(floor,0)
-for(const n of ['Shaft','Car','Gate'])art['Elevator'+n]={width:100,height:200}
-for(const f of [1,0]){press();assert.equal(play(()=>!ride),'in,shut,travel,open,out');landed(f)}
-// The floor changes only while the shaft covers the screen, and the gate stays shut meanwhile.
-press();play(()=>floor===1);assert.equal(ride.step,'travel');assert.equal(gateShut(),1);play(()=>!ride);landed(1);switchFloor()
-// A click, the floor button or a walk at any step ends on the other floor, never in the cage.
-for(const step of ['in','shut','travel','open','out'])for(const stop of [()=>click(600,672),switchFloor,()=>strike('Pam','Bonk',()=>{}),()=>walk(600,672),rideLift]){
- if(floor)switchFloor()
- press();play(()=>ride?.step===step)
- if(String(stop).includes('strike'))team.push({name:'Pam',level:-1})
- stop();assert.equal(ride,null);assert.equal(floor,1)
- landed(1)
- if(team.at(-1).name==='Pam')team.pop()
+for(const n of ['ElevatorShaft','ElevatorCar','ElevatorGate','Stairwell','Zach','CatBlack','CatTabby','office','warehouse'])art[n]={width:1440,height:1080}
+for(const pets of [0,1,2])for(const f of [1,0]){
+ // The cats may be busy anywhere when they decide to come along.
+ cats.forEach((a,i)=>Object.assign(a,{level:i,lift:20,spot:catBed,nap:true,toy:null}))
+ press(pets);assert.equal(play(()=>!ride),'in,shut,travel,open,out');landed(f)
+ for(const a of cats.slice(0,pets)){assert.equal(a.level,f);assert(!a.lift&&!a.nap&&a.next<Infinity&&Math.hypot(a.x-me.x,a.y-me.y)<140)}
 }
-// Fewer animations: no ride.
-switchFloor();globalThis.matchMedia=()=>({matches:true});press();assert.equal(ride,null);assert.equal(floor,1)
+// The floor changes only while the cutaway covers the screen, and the gate stays shut meanwhile.
+press();play(()=>floor===1);assert.equal(ride.step,'travel');assert.equal(gateShut(),way==='Elevator'?1:0);play(()=>!ride);landed(1)
+// A click, the floor button or a walk at any step ends on the other floor, never halfway.
+for(const step of ['in','shut','travel','open','out'])for(const stop of [()=>click(600,672),switchFloor,()=>strike('Pam','Bonk',()=>{}),()=>walk(600,672),()=>startRide(way)]){
+ if(floor)switchFloor()
+ press(2);play(()=>ride?.step===step)
+ if(String(stop).includes('strike'))team.push({name:'Pam',level:-1})
+ stop();landed(1)
+ if(!['in','shut'].includes(step))assert(cats.every(a=>a.level===1&&a.next<Infinity))
+ if(team.at(-1).name==='Pam')team.pop()
+ // The cats carry on with their day.
+ for(let n=0;n<400;n++)draw(now+=16)
+ cats.forEach(a=>assert(a.lift||reach[a.level][closest(a.x,a.y,a.level).k]))
+}
+// Cat odds: 1 in 50 for both, 1 in 10 for one, otherwise none.
+const odds=[0,0,0];for(let n=0;n<1000;n++)odds[rollCats((n+.5)/1000,n%2/2).length]++
+assert.deepEqual(odds,[880,100,20]);assert.deepEqual([0,.99].map(p=>rollCats(.1,p)[0].label),['Buckets','Swirley'])
+delete art.CatTabby;assert.equal(rollCats(.01).length,0);assert.equal(rollCats(.1).length,1);assert.equal(rollCats(.121).length,0)
+// Fewer animations: no trip.
+if(floor)switchFloor();globalThis.matchMedia=()=>({matches:true});press();assert.equal(ride,null);assert.equal(floor,1)
 `)
-console.log('Passed: elevator rides both ways, skipping at every step, missing art and reduced motion.')
+console.log('Passed: elevator and stairs both ways, skipping at every step, cats coming along and their odds, missing art and reduced motion.')
 console.log('Passed: parallel floor routines, social memory, elapsed time, real work priority and welcome summary.')
 
 // Banter repeats only real facts, takes turns, and gives way to real news.
@@ -526,7 +539,7 @@ assert.equal(active,bossPC)
 panel('Zach');assert(pop.innerHTML.includes(bossPC))
 var sent=[],asked=[],answer=true,reply={done:true},failNote=false
 var pull={number:4,title:'<img> fix',sha:'a'.repeat(40),draft:false,agent:'codex',checks:'passed',blocked:'',changesRequested:true,notes:[{from:'Claude',body:'<b>no</b>',stale:true}]}
-confirm=text=>{asked.push(text);return answer}
+var askReal=askBoss;askBoss=async text=>{asked.push(text);return answer}
 gitCall=async d=>{sent.push(d);if(d.action==='pulls')return {pulls:[pull]};if(d.action==='pull-comment'&&failNote)throw Error('x');return reply}
 assert(!pullCard(pull).includes('<img>')&&!pullCard(pull).includes('<b>no'))
 assert(!pullCard(pull).includes('disabled'));assert(pullCard({...pull,blocked:'Tests failed.'}).includes('disabled'))
@@ -550,6 +563,15 @@ for(const m of pullCard({...pull,draft:true}).matchAll(/onclick="([^"]+)"/g))new
  bossOffice("assert.equal(sent.length,0);assert.equal(S.mail.length,0);failNote=true;$('#reply4').value='Fix it'")
  await bossOffice("bossAction('note',4)")
  bossOffice("assert.equal(S.mail.length,0);assert.equal($('#reply4').value,'Fix it');assert($('#bossNote').textContent.includes('may not have posted'))")
+ // The real question on the monitor: only its Yes button merges. Cancel, closing and leaving all mean no.
+ for(const [way,merges] of [["answerBoss(false)",0],["pop.onclose()",0],["{let kept=false;pop.oncancel({preventDefault(){kept=true}});assert(kept)}",0],["panel('Zach')",0],["answerBoss(true)",1]]){
+  bossOffice("askBoss=askReal;failNote=false;panel(bossPC);sent.length=0;$('#reply4').value=''")
+  const done=bossOffice("bossAction('merge',4)")
+  bossOffice("bossAction('merge',4);assert(!$('#bossAsk').hidden&&$('#bossScreen').inert);assert($('#bossAskText').textContent.includes('Merge into main?'));assert.equal(sent.length,0)")
+  bossOffice(way);await done
+  bossOffice("assert.equal(sent.filter(d=>d.action==='merge').length,"+merges+");assert($('#bossAsk').hidden&&!$('#bossScreen').inert);assert(!bossBusy);answerBoss(true)")
+ }
+ bossOffice("panel(bossPC);assert.equal(pop.className,'monitor');panel('Zach');assert.equal(pop.className,'')")
  console.log("Passed: Michael Scott's computer, confirmation, refused merges, team messages.")
 })().catch(e=>{console.error(e);process.exitCode=1})
 office()(`

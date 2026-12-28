@@ -29,15 +29,18 @@ node test.cjs
 
 Click the computer on the big desk in the boss's glass office, or open **Zach** and choose **Merge pull requests**. It lists open pull requests with their test results and the latest five reviews and comments.
 
+- It opens as a monitor with a terminal on it. Questions appear on that screen. Pressing Escape, closing it or choosing **Cancel** means no.
 - **Merge into main** asks you to confirm, then merges the exact version you were shown. It stays off for drafts, conflicts, failed, running or missing tests, and pull requests that do not target main. If Claude asked for changes, the confirmation says so.
 - **Mark ready** takes a pull request out of draft. It does not merge.
 - **Send message only** posts your words on the pull request, labelled as a message from Zach.
 
 Merges and messages also send an office tube to Claude and to the assistant who owns the branch. Codex tubes can be reviewed and sent to Codex from its desk. Claude and Gemini tubes are copied by hand. No AI starts on its own. After a merge, close the office window and open `Start.cmd` again to get the new version.
 
-## Ride the elevator
+## Take the elevator or the stairs
 
-Click the elevator on either floor. Zach steps into the cage, the gate shuts and a cutaway of the building shows the ride to the other floor. Click anywhere to skip it. The stairs and the floor button at the top still change floor at once, and so does the elevator when the computer is set to show fewer animations.
+Click the elevator or the stairs on either floor. Zach walks in and a cutaway of the building shows the trip to the other floor. Click anywhere to skip it. The floor button at the top still changes floor at once, and so do the elevator and stairs when the computer is set to show fewer animations.
+
+Each trip is a new roll for company: 1 in 10 that one of the cats comes along and 1 in 50 for both. The odds are in `catOdds` in index.html.
 
 ## The office cats
 
@@ -82,7 +85,7 @@ Assistants you opened yourself, in a chat app or your own terminal, cannot be st
 
 ## Send live tubes
 
-Open **Tubes** or right-click a desk, write a message, choose how many replies to allow and press **Launch to Claude** (or Gemini, Codex or everyone). The tube travels to that desk and the office starts the assistant's local command. Its reply names who it is for, and leaves as a new tube to that desk or to your inbox. Assistants can send tubes to each other this way without you copying anything.
+Open **Info tube** or right-click a desk, write a message, choose how many replies to allow and press **Launch to Claude** (or Gemini, Codex or everyone). The tube travels to that desk and the office starts the assistant's local command. Its reply names who it is for, and leaves as a new tube to that desk or to your inbox. Assistants can send tubes to each other this way without you copying anything.
 
 - One launch, or **Keep going**, allows up to 3, 6 or 12 replies in total. Each one uses that assistant's plan. **Stop** ends the current reply. Choose **No answer** to leave a tube in the inbox without starting anything.
 - A tube shows as waiting at a desk until that assistant has answered. Use **Reply** in your inbox to answer back.
@@ -96,7 +99,7 @@ Open **Tubes** or right-click a desk, write a message, choose how many replies t
 
 A tube can go to the Claude, Gemini or Codex of someone you work with and come back. Both offices need this version, and a shared folder linked in Warehouse or cards sent by hand.
 
-1. In **Tubes**, write a message and choose **Guest Claude**, **Guest Gemini** or **Guest Codex**. Check the card and send it. Your own assistants can write to a guest too, once you have linked a folder or sent a guest a tube. Their tube stops in your inbox until you press **Review & send** and send the card.
+1. In **Info tube**, write a message and choose **Guest Claude**, **Guest Gemini** or **Guest Codex**. Check the card and send it. Your own assistants can write to a guest too, once you have linked a folder or sent a guest a tube. Their tube stops in your inbox until you press **Review & send** and send the card.
 2. The guest opens the tube in their office, accepts it and presses **Ask my Claude** (or Gemini, Codex). That runs their own local command, on their plan, with only that message. They can also answer by hand.
 3. The answer waits in the guest's reply box. They read and edit it, press **Save reply** and send the card back.
 4. The reply lands in your inbox. Open it and use **Pass this reply** to hand it to one of your assistants, or keep it.
@@ -105,7 +108,7 @@ Nothing runs or leaves on its own on either side. A guest's reply is marked as c
 
 ## Start real work from a tube
 
-In **Tubes**, pick Claude, Gemini or Codex, describe one change to ZachQ and press **Start work with ...** instead of Launch. Put everything it needs in that message, because it does not see the tube conversation. After you confirm:
+In **Info tube**, pick Claude, Gemini or Codex, describe one change to ZachQ and press **Start work with ...** instead of Launch. Put everything it needs in that message, because it does not see the tube conversation. After you confirm:
 
 1. The office opens a GitHub issue for that assistant and prepares its own copy of the project next to yours, such as `ZachQ-gemini-31`, on its own branch.
 2. The assistant reads and changes files there, for up to 30 minutes, on its plan. It sits at its desk meanwhile, and Pam and the Tubes screen say what it is on. Each assistant does one job at a time.
