@@ -278,3 +278,32 @@ for(const name of ['claude','gemini','codex','future-2']){
  assert.equal(S.mail[0][0],({gemini:'Gemini',claude:'Claude',codex:'Codex'})[name]||'Zach')
 }
 `)
+const relayTest=office()
+relayTest(`
+panel('Relay')
+startRelay('Gemini')
+assert.equal(S.mail[0][0],'Gemini')
+assert(!acceptRelay('wrong','Manual'))
+assert.equal(relay.steps.length,0)
+assert.equal(S.mail.length,1)
+`)
+for(const name of ['Gemini','Claude','Codex']){
+ const leg=relayTest('relayLeg()')
+ assert.equal(leg.name,name)
+ assert.equal(relayTest('relayText(relayLeg())'),require('./relay.cjs').request(name,leg.code,leg.from))
+ relayTest(`
+ {
+  const text='ZQ-'+relay.code+' RECEIVED '+relaySigns[relayLeg().name]
+  assert(acceptRelay(text,'Manual'))
+  assert(!acceptRelay(text,'Manual'))
+ }`)
+}
+relayTest(`
+assert.deepEqual(S.mail.map(x=>[x[2],x[0]]),[['Codex','Zach'],['Claude','Codex'],['Gemini','Claude'],['Zach','Gemini']])
+assert.equal(relay.steps.length,3)
+assert(relayView().includes('Manual assistance'))
+`)
+assert.throws(()=>require('./relay.cjs').request('Other','123456abcdef','Zach'))
+assert.throws(()=>require('./relay.cjs').request('Codex','x; invalid','Zach'))
+console.log('Passed: relay prompt parity, incorrect and replayed replies, three desk routes and final inbox.')
+if(process.env.GITHUB_ACTIONS==='true'&&process.platform==='linux'||process.env.ZQ_BROWSER)require('./relay-browser-test.cjs')

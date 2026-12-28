@@ -11,7 +11,7 @@ body{background:#171717;color:#f3e6d2}main{max-width:1430px;padding:1.3vw}header
 .caps{display:flex;gap:3px}.caps button{flex:1;aspect-ratio:1.3;min-width:0;padding:0;background-size:800% auto;background-repeat:no-repeat;background-position:left center;image-rendering:pixelated}.caps button[aria-pressed=true]{outline:2px solid #ffca81}.caps button:hover{border-color:#65eded}
 .staff{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #354351}.staff b{color:#a6e6da}
 dialog a{color:#65eded} #assignment{width:100%}details{margin:12px 0}summary{cursor:pointer;color:#65eded}#ghNote{color:#ffd589;margin:8px 0}#thread pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto}#launch[hidden],#assignment[hidden]{display:none}</style>
-<main><header><strong>Zach<b>Q</b></strong> <small>LIVING OFFICE</small><span class=end id=live>Local office</span><button onclick="panel('Board')">Board</button><button onclick="panel('Showroom')">Showroom</button><button onclick="panel('GitHub')">GitHub</button><button id=studio onclick="panel('Studio')">Studio</button><button id=level onclick="switchFloor()">↓ Workshop</button><button id=cargo onclick="panel('Warehouse')">Warehouse</button><button id="tubeButton" aria-live="polite" onclick="openInbox()">✉ Tubes</button><button onclick="panel('Projects')">★ Milestones</button><button onclick="panel('Zach')">Zach</button></header>
+<main><header><strong>Zach<b>Q</b></strong> <small>LIVING OFFICE</small><span class=end id=live>Local office</span><button onclick="panel('Board')">Board</button><button onclick="panel('Showroom')">Showroom</button><button onclick="panel('GitHub')">GitHub</button><button onclick="panel('Relay')">Relay test</button><button id=studio onclick="panel('Studio')">Studio</button><button id=level onclick="switchFloor()">↓ Workshop</button><button id=cargo onclick="panel('Warehouse')">Warehouse</button><button id="tubeButton" aria-live="polite" onclick="openInbox()">✉ Tubes</button><button onclick="panel('Projects')">★ Milestones</button><button onclick="panel('Zach')">Zach</button></header>
 <canvas width=1344 height=756></canvas><footer><span id=msg>Click to walk · Right-click for actions · Tap a desk to talk</span><button class=end onclick="panel('Codex')">Open terminal ↗</button></footer></main>
 <dialog id=pop></dialog><div id=menu hidden></div>
 <script src="life.js"></script>
@@ -833,6 +833,76 @@ function checkReturn(){
 
 const officeKey='LOCAL_TOKEN'
 const gitHubURL='https://github.com/man-go420/ZachQ'
+const relaySigns={Gemini:';) Gemini',Claude:':) Claude',Codex:':] Codex'}
+let relay=null
+function startRelay(first){
+ if(relay?.pending)return
+ const order=[first,...Object.keys(relaySigns).filter(n=>n!==first)]
+ relay={order,steps:[],pending:false,code:crypto.randomUUID().replaceAll('-','').slice(0,12),error:''}
+ deliverTube('Zach',first,'Relay check · ZQ-'+relay.code)
+ showRelay()
+}
+function relayLeg(){
+ const i=relay.steps.length
+ return {name:relay.order[i],from:i?relay.order[i-1]:'Zach',code:relay.code}
+}
+function relayText({name,from,code}){
+ return 'ZachQ relay from '+from+' to '+name+'. Return exactly the line in quotes, including your name. No tools or extra text. "ZQ-'+code+' RECEIVED '+relaySigns[name]+'"'
+}
+function relayView(){
+ const start='<p>Choose the first desk. A full check visits all three and returns to Zach.</p><nav>'+Object.keys(relaySigns).map(n=>`<button onclick="startRelay('${n}')">${n} first</button>`).join('')+'</nav>'
+ const intro='<p>Each desk must return the current code and its signature. Local CLI checks use your signed-in account and may consume quota. Manual checks require pasting the reply from the app.</p>'
+ if(!relay)return intro+start
+ const {name,from}=relayLeg()
+ const log=relay.steps.map(s=>`<p><b>${s.name}</b> · ${s.mode} · ${esc(s.code)}</p>`).join('')
+ if(!name)return log+'<p>Returned to Zach’s inbox. '+(relay.steps.every(s=>s.mode==='CLI')?'All three local commands replied.':'Manual assistance used. This does not establish automatic connectivity.')+'</p>'+start
+ return intro+log+`<h3>${from} → ${name}</h3><p>ZQ-${relay.code} · ${relay.steps.length}/3 replies</p>
+ <p role="status">${esc(relay.error)}</p>
+ <button class="go" ${!hosted||relay.pending?'disabled':''} onclick="runRelay()">${relay.pending?'Waiting for '+name+'…':'Check local '+name+' CLI'}</button>
+ <small>${hosted?'Uses '+({Claude:'claude',Gemini:'agy (configured model)',Codex:'codex'})[name]+'.':'Start the local server to test CLIs.'}</small>
+ <details ${relay.error||!hosted?'open':''}><summary>Use ${name} manually</summary>
+ <textarea readonly id="relayPrompt" rows="4" onclick="this.select()">${esc(relayText(relayLeg()))}</textarea>
+ <button onclick="copyRelay()">Copy prompt</button>
+ <textarea id="relayPaste" placeholder="Paste the single reply from ${name}" maxlength="240" rows="2"></textarea>
+ <button ${relay.pending?'disabled':''} onclick="acceptRelay($('#relayPaste').value,'Manual')">Check pasted reply</button></details>
+ <button ${relay.pending?'disabled':''} onclick="relay=null;showRelay()">End check</button>`
+}
+function showRelay(){
+ if(active==='Relay'&&pop.open)$('#relayBox').innerHTML=relayView()
+}
+async function copyRelay(){
+ const el=$('#relayPrompt')
+ try{await navigator.clipboard.writeText(el.value);msg.textContent='Prompt copied for '+relayLeg().name}catch{el.select()}
+}
+function acceptRelay(text,mode){
+ if(!relay||relay.pending||relay.steps.length>=3)return false
+ const {name,code}=relayLeg()
+ if(typeof text!=='string'||text.trim()!=='ZQ-'+code+' RECEIVED '+relaySigns[name]){
+  relay.error='No match. Check the code, name and signature. No message was forwarded.';showRelay();return false
+ }
+ relay.steps.push({name,mode,code})
+ const next=relay.order[relay.steps.length]||'Zach'
+ relay.error=''
+ // Carry the prior receipt code forward with a fresh suffix for the next desk.
+ relay.code=code.slice(-6)+crypto.randomUUID().slice(0,6)
+ deliverTube(name,next,text.trim()+' · '+mode+(next==='Zach'?' · '+relay.steps.map(s=>s.name+' ('+s.mode+')').join(' → '):' · Next check ZQ-'+relay.code))
+ showRelay()
+ return true
+}
+async function runRelay(){
+ if(!hosted||!relay||relay.pending||relay.steps.length>=3)return
+ const leg=relayLeg()
+ relay.pending=true;relay.error='';showRelay()
+ try{
+  const res=await fetch('/relay',{method:'POST',headers:{'X-Office':officeKey},body:JSON.stringify(leg)})
+  const data=await res.json()
+  relay.pending=false
+  if(!res.ok||data.error)relay.error=data.error||'Local check unavailable.'
+  else acceptRelay(data.answer,'CLI')
+ }catch{relay.error='Server unreachable. No reply confirmed.'}
+ finally{relay.pending=false;showRelay()}
+}
+
 function gitHubDesk(owner='Claude'){
  const chosen=agents.includes(owner)?owner.toLowerCase():'claude'
  return `<nav><a href="${gitHubURL}" target="_blank" rel="noopener">man-go420/ZachQ ↗</a><button onclick="readGitHub()">Refresh board</button></nav>
@@ -954,7 +1024,8 @@ function panel(n,target='Codex'){
 releaseMedia()
 staged=n==='Codex'&&jobs.some(j=>j.id===target)?target:''
 active=n;let h=''
-if(n==='GitHub')h=gitHubDesk(arguments.length>1?target:'Claude')
+if(n==='Relay')h='<div id="relayBox">'+relayView()+'</div>'
+else if(n==='GitHub')h=gitHubDesk(arguments.length>1?target:'Claude')
 else if(n==='Studio')h=studio()
 else if(n==='Inbox')h=`<nav><button class="go" onclick="openTube('Codex')">New tube</button>${mailboxes.map(n=>`<button onclick="openTube('${n}')">${n}</button>`).join('')}</nav><h3>Unread tubes</h3><div id="previews">${previews()}</div>`
 else if(n==='Board'||n==='Meeting')h=board()

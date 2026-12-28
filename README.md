@@ -74,3 +74,13 @@ See [setup and warehouse instructions](README.txt) and the [visual reference gui
 Run `node test.cjs` for offline logic checks. The test uses a simulated canvas and folder. Never expose the local terminal service publicly.
 
 Guest tubes support reviewed Codex staging and manual Claude handoff through Warehouse. Use matching versions for both offices. Run `node build-standalone.cjs` to generate the offline HTML with all artwork embedded.
+
+## Check real replies in the office
+
+Use **Relay test** in the top bar. Choose a first desk, then check each desk in order. A fresh code and a matching signature are required before a tube moves to the next inbox. The final receipt goes to Zach. A successful check tests the reply path only. It does not establish GitHub access or prove the identity of a person pasting a reply.
+
+- **Check local CLI** asks the installed command for one fixed receipt. The server runs it in a temporary folder using your existing sign-in. Commands are claude, agy and codex. Check the active model in Antigravity or set ZACHQ_GEMINI_MODEL before starting. Each click may use quota. A successful response is labeled CLI.
+- **Use manually** works with Claude Desktop, Gemini chat and ChatGPT. Copy the challenge, paste it into the app and paste the actual reply back into the office. This route is labeled Manual. It does not connect the desktop automatically.
+- Leave the page open for the full relay. Closing the dialog preserves progress until a reload. End the test to start over.
+
+Run node test.cjs for routing and validation checks. The Linux GitHub Actions runner also runs a Chrome smoke test with fixture replies. For local browser testing, set ZQ_BROWSER to the path of a Chrome executable. These automated checks make no model calls.
