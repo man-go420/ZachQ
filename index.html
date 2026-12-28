@@ -294,7 +294,7 @@ const zones=[
  [['Mail',410,205,48,73,1],['Codex',445,270,170,140,16],['Gemini',601,322,154,140,15],['Claude',745,391,223,146,17],
  ['Meeting',33,172,322,157,0],['Cafe',259,30,256,151,1],['Library',540,5,298,129,2],['Files',775,111,180,105,14],
  ['Testing',954,170,161,112,14],['Git',1118,228,208,149,13],['Reception',80,392,271,176,18],
- ['Zach',320,566,386,182,4],['Showroom',880,586,281,159,9],['Stairs',1092,471,107,120,12],['Elevator',1220,416,112,172,12]],
+ ['Michael Scott’s computer',455,598,135,112,4],['Zach',320,566,386,182,4],['Showroom',880,586,281,159,9],['Stairs',1092,471,107,120,12],['Elevator',1220,416,112,172,12]],
  [['Whiteboard',890,522,104,123,12],['Dispatch hub',926,247,103,129,1],['Elevator',1031,237,167,230,0],['Stairs',1220,295,104,155,15],
  ['Guest 1',390,501,184,130,5],['Guest 2',612,385,190,131,3],['Guest 3',781,465,112,128,11],['Spare workbench',555,594,210,134,9],
  ['Git',335,95,349,167,18],['Break area',40,181,264,220,17]]
@@ -964,18 +964,85 @@ async function readGitHub(){
   el.innerHTML='<h3>Open issues</h3>'+links(data.issues,'issues')+'<h3>Pull requests</h3>'+links(data.pulls,'pull')
  }catch(e){el.textContent=e.message}
 }
+// The boss desk. Merges need Zach's click and confirmation, and the server rechecks GitHub first.
+const bossPC='Michael Scott’s computer'
+let bossPulls=[],bossBusy=false
+function bossDesk(){
+ return `<nav><button onclick="readPulls()">Refresh</button><a href="${gitHubURL}/pulls" target="_blank" rel="noopener">Open on GitHub ↗</a></nav>
+ <div id="bossNote" role="status"></div><div id="pulls" aria-live="polite"></div>
+ <small>${hosted?'Merges go straight into main as your signed-in GitHub user. Nothing merges without your click.':'Offline preview · use Start.cmd to see and merge real pull requests.'}</small>`
+}
+function pullCard(p){
+ const tests={passed:'✓ Tests passed',failed:'✗ Tests failed',running:'Tests running',none:'No test results'}[p.checks]
+ return `<article><b>#${p.number} ${esc(p.title)}</b>
+ <p>${p.agent?'From '+esc(p.agent)+' · ':''}${tests}${p.draft?' · Draft':''}${p.changesRequested?' · Claude asked for changes':''}</p>
+ ${p.notes.length?`<details><summary>What the team said · latest ${p.notes.length}</summary>${p.notes.map(x=>'<p>'+esc(x.from)+(x.stale?' · about an older version':'')+'</p><pre>'+esc(x.body)+'</pre>').join('')}</details>`:'<p>No review yet.</p>'}
+ <textarea id="reply${p.number}" rows="2" maxlength="3000" placeholder="Message to the team (optional when merging)" aria-label="Message about pull request ${p.number}"></textarea>
+ ${p.blocked?'<p>'+esc(p.blocked)+'</p>':''}
+ <nav><button class="go" ${p.blocked?'disabled':''} onclick="bossAction('merge',${p.number})">Merge into main</button>
+ ${p.draft?`<button onclick="bossAction('ready',${p.number})">Mark ready</button>`:''}
+ <button onclick="bossAction('note',${p.number})">Send message only</button>
+ <a href="${gitHubURL}/pull/${p.number}/files" target="_blank" rel="noopener">See changes ↗</a></nav></article>`
+}
+async function readPulls(){
+ const el=$('#pulls')
+ if(!bossPulls.length)el.textContent='Checking GitHub…'
+ try{
+  const list=(await gitCall({action:'pulls'})).pulls.filter(p=>Number.isSafeInteger(p.number))
+  if(el!==$('#pulls'))return
+  const typed=bossPulls.map(p=>[p.number,$('#reply'+p.number)?.value])
+  bossPulls=list
+  el.innerHTML=list.map(pullCard).join('')||'<p>Nothing waiting on you.</p>'
+  for(const [number,value] of typed)if(value&&list.some(p=>p.number===number))$('#reply'+number).value=value
+ }catch(e){el.textContent=e.message}
+}
+// Local tubes put the news on each desk. Codex tubes can be staged and sent from there.
+function tellTeam(p,text){
+ const owner=agents.find(a=>a.toLowerCase()===p.agent)
+ for(const name of new Set([owner,'Claude']))if(name)deliverTube('Zach',name,text,null,5)
+}
+async function bossAction(kind,number){
+ const p=bossPulls.find(x=>x.number===number)
+ if(bossBusy||!p)return
+ const note=$('#bossNote'),field=$('#reply'+number),body=field.value.trim(),label='#'+number+' '+p.title
+ if(kind==='note'&&!body){note.textContent='Write a message first.';return}
+ const ask=kind==='merge'?'Merge into main?\n\n'+label+(p.changesRequested?'\n\nWARNING: Claude asked for changes on this one.':'')+(body?'\n\nThis message will be posted on GitHub:\n'+body:''):
+  kind==='ready'?'Mark ready for review?\n\n'+label:'Post on GitHub as your signed-in user?\n\n'+label+'\n\n'+body
+ if(!confirm(ask))return
+ bossBusy=true;note.textContent='Working…'
+ let result=''
+ try{
+  if(kind!=='note'){
+   const r=await gitCall({action:kind,number,sha:p.sha})
+   if(!r.done)throw Error(r.reason)
+   result=kind==='merge'?'Merged #'+number+'. To play the new version, stop the office, run git pull --ff-only and start it again.':'#'+number+' is ready.'
+  }
+  if(kind==='merge')tellTeam(p,'Zach merged pull request '+label+' into main. Start new work from the latest main.'+(body?'\n\nZach says: '+body:''))
+  if(body&&kind!=='ready'){
+   try{await gitCall({action:'pull-comment',number,body:(kind==='merge'?'Merged from the office. ':'')+'Message from Zach:\n\n'+body})}
+   catch{throw Error((result?result+' ':'')+'Your message may not have posted to GitHub. Check there before sending it again.')}
+   if(kind==='note')tellTeam(p,'Zach left a message on pull request '+label+' ('+gitHubURL+'/pull/'+number+').\nRead AGENTS.md, then address it on that branch. Do not merge.\n\nZach says: '+body)
+   result+=(result?' ':'')+'Message posted to #'+number+'.'
+   field.value=''
+  }
+  note.textContent=result
+ }catch(e){note.textContent=e.message}
+ finally{bossBusy=false}
+ if(note===$('#bossNote')&&(kind!=='note'))await readPulls()
+}
 function panel(n,target='Codex'){
 releaseMedia()
 staged=n==='Codex'&&jobs.some(j=>j.id===target)?target:''
 active=n;let h=''
-if(n==='GitHub')h=gitHubDesk(arguments.length>1?target:'Claude')
+if(n===bossPC)h=bossDesk()
+else if(n==='GitHub')h=gitHubDesk(arguments.length>1?target:'Claude')
 else if(n==='Studio')h=studio()
 else if(n==='Inbox')h=`<nav><button class="go" onclick="openTube('Codex')">New tube</button>${mailboxes.map(n=>`<button onclick="openTube('${n}')">${n}</button>`).join('')}</nav><h3>Unread tubes</h3><div id="previews">${previews()}</div>`
 else if(n==='Board'||n==='Meeting')h=board()
 else if(n==='Assignment')h=`<label>Project <select id="project">${projectOptions(false)}</select></label><input id="other" maxlength=80 placeholder="Or enter a new project"><input id="title" maxlength=100 placeholder="Short title"><textarea id="briefText" rows=6 maxlength=5700 placeholder="What should the agent do?"></textarea><label><input type="checkbox" id="urgent"> High priority</label><button class="go" onclick="addJob()">Queue assignment</button>`
 else if(n==='Task')h='<input type=hidden id=taskId value="'+esc(target)+'">'+jobView(target)
 else if(n==='Codex')h=(staged?'<p>Assignment · '+esc(jobs.find(j=>j.id===staged).title)+'</p>':'')+'<div id="connection"></div><pre id="stream"></pre><label>Windows project folder<input id="dir" placeholder="C:\\Projects\\ScapeZ" value="'+esc(S.dir)+'"></label><textarea id="ask" rows="4" placeholder="Give Codex a task or follow up…" oninput="draft=this.value">'+esc(draft)+'</textarea><label>Effort on next turn <select id="eff">'+options(['low','medium','high','xhigh'],S.effort)+'</select></label><input id="model" placeholder="Optional CLI model ID · blank uses default" value="'+esc(S.model)+'"><label><input type=checkbox id="write"> Allow project edits this turn</label><label><input type=checkbox id="fresh"> Start fresh (automatic on permission changes)</label><nav><button class="go" id="run" onclick="send()">Send to Codex</button><button id="fire" onclick="localTask(\'stop\')">Fire · stop task</button></nav><small>Uses local CLI access and usage. Stopping keeps edits already made.</small>'
-else if(n==='Zach')h=`<p>Zach Salinas · Studio boss</p>${btn('Codex','Use terminal')}<button onclick="openTube('Zach')">Office tube</button>${btn('Projects','Milestones')}`
+else if(n==='Zach')h=`<p>Zach Salinas · Studio boss</p>${btn(bossPC,'Merge pull requests')}${btn('Codex','Use terminal')}<button onclick="openTube('Zach')">Office tube</button>${btn('Projects','Milestones')}`
 else if(n==='Award')h=awards(target)
 else if(n.startsWith('Guest '))h='<p>Contractor station · review shared work or prepare a dispatch.</p>'+btn('Whiteboard')+btn('Warehouse')+btn('Mail','Tubes')
 else if(n==='Dispatch hub')h='<button onclick="openInbox()">Tube inbox</button>'+btn('Mail','Write a tube')+btn('Warehouse','Exchange with guest')
@@ -997,6 +1064,7 @@ if(n==='Codex')h=`<button onclick="openTube('Codex')">Codex tubes · ${inboxCoun
 if(agents.includes(n))h=`<button onclick="panel('GitHub','${n}')">${n==='Claude'?'Project manager · ':''}GitHub assignments</button>`+h
 pop.innerHTML='<button style="float:right" onclick="pop.close()">×</button><h2>'+n+'</h2>'+h+'<div id="error"></div>';pop.showModal();sync()
 if(n==='Showroom'&&typeof window!=='undefined')showMedia()
+if(n===bossPC)readPulls()
 const row=crew.indexOf(n.startsWith('Guest ')?'Guest':n)
 if(row>=0&&art[crew[row]]){
  const face=document.createElement('canvas');face.width=128;face.height=128;face.style='float:left;width:76px;margin:0 12px 10px 0'

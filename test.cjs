@@ -264,6 +264,41 @@ require('./team.cjs').board(async(bin,args)=>{
  return {stdout:JSON.stringify([{number:1,title:args[0]}])}
 }).then(b=>{assert.equal(b.issues[0].title,'issue');assert.equal(b.pulls[0].title,'pr')})
 require('./team-test.cjs')
+require('./pulls-test.cjs')
+const bossOffice=office()
+bossOffice(`
+cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756})
+cv.onclick({preventDefault(){},clientX:488,clientY:628})
+for(let i=0;i<500&&me.path.length;i++)step(me,10)
+assert.equal(active,bossPC)
+panel('Zach');assert(pop.innerHTML.includes(bossPC))
+var sent=[],asked=[],answer=true,reply={done:true},failNote=false
+var pull={number:4,title:'<img> fix',sha:'a'.repeat(40),draft:false,agent:'codex',checks:'passed',blocked:'',changesRequested:true,notes:[{from:'Claude',body:'<b>no</b>',stale:true}]}
+confirm=text=>{asked.push(text);return answer}
+gitCall=async d=>{sent.push(d);if(d.action==='pulls')return {pulls:[pull]};if(d.action==='pull-comment'&&failNote)throw Error('x');return reply}
+assert(!pullCard(pull).includes('<img>')&&!pullCard(pull).includes('<b>no'))
+assert(!pullCard(pull).includes('disabled'));assert(pullCard({...pull,blocked:'Tests failed.'}).includes('disabled'))
+for(const m of pullCard({...pull,draft:true}).matchAll(/onclick="([^"]+)"/g))new Function(m[1])
+`)
+;(async()=>{
+ await bossOffice("panel(bossPC);readPulls()")
+ await bossOffice("answer=false;sent.length=0;bossAction('merge',4)")
+ bossOffice("assert.equal(sent.length,0);assert(asked[0].includes('WARNING'));assert.equal(S.mail.length,0)")
+ await bossOffice("answer=true;reply={done:false,reason:'Tests failed.'};bossAction('merge',4)")
+ bossOffice("assert.equal($('#bossNote').textContent,'Tests failed.');assert.equal(S.mail.length,0);assert(!sent.some(d=>d.action==='pull-comment'))")
+ await bossOffice("reply={done:true};sent.length=0;$('#reply4').value='Nice work';bossAction('merge',4)")
+ bossOffice(`
+  assert.deepEqual(sent.map(d=>d.action),['merge','pull-comment','pulls'])
+  assert.equal(sent[0].sha,pull.sha);assert(sent[1].body.includes('Message from Zach'))
+  assert.equal(S.mail.map(m=>m[0]).sort().join(),'Claude,Codex');assert(S.mail[0][1].includes('Nice work'))
+  sent.length=0;S.mail.length=0
+ `)
+ await bossOffice("bossAction('note',4)")
+ bossOffice("assert.equal(sent.length,0);assert.equal(S.mail.length,0);failNote=true;$('#reply4').value='Fix it'")
+ await bossOffice("bossAction('note',4)")
+ bossOffice("assert.equal(S.mail.length,0);assert.equal($('#reply4').value,'Fix it');assert($('#bossNote').textContent.includes('may not have posted'))")
+ console.log("Passed: Michael Scott's computer, confirmation, refused merges, team messages.")
+})().catch(e=>{console.error(e);process.exitCode=1})
 office()(`
 panel('GitHub')
 assert(pop.innerHTML.includes('Project manager'))

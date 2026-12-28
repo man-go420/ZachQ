@@ -21,9 +21,72 @@ async function board(exec=promisify(execFile)){
  const [issues,pulls]=await Promise.all([list('issue'),list('pr')])
  return {issues,pulls}
 }
+const signatures=[[/^:\) Claude$/m,'Claude'],[/^;\) Gemini$/m,'Gemini'],[/^:\] Codex$/m,'Codex']]
+const pullFields='number,title,state,isDraft,isCrossRepository,baseRefName,headRefName,headRefOid,mergeable,statusCheckRollup,reviews,comments'
+function checkState(list){
+ if(!list?.length)return 'none'
+ const results=list.map(x=>x.status&&x.status!=='COMPLETED'?'PENDING':x.conclusion||x.state||'PENDING')
+ if(results.some(x=>!['SUCCESS','NEUTRAL','SKIPPED','PENDING','EXPECTED'].includes(x)))return 'failed'
+ if(results.some(x=>['PENDING','EXPECTED'].includes(x)))return 'running'
+ return results.includes('SUCCESS')?'passed':'none'
+}
+// One reason at a time. An empty string means Zach can merge this exact version.
+function blocker(p,checks){
+ if(p.state!=='OPEN')return 'This pull request is no longer open.'
+ if(p.baseRefName!=='main')return 'This does not target main. Handle it on GitHub.'
+ if(p.isCrossRepository)return 'This comes from another repository. Handle it on GitHub.'
+ if(p.mergeable==='CONFLICTING')return 'It conflicts with main. Send it back for an update.'
+ if(checks==='failed')return 'Tests failed. Send it back for a fix.'
+ if(checks==='running')return 'Tests are still running. Refresh shortly.'
+ if(checks!=='passed')return 'No passing test run yet.'
+ if(p.isDraft)return 'Still a draft. Mark it ready first.'
+ if(p.mergeable!=='MERGEABLE')return 'GitHub is still checking for conflicts. Refresh shortly.'
+ return ''
+}
+function pullView(p){
+ const checks=checkState(p.statusCheckRollup)
+ const branch=/^ai\/([a-z][a-z0-9-]{0,30})\/|^(claude|gemini|codex)\//.exec(p.headRefName)
+ const all=[...(p.reviews||[]).map(x=>({...x,at:x.submittedAt})),...(p.comments||[]).map(x=>({...x,at:x.createdAt}))]
+  .filter(x=>x.body?.trim()).sort((a,b)=>String(a.at).localeCompare(String(b.at)))
+  .map(x=>({
+   // Signatures are labels on one shared account, not proof of identity.
+   from:signatures.find(([mark])=>mark.test(x.body.replaceAll('\r','')))?.[1]||x.author?.login||'unknown',
+   body:x.body.slice(0,2000),stale:!!x.commit?.oid&&x.commit.oid!==p.headRefOid
+  }))
+ const verdict=all.filter(x=>x.from==='Claude').at(-1)
+ return {number:p.number,title:p.title,sha:p.headRefOid,draft:!!p.isDraft,agent:branch?.[1]||branch?.[2]||'',checks,
+  blocked:blocker(p,checks),changesRequested:/^\W*changes requested/i.test(verdict?.body||''),notes:all.slice(-5)}
+}
+// Merging happens only on Zach's click, for the exact commit the panel displayed.
+async function pulls(d,exec){
+ const call=async args=>(await exec('gh',['pr',...args,'--repo',repo],{timeout:25000,windowsHide:true,maxBuffer:16*1024*1024})).stdout.trim()
+ if(d.action==='pulls')return {pulls:JSON.parse(await call(['list','--state','open','--limit','30','--json',pullFields])).map(pullView)}
+ const id=ticket(d.number)
+ if(d.action==='pull-comment'){
+  await call(['comment',id,'--body='+required(d.body,4000)])
+  return {number:+id}
+ }
+ if(typeof d.sha!=='string'||!/^[0-9a-f]{40}$/.test(d.sha))throw Error('Invalid commit')
+ const view=async()=>JSON.parse(await call(['view',id,'--json',pullFields]))
+ const item=await view()
+ if(item.headRefOid!==d.sha)return {done:false,reason:'New commits arrived since you opened this. Refresh and review again.'}
+ if(d.action==='ready'){
+  if(item.state!=='OPEN')return {done:false,reason:'This pull request is no longer open.'}
+  if(item.isDraft)await call(['ready',id])
+  return {done:true}
+ }
+ const reason=blocker(item,checkState(item.statusCheckRollup))
+ if(reason)return {done:false,reason}
+ let failed=false
+ try{await call(['merge',id,'--merge','--match-head-commit',d.sha])}catch{failed=true}
+ // A timeout can still have merged, so report what GitHub says rather than the exit code.
+ if((await view()).state==='MERGED')return {done:true}
+ return {done:false,reason:failed?'GitHub refused the merge. Open it on GitHub for the reason.':'GitHub has not finished the merge. Refresh to check.'}
+}
 // Fixed GitHub destinations. User content is passed as data, never a shell command.
 async function github(d,exec=promisify(execFile)){
  if(!d.action)return board(exec)
+ if(['pulls','pull-comment','ready','merge'].includes(d.action))return pulls(d,exec)
  if(d.action==='launch'){
   const s=spec(d.agent,d.number)
   if(process.platform!=='win32')return {opened:false}
