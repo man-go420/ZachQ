@@ -321,7 +321,7 @@ function hit(e,right){
  const n=right&&agentAt(a,b)||zone?.[0]
  if(n==='Whiteboard')return panel(n)
  const actions={'Walk here':()=>walk(a,b)}
- if(n)actions['Open '+n]=()=>walk(...aisles[floor][zone[5]],()=>visit(n))
+ if(n)actions['Open '+n]=()=>walk(...aisles[floor][zones[floor].find(([name])=>name===n)[5]],()=>visit(n))
 if(agents.includes(n))agentActions(n,actions)
 if(!right)return actions[n?'Open '+n:'Walk here']()
 menu.replaceChildren();for(let [k,v] of Object.entries(actions)){let el=document.createElement('button');el.textContent=k;el.onclick=()=>{menu.hidden=true;v()};menu.append(el)}
