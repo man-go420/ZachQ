@@ -470,7 +470,10 @@ assert.equal(claude.x,290);assert(Math.abs(Math.abs(me.x-claude.x)-44)<8&&Math.a
 assert.equal(landed,0);assert.deepEqual(moveFrame(me.move),{row:0,col:me.flip?4:0});go(15);assert.equal(landed,1);go(40);assert.equal(landed,1);assert.equal(me.move,null)
 // Walking off instead frees the assistant and nothing lands.
 strike('Claude','Bonk',()=>landed++);walk(700,560);go(2);assert.equal(claude.held,0);go(400);assert.equal(landed,1)
-claude.level=1;strike('Claude','Slap',()=>landed++);assert.equal(landed,2);claude.level=0}
+claude.level=1;strike('Claude','Slap',()=>landed++);assert.equal(landed,2);claude.level=0
+// Someone on the other floor reacts at once, and the walk already under way still ends with its own move.
+const other=team.find(a=>a.name==='Gemini');claude.held=0;Object.assign(claude,{x:290,y:370});strike('Claude','Kick',()=>landed++);go(2);other.level=1;strike('Gemini','Bonk',()=>landed++);assert.equal(landed,3);assert.equal(claude.held,Infinity)
+go(400);assert.equal(landed,4);assert(claude.held<=t);assert.equal(me.chase,null);other.level=0}
 assert(usageView({limits:[{label:'<img>',left:2,resetsAt:null}],error:'No answer',checkedAt:1}).includes('&lt;img&gt;'))
 `)
 liveOffice(`
