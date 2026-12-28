@@ -53,8 +53,9 @@ function create({codex=['codex'],pick=()=>({}),file=path.join(__dirname,'.zq-wor
   if(!Number.isSafeInteger(old.seq)||!Array.isArray(old.jobs)||!Array.isArray(old.events))throw Error('Unreadable work list')
   state={seq:old.seq,jobs:old.jobs,events:old.events}
   for(const job of state.jobs)if(active.includes(job.phase)){
+   const sending=job.phase==='publishing'
    job.phase='stopped'
-   tell(job,'The office closed before I finished'+(job.id?' issue #'+job.id:'')+'. Nothing was published. Start the work again if you still want it.')
+   tell(job,'The office closed before I finished'+(job.id?' issue #'+job.id:'')+'. '+(sending?'I was sending the changes, so check GitHub for a draft pull request before you start this again.':'No pull request was opened. Start the work again if you still want it.'))
   }
  }catch(e){if(e.code!=='ENOENT')console.warn('Starting a new work list.')}
 
@@ -148,7 +149,7 @@ function create({codex=['codex'],pick=()=>({}),file=path.join(__dirname,'.zq-wor
   mine.stopped=true
   if(mine.child)endProcess(mine.child,leaving)
   job.phase='stopped'
-  tell(job,'You stopped me'+(job.id?' on issue #'+job.id:'')+'. Nothing was published.'+(job.dir?' Anything I changed is in '+job.dir+'.':''))
+  tell(job,'You stopped me'+(job.id?' on issue #'+job.id:'')+'. No pull request was opened.'+(job.dir?' Anything I changed is in '+job.dir+'.':''))
   return true
  }
  function desk(name){

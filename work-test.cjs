@@ -80,6 +80,8 @@ const ended=d=>until(()=>d.work.handle({action:'view'}).jobs.every(j=>['done','f
  assert.equal(await launch(process.execPath,[stub],dir,'go',{started(){}}),'Finished')
  const saved=JSON.parse(fs.readFileSync(slow.file,'utf8'));saved.jobs[0].phase='working';fs.writeFileSync(slow.file,JSON.stringify(saved))
  v=create({file:slow.file,execute:()=>assert.fail('Started alone')}).handle({action:'view'});assert.equal(v.jobs[0].phase,'stopped');assert.match(v.events.at(-1).text,/office closed/)
+ saved.jobs[0].phase='publishing';fs.writeFileSync(slow.file,JSON.stringify(saved))
+ assert.match(create({file:slow.file}).handle({action:'view'}).events.at(-1).text,/check GitHub/)
  for(const d of [{to:'Everyone',text:'x'},{to:'Codex',text:' '},{to:'Codex',text:'x'.repeat(3501)}])assert.throws(()=>slow.work.handle({action:'start',...d}))
  console.log('Passed: work tubes, own copy, draft pull request, private files, no changes, failures, fire and restart.')
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>fs.rmSync(dir,{recursive:true,force:true,maxRetries:4}))
