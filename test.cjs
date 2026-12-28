@@ -516,6 +516,9 @@ require('./pam-test.cjs')
 require('./talk-test.cjs')
 require('./desk-test.cjs')
 require('./update-test.cjs')
+// The server sends only listed pictures, so a new one must be added there too. The offline copy has its own list.
+{const fs=require('node:fs'),read=f=>fs.readFileSync(require('node:path').join(__dirname,f),'utf8'),served=RegExp(/GET'&&\/(\^\\\/assets.*?)\/\.test/.exec(read('server.cjs'))[1]),bundled=read('build-standalone.cjs')
+for(const f of fs.readdirSync(require('node:path').join(__dirname,'assets')).filter(f=>f.endsWith('.webp')&&!['crew.webp','mail.webp'].includes(f)))assert(served.test('/assets/'+f)&&bundled.includes("'"+f.slice(0,-5)+"'"),f+' is not served')}
 const liveOffice=office({protocol:'http:'})
 // Right-clicking a walking assistant finds them away from their desk, and the menu opens their own desk.
 office()(`
@@ -526,6 +529,18 @@ cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756});globalThis.i
 hit({preventDefault(){},clientX:290,clientY:330},true)
 buttons.find(b=>b.textContent==='Open Claude').onclick();const end=me.path.at(-1),desk=aisles[0][17]
 assert(Math.hypot(end[0]-desk[0],end[1]-desk[1])<10)}
+// Zach walks up to the assistant, who waits, and it lands once on the contact frame.
+{const claude=team.find(a=>a.name==='Claude');let landed=0;const go=n=>{for(let i=0;i<n;i++){t+=16;step(me,4);finishMove();animateStaff(team.indexOf(claude),4)}}
+Object.assign(claude,{x:290,y:370,path:[[400,400]],held:0});Object.assign(me,{x:460,y:485,path:[]})
+strike('Claude','Kick',()=>landed++);while(me.path.length)go(1)
+assert.equal(claude.x,290);assert(Math.abs(Math.abs(me.x-claude.x)-44)<8&&Math.abs(me.y-claude.y)<8);assert.equal(me.flip,claude.x<me.x)
+assert.equal(landed,0);assert.deepEqual(moveFrame(me.move),{row:0,col:me.flip?4:0});go(15);assert.equal(landed,1);go(40);assert.equal(landed,1);assert.equal(me.move,null)
+// Walking off instead frees the assistant and nothing lands.
+strike('Claude','Bonk',()=>landed++);walk(700,560);go(2);assert.equal(claude.held,0);go(400);assert.equal(landed,1)
+claude.level=1;strike('Claude','Slap',()=>landed++);assert.equal(landed,2);claude.level=0
+// Someone on the other floor reacts at once, and the walk already under way still ends with its own move.
+const other=team.find(a=>a.name==='Gemini');claude.held=0;Object.assign(claude,{x:290,y:370});strike('Claude','Kick',()=>landed++);go(2);other.level=1;strike('Gemini','Bonk',()=>landed++);assert.equal(landed,3);assert.equal(claude.held,Infinity)
+go(400);assert.equal(landed,4);assert(claude.held<=t);assert.equal(me.chase,null);other.level=0}
 assert(usageView({limits:[{label:'<img>',left:2,resetsAt:null}],error:'No answer',checkedAt:1}).includes('&lt;img&gt;'))
 `)
 liveOffice(`
