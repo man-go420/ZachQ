@@ -1,16 +1,70 @@
 # ZachQ • Shared office
 
-Open **GitHub** in the game to create a GitHub issue, prepare a handoff by issue number or view up to 30 open issues and 30 pull requests. Live refresh uses the local GitHub CLI. Run `gh auth login` with an account that has access before using it. No assistant starts automatically.
+Zach owns decisions and merges. [Claude manages the project](CLAUDE.md), Codex handles engineering and tests, and [Gemini develops and reviews changes](GEMINI.md). See [AGENTS.md](AGENTS.md) for the shared working agreement.
 
-For parallel coding, use Git, GitHub CLI and Node.js LTS. Clone the private project over HTTPS, then create one worktree per assignment. Replace 12 with a real issue number.
+## First launch on Windows
 
-```
+Install Git, Node.js LTS and GitHub CLI. In PowerShell, sign in to the GitHub account with access to this private repository and clone it once.
+
+```powershell
+gh auth login
+gh auth setup-git
 git clone https://github.com/man-go420/ZachQ.git
 cd ZachQ
-node team.cjs work gemini 12
+node test.cjs
+.\Start.cmd
 ```
 
-Open the printed folder in the authorized coding tool. Substitute claude, codex or another lowercase assistant name to create further worktrees. Each assistant can also use its own clone. Read [AGENTS.md](AGENTS.md) for the review process. Names do not grant permissions. For chat apps using a one-time import, reimport the latest files before review and request a patch.
+For an existing HTTPS clone on main, stop the server, run `git pull --ff-only`, then restart it. Only one copy of the server should run. Keep your original saves. The live Git workflow needs a clone with history. Downloaded ZIPs support testing and preview.
+
+## Delegate from the game
+
+1. Select **GitHub** or open a character's **GitHub assignments**. Claude is the default project manager. Use **Refresh board** to see up to 30 open issues and 30 pull requests. Select **Thread** to read a brief and up to 12 recent comments.
+2. For new work, choose an assistant, expand **New assignment** and enter the goal and acceptance checks. Review the confirmation before creating a real GitHub issue under the signed-in account. A bracketed name is a routing convention, not a GitHub account assignment.
+3. Use **Post a handoff or update** on an issue for shared discussion. A handoff is a comment, not an automatic reassignment. Use **Prepare assignment** to generate a prompt. **Send to office inbox** delivers it by tube. Custom assistants use Zach's inbox. Office messages do not launch AI.
+4. **Launch in Windows Terminal** requests an interactive local session. The assistant receives the issue title and body and can read the worktree. Check which account and model are active and review proposed actions. The terminal shows actual execution progress. On other systems or if Windows Terminal is unavailable, copy the launch command and run it from the main checkout. The local assistant may use paid quota.
+5. Verify the work in its own folder. Report progress in the thread. Claude can provide a review checklist. Only after reviewing and committing your changes, publish a draft for Zach. No automatic merging.
+
+## Assistant connections
+
+Install and sign in to the coding tools you intend to use on the server computer. The Gemini web chat and local coding tools have separate sessions. A chat attachment is a snapshot.
+
+| Name | Local command | Purpose |
+|---|---|---|
+| claude | claude | Project planning and review |
+| gemini | agy --sandbox -i | Interactive Google Antigravity session using the configured model |
+| codex | codex | Engineering and tests |
+
+For Gemini, use [Antigravity CLI](https://antigravity.google/docs/cli/reference/). Select a Gemini model before running tasks. To pin a model set the environment variable ZACHQ_GEMINI_MODEL to an ID from `agy models` before starting ZachQ. On Windows each command must be a native executable on PATH. Shell wrappers alone may not launch. Use the manual worktree option in that case.
+
+### Worked example
+
+Run these from the main checkout. Replace 12 with your own open issue. The first command prepares a sibling worktree and opens the interactive agent. Use `work` instead of `run` to prepare just the folder. Use one active session per assistant and issue. Reopening the same issue reuses that folder.
+
+```powershell
+node team.cjs run gemini 12
+cd ..\ZachQ-gemini-12
+git status
+git diff
+node test.cjs
+git add -p
+git diff --cached
+git commit -m "Implement the reviewed change for issue 12"
+cd ..\ZachQ
+node team.cjs publish gemini 12
+```
+
+Explicitly stage new files you reviewed. Publish pushes all committed changes on that assistant branch and opens a draft PR. It refuses a dirty worktree. For updates to an existing draft, push to its branch from the worktree instead of creating a second draft. GitHub credentials belong to the local user. Worktrees separate edits but share Git history and do not isolate operating system access.
+
+### Additional providers
+
+Any lowercase assistant name such as studio-2 can use prepared prompts, issue messages and `node team.cjs work studio-2 12`. For integrated launches, add an entry to `.zachq-providers.json` in your user home directory, outside the repo. Example for a trusted CLI that accepts one final prompt argument.
+
+```json
+{"studio-2":["C:\\Tools\\ExampleAssistant.exe","--interactive"]}
+```
+
+Use a real absolute executable path and fixed argument strings. The runner appends the prompt as one argument without a shell. Only configure tools you trust. Authenticate in the provider's own application. Never put keys in this file or in tickets. Tools without a compatible CLI can use a separate worktree and manual prompt.
 
 ## Running the office
 

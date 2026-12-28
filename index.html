@@ -10,7 +10,7 @@ body{background:#171717;color:#f3e6d2}main{max-width:1430px;padding:1.3vw}header
 
 .caps{display:flex;gap:3px}.caps button{flex:1;aspect-ratio:1.3;min-width:0;padding:0;background-size:800% auto;background-repeat:no-repeat;background-position:left center;image-rendering:pixelated}.caps button[aria-pressed=true]{outline:2px solid #ffca81}.caps button:hover{border-color:#65eded}
 .staff{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #354351}.staff b{color:#a6e6da}
-dialog a{color:#65eded} #assignment{width:100%}</style>
+dialog a{color:#65eded} #assignment{width:100%}details{margin:12px 0}summary{cursor:pointer;color:#65eded}#ghNote{color:#ffd589;margin:8px 0}#thread pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto}#launch[hidden],#assignment[hidden]{display:none}</style>
 <main><header><strong>Zach<b>Q</b></strong> <small>LIVING OFFICE</small><span class=end id=live>Local office</span><button onclick="panel('Board')">Board</button><button onclick="panel('Showroom')">Showroom</button><button onclick="panel('GitHub')">GitHub</button><button id=studio onclick="panel('Studio')">Studio</button><button id=level onclick="switchFloor()">↓ Workshop</button><button id=cargo onclick="panel('Warehouse')">Warehouse</button><button id="tubeButton" aria-live="polite" onclick="openInbox()">✉ Tubes</button><button onclick="panel('Projects')">★ Milestones</button><button onclick="panel('Zach')">Zach</button></header>
 <canvas width=1344 height=756></canvas><footer><span id=msg>Click to walk · Right-click for actions · Tap a desk to talk</span><button class=end onclick="panel('Codex')">Open terminal ↗</button></footer></main>
 <dialog id=pop></dialog><div id=menu hidden></div>
@@ -833,41 +833,128 @@ function checkReturn(){
 
 const officeKey='LOCAL_TOKEN'
 const gitHubURL='https://github.com/man-go420/ZachQ'
-function gitHubDesk(){
- return `<nav><a href="${gitHubURL}" target="_blank" rel="noopener">man-go420/ZachQ ↗</a><a href="${gitHubURL}/issues/new" target="_blank" rel="noopener">New issue ↗</a></nav>
- <p>Prepare a handoff</p>
- <label>Assistant <input id="worker" list="workers" value="gemini" maxlength="31"></label>
+function gitHubDesk(owner='Claude'){
+ const chosen=agents.includes(owner)?owner.toLowerCase():'claude'
+ return `<nav><a href="${gitHubURL}" target="_blank" rel="noopener">man-go420/ZachQ ↗</a><button onclick="readGitHub()">Refresh board</button></nav>
+ <p><b>Claude</b> · Project manager<br>Codex · Engineering & tests<br>Gemini · Development & review</p>
+ <label>Assistant <input id="worker" list="workers" value="${chosen}" maxlength="31" oninput="clearAssignment()"></label>
  <datalist id="workers"><option value="gemini"><option value="claude"><option value="codex"></datalist>
- <label>Issue number <input id="ticket" type="number" min="1" placeholder="1"></label>
- <button class="go" onclick="handoffPrompt()">Prepare assignment</button>
+ <small>Use a registered assistant name or enter a new one. Access is configured locally.</small>
+ <details><summary>New assignment</summary>
+ <input id="issueTitle" maxlength="100" placeholder="Task title" aria-label="Task title">
+ <textarea id="issueBody" rows="4" maxlength="4000" placeholder="Goal, acceptance checks and dependencies" aria-label="Assignment details"></textarea>
+ <button onclick="postGitHub('create')">Create GitHub issue</button></details>
+ <label>Issue number <input id="ticket" type="number" min="1" placeholder="1" oninput="clearAssignment()"></label>
+ <nav><button onclick="viewIssue()">Read thread</button><button class="go" onclick="handoffPrompt()">Prepare assignment</button></nav>
+ <div id="thread"></div>
+ <details><summary>Post a handoff or update</summary>
+ <textarea id="issueNote" rows="3" maxlength="4000" placeholder="Message for the selected assistant" aria-label="Handoff note"></textarea>
+ <button onclick="postGitHub('comment')">Post comment to GitHub</button></details>
+ <div id="ghNote" role="status"></div>
  <textarea id="assignment" readonly rows="5" hidden onclick="this.select()"></textarea>
- <small>Copy to your coding assistant. This does not start a task or grant access.</small>
- <hr><button onclick="readGitHub()">Refresh GitHub</button><div id="ghStatus" aria-live="polite"></div>`
+ <div id="launch" hidden><small>Run from the main checkout in a terminal. Check the assistant and model before approving edits.</small>
+ <pre id="command"></pre><button onclick="sendBrief()">Send to office inbox</button>
+ <button onclick="copyLaunch()">Copy launch command</button>
+ ${hosted?'<button onclick="launchWorker()">Launch in Windows Terminal</button>':''}</div>
+ <hr><small>${hosted?'GitHub CLI · signed-in account required':'Offline preview · use Start.cmd for live GitHub. You can still prepare local handoffs.'}</small>
+ <div id="ghStatus" aria-live="polite"></div>`
+}
+function clearAssignment(){
+ $('#assignment').hidden=$('#launch').hidden=true
+ $('#thread').textContent=$('#ghNote').textContent=''
+}
+function pickWorker(){
+ const agent=$('#worker').value.trim().toLowerCase()
+ if(!/^[a-z][a-z0-9-]{0,30}$/.test(agent))throw Error('Enter a valid assistant name.')
+ return agent
+}
+function ticketNumber(){
+ const id=$('#ticket').value
+ if(!/^[1-9][0-9]{0,8}$/.test(id))throw Error('Enter a positive issue number.')
+ return id
 }
 function handoffPrompt(){
- const agent=$('#worker').value.trim().toLowerCase(),id=$('#ticket').value
- const field=$('#assignment');field.hidden=false
- field.value=/^[a-z][a-z0-9-]{0,30}$/.test(agent)&&/^[1-9][0-9]{0,8}$/.test(id)?
-  'Read AGENTS.md in '+gitHubURL+'. Work on issue #'+id+' as '+agent+' in an isolated branch ai/'+agent+'/'+id+' from main. Check for existing work first. Run node test.cjs, open a pull request referencing the issue and leave merging to Zach. If you lack access, describe what you need.':'Enter an assistant name using letters, numbers or hyphens and a positive issue number.'
+ const field=$('#assignment');field.hidden=false;$('#launch').hidden=true
+ try{
+  const agent=pickWorker(),id=ticketNumber()
+  field.value='Read AGENTS.md in '+gitHubURL+'. Review issue #'+id+' as '+agent+' on ai/'+agent+'/'+id+'. '+
+   (agent==='claude'?'Follow CLAUDE.md as project manager. Plan, delegate and review. Report blockers and acceptance checks to Zach.':'Use a separate worktree from main. Check existing assignments. Run node test.cjs and prepare a draft PR for Claude to review.')+' Zach decides merges. Report missing access.'
+  $('#command').textContent='node team.cjs run '+agent+' '+id
+  $('#launch').hidden=false
+ }catch(e){field.value=e.message}
  field.select()
+}
+async function copyLaunch(){
+ try{await navigator.clipboard.writeText($('#command').textContent);$('#ghNote').textContent='Command copied.'}
+ catch{$('#ghNote').textContent='Select the command above to copy it.'}
+}
+async function launchWorker(){
+ const note=$('#ghNote')
+ try{
+  const agent=pickWorker(),number=ticketNumber()
+  if(!confirm('Launch '+agent+' for ZachQ #'+number+' in a separate worktree? Its local CLI will receive the issue title and body and can use your account quota. Review any requested actions in the terminal.'))return
+  const response=await gitCall({action:'launch',agent,number})
+  note.textContent=response.opened?'Terminal requested. Check sign-in and progress there.':'Use the copied launch command in your checkout.'
+ }catch(e){note.textContent='Use the command in your local checkout. Windows Terminal and the assistant CLI must be installed.'}
+}
+function sendBrief(){
+ const agent=pickWorker(),dest=agents.find(x=>x.toLowerCase()===agent)||'Zach'
+ deliverTube('Zach',dest,$('#assignment').value)
+ $('#ghNote').textContent='Delivered locally to '+dest+'. No AI started.'
+}
+async function gitCall(data){
+ if(!hosted)throw Error('Use Start.cmd and sign in with GitHub CLI.')
+ const res=await fetch('/github',{method:'POST',headers:{'X-Office':officeKey},body:JSON.stringify(data)})
+ if(!res.ok)throw Error('Check GitHub CLI access and issue number. Refresh before retrying a post.')
+ return res.json()
+}
+let posting=false
+async function postGitHub(action){
+ if(posting)return
+ const note=$('#ghNote')
+ try{
+  const agent=pickWorker(),create=action==='create'
+  const input=$(create?'#issueBody':'#issueNote')
+  const body=input.value.trim()
+  if(!body||create&&!$('#issueTitle').value.trim())throw Error('Fill in the task or handoff first.')
+  const payload=create?{action,agent,title:$('#issueTitle').value.trim(),body}:{action,number:ticketNumber(),body:'Handoff to '+agent+'\n\n'+body}
+  if(!hosted)throw Error('Use Start.cmd for GitHub posts.')
+  if(!confirm('Post to man-go420/ZachQ as your signed-in GitHub user?\n\n'+(create?'['+agent+'] '+payload.title:'Issue #'+payload.number)+'\n'+payload.body))return
+  posting=true;note.textContent='Posting…'
+  const result=await gitCall(payload)
+  if(note!==$('#ghNote'))return
+  if(input.value.trim()===body)input.value=''
+  if(create&&$('#issueTitle').value.trim()===payload.title)$('#issueTitle').value=''
+  $('#ticket').value=result.number;clearAssignment();handoffPrompt()
+  note.textContent='Posted to issue #'+result.number+'. No AI started.'
+  readGitHub()
+ }catch(e){note.textContent=e.message}finally{posting=false}
+}
+async function viewIssue(number){
+ if(number){$('#ticket').value=String(number);clearAssignment()}
+ const el=$('#thread')
+ try{
+  const id=ticketNumber()
+  el.textContent='Reading thread…'
+  const item=await gitCall({action:'view',number:id})
+  if(el!==$('#thread')||$('#ticket').value!==id)return
+  el.innerHTML='<p><b>'+esc(item.state)+'</b> '+esc(item.title)+'</p><pre>'+esc(item.body)+'</pre><small>Latest comments · up to 12</small>'+item.comments.map(c=>'<p>'+esc(c.author)+'</p><pre>'+esc(c.body)+'</pre>').join('')
+ }catch(e){el.textContent=e.message}
 }
 async function readGitHub(){
  const el=$('#ghStatus')
- if(!hosted){el.textContent='Run Start.cmd with GitHub CLI signed in for live results.';return}
  el.textContent='Checking GitHub…'
  try{
-  const res=await fetch('/github',{method:'POST',headers:{'X-Office':officeKey},body:'{}'})
-  if(!res.ok)throw Error()
-  const data=await res.json()
-  const links=(list,kind)=>list.filter(x=>Number.isSafeInteger(x.number)).map(x=>`<p><a target="_blank" rel="noopener" href="${gitHubURL}/${kind}/${x.number}">#${x.number} ${esc(x.title)}</a> ${esc(x.headRefName||'')}</p>`).join('')||'<p>None open</p>'
+  const data=await gitCall({})
+  const links=(list,kind)=>list.filter(x=>Number.isSafeInteger(x.number)).map(x=>`<p><a target="_blank" rel="noopener" href="${gitHubURL}/${kind}/${x.number}">#${x.number} ${esc(x.title)}</a> ${esc(x.headRefName||'')} ${kind==='issues'?'<button onclick="viewIssue('+x.number+')">Thread</button>':''}</p>`).join('')||'<p>None open</p>'
   el.innerHTML='<h3>Open issues</h3>'+links(data.issues,'issues')+'<h3>Pull requests</h3>'+links(data.pulls,'pull')
- }catch{el.textContent='Check GitHub CLI sign-in and ZachQ access, then refresh.'}
+ }catch(e){el.textContent=e.message}
 }
 function panel(n,target='Codex'){
 releaseMedia()
 staged=n==='Codex'&&jobs.some(j=>j.id===target)?target:''
 active=n;let h=''
-if(n==='GitHub')h=gitHubDesk()
+if(n==='GitHub')h=gitHubDesk(arguments.length>1?target:'Claude')
 else if(n==='Studio')h=studio()
 else if(n==='Inbox')h=`<nav><button class="go" onclick="openTube('Codex')">New tube</button>${mailboxes.map(n=>`<button onclick="openTube('${n}')">${n}</button>`).join('')}</nav><h3>Unread tubes</h3><div id="previews">${previews()}</div>`
 else if(n==='Board'||n==='Meeting')h=board()
@@ -893,6 +980,7 @@ else if(n==='Dispatch')h=cardView()
 else if(n==='Cafe')h='<p>Codex visits after a reported usage limit. Retry manually once access returns.</p>'+btn('Codex')
 else h=`<p>Offline · messages stay in this desk’s inbox.</p><button onclick="openTube('${n}')">Tubes · ${inboxCount(n)} unread</button>`
 if(n==='Codex')h=`<button onclick="openTube('Codex')">Codex tubes · ${inboxCount('Codex')}</button>`+h+`<label><input type=checkbox id="returnReply" ${target==='tube'?'checked':''}> Tube final reply to my office</label>`
+if(agents.includes(n))h=`<button onclick="panel('GitHub','${n}')">${n==='Claude'?'Project manager · ':''}GitHub assignments</button>`+h
 pop.innerHTML='<button style="float:right" onclick="pop.close()">×</button><h2>'+n+'</h2>'+h+'<div id="error"></div>';pop.showModal();sync()
 if(n==='Showroom'&&typeof window!=='undefined')showMedia()
 const row=crew.indexOf(n.startsWith('Guest ')?'Guest':n)

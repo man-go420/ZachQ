@@ -263,3 +263,18 @@ require('./team.cjs').board(async(bin,args)=>{
  assert.equal(bin,'gh');assert(args.includes('man-go420/ZachQ'))
  return {stdout:JSON.stringify([{number:1,title:args[0]}])}
 }).then(b=>{assert.equal(b.issues[0].title,'issue');assert.equal(b.pulls[0].title,'pr')})
+require('./team-test.cjs')
+office()(`
+panel('GitHub')
+assert(pop.innerHTML.includes('Project manager'))
+$('#ticket').value='1'
+$('#assignment').select=()=>{}
+for(const name of ['claude','gemini','codex','future-2']){
+ $('#worker').value=name
+ handoffPrompt()
+ assert.equal($('#command').textContent,'node team.cjs run '+name+' 1')
+ if(name==='claude')assert($('#assignment').value.includes('CLAUDE.md'))
+ sendBrief()
+ assert.equal(S.mail[0][0],({gemini:'Gemini',claude:'Claude',codex:'Codex'})[name]||'Zach')
+}
+`)
