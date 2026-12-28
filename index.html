@@ -507,7 +507,9 @@ function hit(e,right){
  const n=right&&agentAt(a,b)||zone?.[0]
  if(n==='Whiteboard')return panel(n)
  const actions={'Walk here':()=>walk(a,b)},bare=openFloor(a,b,n)
- if(n)actions['Open '+n]=()=>walk(...aisles[floor][zones[floor].find(([name])=>name===n)[5]],()=>visit(n))
+ // Someone on a break may have their desk on the other floor. Then open it without walking there.
+ const spot=zones[floor].find(([name])=>name===n)?.[5]
+ if(n)actions['Open '+n]=()=>spot===undefined?visit(n):walk(...aisles[floor][spot],()=>visit(n))
 if(agents.includes(n))agentActions(n,actions)
 if(!right)return actions[n&&!bare?'Open '+n:'Walk here']()
 menu.replaceChildren();for(let [k,v] of Object.entries(actions)){let el=document.createElement('button');el.textContent=k;el.onclick=()=>{menu.hidden=true;v()};menu.append(el)}
