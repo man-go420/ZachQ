@@ -483,6 +483,29 @@ assert.equal(calls.map(d=>d.action+d.to+d.text+d.limit).join(),'sendGeminiHello6
 tubeLimit=quiet;const before=S.mail.length;post('Gemini');assert.equal(calls.length,2);assert.equal(S.mail.length,before+1)
 `)
 office()("openTube('Claude');assert(!pop.innerHTML.includes('Replies allowed'))")
+require('./work-test.cjs')
+const workOffice=office({protocol:'http:'})
+;(async()=>{
+ workOffice(`
+ openTube('Gemini');assert(pop.innerHTML.includes('Start work with Gemini'))
+ for(const m of pop.innerHTML.matchAll(/on(?:click|change|input)="([^"]+)"/g))new Function(m[1])
+ openTube('Zach');assert(!pop.innerHTML.includes('Start work'));openTube('Gemini','Suggestions');assert(!pop.innerHTML.includes('Start work'))
+ var asked=[],said=false,job={id:0,name:'Gemini',title:'Two <b>cats</b>',phase:'working',url:''},board={seq:0,events:[],jobs:[job]}
+ confirm=text=>{asked.push(text);return said};deskCall=async(path,d)=>{asked.push([path,d]);return board}
+ openTube('Gemini');$('#idea').value='Two cats'
+ `)
+ await workOffice("startWork('Gemini')")
+ workOffice("assert.equal(asked.length,1);assert(asked[0].includes('draft pull request'));assert.equal(S.mail.length,0);said=true")
+ await workOffice("startWork('Gemini')")
+ workOffice(`
+ assert.equal(asked[2].map(x=>x.action||x).join(),'work,start');assert.equal(inboxCount('Gemini'),0);assert(onTask(team.findIndex(a=>a.name==='Gemini'))&&!onTask(team.findIndex(a=>a.name==='Claude')))
+ openInbox();showLine();assert($('#tubeLine').innerHTML.includes('Gemini is working on')&&!$('#tubeLine').innerHTML.includes('<b>cats'))
+ assert(pamFacts().now.some(x=>x[0].includes('Gemini is working on')))
+ board={seq:1,events:[{seq:1,name:'Gemini',text:'Done'}],jobs:[{...job,phase:'done'}]};receiveWork(board);receiveWork(board)
+ assert.equal(inboxCount('Zach'),1);assert(!onTask(team.findIndex(a=>a.name==='Gemini')))
+ `)
+})().catch(e=>{console.error(e);process.exitCode=1})
+office()("openTube('Gemini');assert(!pop.innerHTML.includes('Start work'))")
 async function pamTest(){
  const run=office({protocol:'http:'})
  await new Promise(setImmediate)
