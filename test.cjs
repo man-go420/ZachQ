@@ -497,6 +497,11 @@ office()(`{
  }
  assert(seen.every(s=>s.size===2)&&far.every(d=>d>200)&&naps.size===2&&perched.size===2)
  assert(!team.some(a=>cats.includes(a)))
+ // Off the stairs, a cat always heads somewhere on the new floor instead of straight back.
+ for(let i=0;i<60;i++){
+  const a=cats[0];Object.assign(a,{level:i%2,lift:0,toy:null,goal:'stairs',next:0});[a.x,a.y]=aisles[a.level][stairs[a.level]];a.path=[[a.x,a.y]]
+  catFrame(6);assert(a.level===1-i%2&&a.goal==='floor'&&a.path.length)
+ }
  // A click on a cat offers both, on either button. Without art there is no cat to click.
  cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756})
  const cat=cats[0];Object.assign(cat,{x:600,y:480,level:0,path:[],lift:0,toy:null,next:1e9})

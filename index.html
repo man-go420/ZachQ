@@ -665,6 +665,7 @@ function somewhere(level,ok=()=>true){
   const k=Math.floor(Math.random()*reach[level].length),at=[(k%cols+.5)*cell,(Math.floor(k/cols)+.5)*cell]
   if(reach[level][k]&&ok(at))return at
  }
+ return aisles[level][stairs[level]]
 }
 function catFrame(speed){
  for(const cat of cats){
@@ -674,7 +675,8 @@ function catFrame(speed){
    if(cat.path.length)continue
    if(cat.goal==='stairs'){
     // Off the stairs on the other floor, and straight on to somewhere new.
-    cat.level=1-cat.level;[cat.x,cat.y]=aisles[cat.level][stairs[cat.level]];restCat(cat,0)
+    cat.level=1-cat.level;[cat.x,cat.y]=aisles[cat.level][stairs[cat.level]]
+    sendCat(cat,...somewhere(cat.level),'floor');continue
    }else if(cat.goal==='tree'){
     const [dx,up]=tree.perches[cats.indexOf(cat)]
     Object.assign(cat,{x:tree.x+dx,y:tree.y+1,lift:up,nap:true});restCat(cat,25000+Math.random()*20000)
@@ -690,7 +692,7 @@ function catFrame(speed){
 // The ball of yarn rolls a little way over open floor and the cat runs after it, five times.
 function throwYarn(cat){
  const from=[cat.x,cat.y]
- cat.toy.to=somewhere(cat.level,at=>{const d=Math.hypot(at[0]-from[0],at[1]-from[1]);return d>50&&d<170&&clear(from,at,cat.level)})||from
+ cat.toy.to=somewhere(cat.level,at=>{const d=Math.hypot(at[0]-from[0],at[1]-from[1]);return d>50&&d<170&&clear(from,at,cat.level)})
  sendCat(cat,...cat.toy.to,'floor')
 }
 function playFrame(cat,speed){
@@ -705,7 +707,7 @@ function playFrame(cat,speed){
 }
 function playWithCat(cat){
  if(cat.level!==floor||cat.toy)return
- const {x,y}=closest(cat.x,cat.y,cat.level)
+ const [x,y]=cat.lift?tree.front:[cat.x,cat.y]
  cat.lift=0;Object.assign(cat,{x,y,purr:0,toy:{x,y,roll:0,left:5,wait:0}});throwYarn(cat)
  msg.textContent='You toss a ball of yarn for '+cat.label+'.'
 }
