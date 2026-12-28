@@ -1071,7 +1071,7 @@ function paintSteam(x,y,{count,rise,size,alpha}){
 }
 function paintCoffee(){
  if(!art.CoffeeMaker)return
- c.drawImage(art.CoffeeMaker,286,0)
+ c.drawImage(art.CoffeeMaker,286,0,84,144)
  const {fill,size,brewing}=coffeePot,rows=[6,7,8,9,10,10,10,10,10,10,10,10,9,8],top=114,low=top+rows.length,x=330
  const surface=low-Math.round(fill/size*(rows.length-2))
  // Handle, then the glass with the coffee in it.
@@ -1092,7 +1092,7 @@ function paintCoffee(){
 }
 function draw(time){
  t=time
- const speed=Math.min(10,Math.max(1,(time-previous)*.21));dt=Math.min(100,Math.max(0,time-previous));moveDoors([...team,pam,...cats,...floor?[]:[me]],time,dt);brewCoffee([...team,pam,me],dt);previous=time
+ const speed=Math.min(10,Math.max(1,(time-previous)*.21)),dt=Math.min(100,Math.max(0,time-previous));moveDoors([...team,pam,...cats,...floor?[]:[me]],time,dt);brewCoffee([...team,pam,me],dt);previous=time
  c.imageSmoothingEnabled=false
  const bg=art[floors[floor]]
  if(bg)c.drawImage(bg,0,0)
