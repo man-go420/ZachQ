@@ -11,7 +11,7 @@ body{background:#171717;color:#f3e6d2}main{max-width:1430px;padding:1.3vw}header
 .caps{display:flex;gap:3px}.caps button{flex:1;aspect-ratio:1.3;min-width:0;padding:0;background-size:800% auto;background-repeat:no-repeat;background-position:left center;image-rendering:pixelated}.caps button[aria-pressed=true]{outline:2px solid #ffca81}.caps button:hover{border-color:#65eded}
 .staff{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #354351}.staff b{color:#a6e6da}
 dialog a{color:#65eded} #assignment{width:100%}details{margin:12px 0}summary{cursor:pointer;color:#65eded}#ghNote{color:#ffd589;margin:8px 0}#thread pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto}#launch[hidden],#assignment[hidden]{display:none}</style>
-<main><header><strong>Zach<b>Q</b></strong> <small>LIVING OFFICE</small><span class=end id=live>Local office</span><button onclick="panel('Board')">Board</button><button onclick="panel('Showroom')">Showroom</button><button onclick="panel('GitHub')">GitHub</button><button onclick="panel('Relay')">Relay test</button><button id=studio onclick="panel('Studio')">Studio</button><button id=level onclick="switchFloor()">↓ Workshop</button><button id=cargo onclick="panel('Warehouse')">Warehouse</button><button id="tubeButton" aria-live="polite" onclick="openInbox()">✉ Tubes</button><button onclick="panel('Projects')">★ Milestones</button><button onclick="panel('Zach')">Zach</button></header>
+<main><header><strong>Zach<b>Q</b></strong> <small>LIVING OFFICE</small><span class=end id=live>Local office</span><button onclick="panel('Board')">Board</button><button onclick="panel('Showroom')">Showroom</button><button onclick="panel('GitHub')">GitHub</button><button onclick="panel('Team chat')">Team chat</button><button onclick="panel('Relay')">Relay test</button><button id=studio onclick="panel('Studio')">Studio</button><button id=level onclick="switchFloor()">↓ Workshop</button><button id=cargo onclick="panel('Warehouse')">Warehouse</button><button id="tubeButton" aria-live="polite" onclick="openInbox()">✉ Tubes</button><button onclick="panel('Projects')">★ Milestones</button><button onclick="panel('Zach')">Zach</button></header>
 <canvas width=1344 height=756></canvas><footer><span id=msg>Click to walk · Right-click for actions · Tap a desk to talk</span><button class=end onclick="panel('Codex')">Open terminal ↗</button></footer></main>
 <dialog id=pop></dialog><div id=menu hidden></div>
 <script src="life.js"></script>
@@ -903,6 +903,73 @@ async function runRelay(){
  finally{relay.pending=false;showRelay()}
 }
 
+// Team chat. The server asks each assistant and holds the conversation. This page shows it.
+let chat={seq:0,messages:[],queue:[],status:'idle',current:'',note:''},chatDraft='',chatTo='Everyone',chatLimit=6,chatCalls=0,chatLine=Promise.resolve()
+const chatOpen=()=>active==='Team chat'&&pop.open
+function chatDesk(){
+ if(!hosted)return '<p>Start the local server to reach the assistants. This offline copy cannot contact them.</p>'
+ return `<p>Write once. Each reply is carried to whoever it is addressed to, until someone answers you or the limit is reached. Every reply uses that assistant’s plan.</p>
+ <div id="chatLog" style="max-height:42dvh;overflow:auto"></div><p id="chatStatus" role="status"></p>
+ <textarea id="chatText" rows="3" maxlength="6000" aria-label="Message" placeholder="Message for the team…" oninput="chatDraft=this.value">${esc(chatDraft)}</textarea>
+ <nav><label>To <select id="chatTo" onchange="chatTo=this.value">${options(['Everyone','Claude','Gemini','Codex'],chatTo)}</select></label>
+ <label>Stop after <select id="chatLimit" onchange="chatLimit=Number(this.value)">${options([3,6,12],chatLimit)}</select> replies</label></nav>
+ <nav><button class="go" id="chatSend" onclick="chatAction('send')">Send</button><button id="chatStop" onclick="chatAction('stop')">Stop</button><button id="chatMore" onclick="chatAction('continue')">Keep going</button><button id="chatClear" onclick="if(confirm('Clear this conversation from the office?'))chatAction('clear')">Start over</button></nav>`
+}
+function chatRows(){
+ return chat.messages.map(m=>`<article><p><b>${esc(m.from)}</b> → ${esc(m.to)}</p><pre style="max-height:none">${esc(m.text)}</pre></article>`).join('')||'<p>No messages yet.</p>'
+}
+function showChat(){
+ if(!chatOpen()||!hosted)return
+ const log=$('#chatLog'),rows=chatRows(),working=chat.status==='working'
+ if(log.dataset.seq!==String(chat.seq)+'/'+chat.messages.length){
+  log.innerHTML=rows;log.dataset.seq=String(chat.seq)+'/'+chat.messages.length;log.scrollTop=log.scrollHeight
+ }
+ $('#chatStatus').textContent=working?'Waiting for '+chat.current+'…':chat.note+(chat.queue.length?' Still to answer: '+chat.queue.join(', ')+'.':'')
+ $('#chatSend').disabled=$('#chatClear').disabled=working
+ $('#chatStop').disabled=!working
+ $('#chatMore').disabled=working||!chat.queue.length
+}
+function receiveChat(next){
+ chat=next
+ // A smaller number means the saved conversation was removed. Start counting again.
+ const seen=S.chatSeen>chat.seq?0:S.chatSeen??0
+ for(const m of chat.messages){
+  if(m.id<=seen||m.from==='Office')continue
+  if(m.to==='Zach'&&!chatOpen()){deliverTube(m.from,'Zach',m.text);continue}
+  for(const to of m.to==='Everyone'?Object.keys(relaySigns):[m.to]){
+   routeTube(stops[m.from],stops[to])
+   if(to!=='Zach'&&!(to==='Codex'&&state.busy))acknowledge(team[agents.indexOf(to)])
+  }
+ }
+ if(S.chatSeen!==chat.seq){S.chatSeen=chat.seq;save()}
+ showChat()
+}
+// One request at a time, so an older answer can never replace a newer one.
+function chatCall(data){
+ const job=async()=>{
+  const res=await fetch('/talk',{method:'POST',headers:{'X-Office':officeKey},body:JSON.stringify(data)})
+  if(!res.ok)throw Error(await res.text())
+  receiveChat(await res.json())
+ }
+ chatCalls++
+ const result=chatLine.then(job).finally(()=>chatCalls--)
+ chatLine=result.catch(()=>{})
+ return result
+}
+async function chatAction(action){
+ $('#error').textContent=''
+ if(action==='send')$('#chatSend').disabled=true
+ try{
+  await chatCall({action,to:chatTo,text:chatDraft,limit:chatLimit})
+  if(action==='send'){chatDraft='';if(chatOpen())$('#chatText').value=''}
+ }catch(e){if(chatOpen()){showChat();$('#error').textContent=e.message||'Server unreachable.'}}
+}
+async function pollChat(first){
+ if(chatCalls||!first&&chat.status!=='working'&&!chatOpen())return
+ try{await chatCall({action:'view'})}
+ catch{if(chatOpen())$('#chatStatus').textContent='Server unreachable. Replies will appear when it is back.'}
+}
+
 function gitHubDesk(owner='Claude'){
  const chosen=agents.includes(owner)?owner.toLowerCase():'claude'
  return `<nav><a href="${gitHubURL}" target="_blank" rel="noopener">man-go420/ZachQ ↗</a><button onclick="readGitHub()">Refresh board</button></nav>
@@ -1111,6 +1178,7 @@ staged=n==='Codex'&&jobs.some(j=>j.id===target)?target:''
 active=n;let h=''
 if(n===bossPC)h=bossDesk()
 else if(n==='Relay')h='<div id="relayBox">'+relayView()+'</div>'
+else if(n==='Team chat')h=chatDesk()
 else if(n==='GitHub')h=gitHubDesk(arguments.length>1?target:'Claude')
 else if(n==='Studio')h=studio()
 else if(n==='Inbox')h=`<nav><button class="go" onclick="openTube('Codex')">New tube</button>${mailboxes.map(n=>`<button onclick="openTube('${n}')">${n}</button>`).join('')}</nav><h3>Unread tubes</h3><div id="previews">${previews()}</div>`
@@ -1137,10 +1205,11 @@ else if(n==='Dispatch')h=cardView()
 else if(n==='Cafe')h='<p>Codex visits after a reported usage limit. Retry manually once access returns.</p>'+btn('Codex')
 else h=`<p>Offline · messages stay in this desk’s inbox.</p><button onclick="openTube('${n}')">Tubes · ${inboxCount(n)} unread</button>`
 if(n==='Codex')h=`<button onclick="openTube('Codex')">Codex tubes · ${inboxCount('Codex')}</button>`+h+`<label><input type=checkbox id="returnReply" ${target==='tube'?'checked':''}> Tube final reply to my office</label>`
-if(agents.includes(n))h=`<button onclick="panel('GitHub','${n}')">${n==='Claude'?'Project manager · ':''}GitHub assignments</button>`+h
+if(agents.includes(n))h=`<button onclick="panel('GitHub','${n}')">${n==='Claude'?'Project manager · ':''}GitHub assignments</button><button onclick="chatTo='${n}';panel('Team chat')">Team chat</button>`+h
 pop.innerHTML='<button style="float:right" onclick="pop.close()">×</button><h2>'+n+'</h2>'+h+'<div id="error"></div>';pop.showModal();sync()
 if(n==='Showroom'&&typeof window!=='undefined')showMedia()
 if(n===bossPC)readPulls()
+if(n==='Team chat'){showChat();if(hosted)pollChat(true)}
 const row=crew.indexOf(n.startsWith('Guest ')?'Guest':n)
 if(row>=0&&art[crew[row]]){
  const face=document.createElement('canvas');face.width=128;face.height=128;face.style='float:left;width:76px;margin:0 12px 10px 0'
@@ -1168,5 +1237,5 @@ async function send(){
  sync()
 }
 if(!hosted)heartbeat()
-if(hosted){api('state');setInterval(()=>api('state'),900)}else sync()
+if(hosted){api('state');setInterval(()=>api('state'),900);pollChat(true);setInterval(pollChat,1500)}else sync()
 </script>

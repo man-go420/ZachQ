@@ -30,8 +30,9 @@ async function probe(data,codex=['codex'],execute=invoke){
   return {error:e.code==='ENOENT'?tool+' was not found on PATH. Use the manual option.':e.killed?'Timed out. Use the manual option.':/read-only file system/i.test(e.stderr||'')?'CLI state folder is read-only.':tool+' could not reply. Check local sign-in, model and quota.'}
  }finally{busy=false;if(cwd)await fs.rm(cwd,{recursive:true,force:true}).catch(()=>{})}
 }
-async function invoke(bin,args,cwd,input){
- const task=promisify(execFile)(bin,args,{cwd,shell:false,windowsHide:true,timeout:75000,maxBuffer:1024*1024})
+async function invoke(bin,args,cwd,input,{timeout=75000,started}={}){
+ const task=promisify(execFile)(bin,args,{cwd,shell:false,windowsHide:true,timeout,maxBuffer:1024*1024})
+ started?.(task.child)
  task.child.stdin.on('error',()=>{})
  task.child.stdin.end(input)
  const {stdout}=await task
@@ -44,4 +45,4 @@ async function invoke(bin,args,cwd,input){
  }
  return answer
 }
-module.exports={probe,request}
+module.exports={probe,request,command,invoke}

@@ -4,9 +4,9 @@ const noop=()=>{},ctx=new Proxy({createRadialGradient:()=>({addColorStop:noop})}
 let files=new Map(),folder={name:'test',async *entries(){yield* files.entries()},async getFileHandle(name){
  let item={kind:'file',getFile:async()=>({text:async()=>item.data,size:item.data.length}),createWritable:async()=>({write:s=>item.data=s,close:noop})}
  files.set(name,item);return item}}
-function office(){
+function office(location={}){
  let elements={},document={querySelector:s=>elements[s]??={getContext:()=>ctx,showModal(){this.open=true},close(){this.open=false},value:''}}
- const win=vm.createContext({document,Blob,navigator:{clipboard:{writeText:async text=>win.copied=text}},location:{},localStorage:{},requestAnimationFrame:noop,setInterval:noop,crypto,folder,assert,fetch(){throw Error('Unexpected execution')}})
+ const win=vm.createContext({document,Blob,navigator:{clipboard:{writeText:async text=>win.copied=text}},location,localStorage:{},requestAnimationFrame:noop,setInterval:noop,crypto,folder,assert,fetch(){throw Error('Unexpected execution')}})
  const run=s=>vm.runInContext(s,win)
  run(src)
  run("depot=folder;draw(100)")
@@ -382,5 +382,22 @@ assert(relayView().includes('Manual assistance'))
 assert.throws(()=>require('./relay.cjs').request('Other','123456abcdef','Zach'))
 assert.throws(()=>require('./relay.cjs').request('Codex','x; invalid','Zach'))
 require('./relay-test.cjs')
+require('./talk-test.cjs')
+const chatOffice=office({protocol:'http:'})
+chatOffice(`
+$('#chatLog').dataset={}
+panel('Team chat');for(const m of pop.innerHTML.matchAll(/on(?:click|change|input)="([^"]+)"/g))new Function(m[1])
+pop.close()
+var talk={seq:4,messages:[{id:1,from:'Zach',to:'Claude',text:'Hi'},{id:2,from:'Claude',to:'Gemini',text:'<img>'},{id:3,from:'Office',to:'Zach',text:'Gemini did not reply.'},{id:4,from:'Claude',to:'Zach',text:'Done'}],queue:[],status:'idle',current:'',note:''}
+receiveChat(talk);receiveChat(talk)
+assert.equal(S.mail.length,1);assert.equal(S.mail[0].slice(0,3).join(),'Zach,Done,Claude')
+assert.equal(pendingTubes.length,2)
+assert(!chatRows().includes('<img>'));assert.equal(JSON.parse(localStorage.zq).chatSeen,4)
+active='Team chat';pop.open=true
+receiveChat({...talk,seq:5,messages:[...talk.messages,{id:5,from:'Codex',to:'Zach',text:'Read here'}]})
+assert.equal(S.mail.length,1);assert($('#chatLog').innerHTML.includes('Read here'))
+receiveChat({...talk,seq:1,messages:talk.messages.slice(0,1)});assert.equal(S.chatSeen,1)
+`)
+office()("panel('Team chat');assert(pop.innerHTML.includes('offline copy'))")
 console.log('Passed: relay prompt parity, incorrect and replayed replies, three desk routes and final inbox.')
 if(process.env.GITHUB_ACTIONS==='true'&&process.platform==='linux'||process.env.ZQ_BROWSER)require('./relay-browser-test.cjs')

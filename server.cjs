@@ -9,6 +9,7 @@ if(!exe){let shim=files.find(x=>/\.cmd$/i.test(x));prefix=[path.join(path.dirnam
 }
 version=execFileSync(exe,[...prefix,'--version'],{encoding:'utf8'}).trim()
 }catch{console.log('Codex CLI unavailable. Office only.')}
+const talk=require('./talk.cjs').create({codex:[exe,...prefix]})
 const sim=require('./life.js')
 const clockFile=path.join(__dirname,'.zq-life.json')
 let officeClock=sim.create(),clockWarning=''
@@ -80,9 +81,10 @@ if(req.headers['x-office']!==key||req.method!=='POST'||req.headers.origin!==url)
 try{let raw='';req.setEncoding('utf8');for await(let s of req){raw+=s;if(raw.length>50000)throw Error('Prompt too long')}
 let d=JSON.parse(raw)
 if(req.url==='/relay')return res.end(JSON.stringify(await require('./relay.cjs').probe(d,[exe,...prefix])))
+if(req.url==='/talk')return res.end(JSON.stringify(talk.handle(d)))
 if(req.url==='/github'){try{return res.end(JSON.stringify(await require('./team.cjs').github(d)))}catch{res.writeHead(503);return res.end('GitHub unavailable')}}
 if(req.url==='/run')task(d)
 if(req.url==='/stop')stop()
 updateClock();res.end(JSON.stringify({officeClock,clockWarning,runId,offset,version,status,log,busy:!!job,project}))}catch(e){res.writeHead(400);res.end(e.message)}
 }).listen(47823,'127.0.0.1',()=>{console.log(url,version);if(win)spawn('explorer.exe',[url])})
-process.on('SIGINT',()=>{try{stop()}finally{process.exit()}})
+process.on('SIGINT',()=>{try{talk.close();stop()}finally{process.exit()}})

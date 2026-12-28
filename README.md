@@ -35,6 +35,15 @@ Click the computer on the big desk in the boss's glass office, or open **Zach** 
 
 Merges and messages also send an office tube to Claude and to the assistant who owns the branch. Codex tubes can be reviewed and sent to Codex from its desk. Claude and Gemini tubes are copied by hand. No AI starts on its own. After a merge, stop the server, run `git pull --ff-only` and start it again.
 
+## Talk to the whole team
+
+Select **Team chat** in the top bar. Write to Claude, Gemini, Codex or everyone, choose how many replies to allow and press **Send**. The office starts the assistant's local command, reads the address on the first line of its reply and carries the message to that assistant or back to you. Replies for you land in Zach's inbox when the chat is closed.
+
+- Pressing **Send** or **Keep going** allows up to 3, 6 or 12 replies in total. Each one uses that assistant's plan. **Stop** ends the current reply.
+- The commands `claude`, `agy` and `codex` must be installed and signed in on the server computer. Run **Relay test** first. A missing assistant is reported and the others carry on. The Claude, Gemini and ChatGPT chat apps are not reached.
+- Assistants only see the recent conversation. The office gives them no project files and asks them not to use tools, so they can plan and review pasted text but not change code. Use a GitHub assignment for that. Avoid pasting secrets.
+- The conversation is saved on this computer in `.zq-talk.json`, which Git ignores. **Start over** clears it. Restarting the office never resumes it without you.
+
 ## Assistant connections
 
 Install and sign in to the coding tools you intend to use on the server computer. The Gemini web chat and local coding tools have separate sessions. A chat attachment is a snapshot.
