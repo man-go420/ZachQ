@@ -79,6 +79,7 @@ if(req.url==='/'&&req.method==='GET'){res.setHeader('Content-Type','text/html; c
 if(req.headers['x-office']!==key||req.method!=='POST'||req.headers.origin!==url){res.writeHead(403);return res.end()}
 try{let raw='';req.setEncoding('utf8');for await(let s of req){raw+=s;if(raw.length>50000)throw Error('Prompt too long')}
 let d=JSON.parse(raw)
+if(req.url==='/relay')return res.end(JSON.stringify(await require('./relay.cjs').probe(d,[exe,...prefix])))
 if(req.url==='/github'){try{return res.end(JSON.stringify(await require('./team.cjs').github(d)))}catch{res.writeHead(503);return res.end('GitHub unavailable')}}
 if(req.url==='/run')task(d)
 if(req.url==='/stop')stop()
