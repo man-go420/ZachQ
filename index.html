@@ -51,7 +51,7 @@ function officeAction(actor,kind,target,value){
 function localTask(action,payload){return workers.get('Codex').adapter(action,payload)}
 
 function esc(v){return String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')}
-let state={log:[],status:'Offline'},after=null,bonk='',parcel=null,active='',clip=[],draft='',t=0
+let state={log:[],status:'Offline'},after=null,parcel=null,active='',clip=[],draft='',t=0
 const agents=['Codex','Gemini','Claude'],colors=[green,ice,gold]
 function r(a,b,w,h,k){c.fillStyle=k;c.fillRect(Math.round(a),Math.round(b),w,h)}
 function text(s,a,b,k=white,z=8){c.fillStyle=k;c.textAlign='center';c.font='bold '+z+'px monospace';c.fillText(s,Math.round(a),Math.round(b))}
@@ -69,20 +69,28 @@ function equip(name,i){
  if(i>S.wins.length||i>=15)return
  officeAction(ownerId,'award',name,i<0?'':prizes[i]);pop.close()
 }
-if(typeof Image!=='undefined')for(const key of ['office','warehouse','awards',...crew,...['Codex','Gemini','Claude','Guest','Pam'].map(n=>n+'Sit'),...capsules]){
+if(typeof Image!=='undefined')for(const key of ['office','warehouse','awards',...crew,'ZachMoves',...['Codex','Gemini','Claude','Guest','Pam'].map(n=>n+'Sit'),...capsules]){
  const img=new Image()
  img.onload=()=>{art[key]=img}
  img.src=window.zqImages?.[key]||'assets/'+key+'.webp'
 }
 // The supplied rows face down-right, down-left, up-left and up-right.
 // A sitting sheet has one row: half seated, then three frames of typing.
+// A moves sheet has one row per move, facing down-right: wind up, swing, contact, recover.
+// The second half holds the same moves facing down-left.
+const moves=['Kick','Slap','Bonk','Elbow'],swings=[0,1,2,2,2,3],beat=90
+function moveFrame({kind,at,left}){
+ const frame=swings[Math.min(swings.length-1,Math.floor((t-at)/beat))]
+ return {row:moves.indexOf(kind),col:frame+(left?4:0)}
+}
 function sprite(actor,name,lift=0){
+ const swing=actor.move&&art[name+'Moves']&&moveFrame(actor.move)
  const rising=t<actor.rise,sitting=(actor.seated||rising)&&art[name+'Sit']
- const sheet=sitting||art[name]
+ const sheet=swing?art[name+'Moves']:sitting||art[name]
  if(!sheet)return
  const moving=actor.path.length>0
- const row=sitting?0:moving&&actor.back?(actor.flip?2:3):(actor.flip?1:0)
- const col=sitting?(rising||t-actor.seated<250?0:1+Math.floor((t-actor.seated)/240)%3):moving?Math.floor((actor.distance||0)/13)%8:0
+ const row=swing?swing.row:sitting?0:moving&&actor.back?(actor.flip?2:3):(actor.flip?1:0)
+ const col=swing?swing.col:sitting?(rising||t-actor.seated<250?0:1+Math.floor((t-actor.seated)/240)%3):moving?Math.floor((actor.distance||0)/13)%8:0
  const x=Math.round(actor.x)-44,y=Math.round(actor.y)-84-lift,from=[col*128,row*128,128,128]
  const covers=stage?ground[actor.level??floor].covers.filter(v=>actor.y<baseline(v.base,actor.x)):[]
  if(!covers.length)return c.drawImage(sheet,...from,x,y,88,88)
@@ -397,7 +405,34 @@ function onTask(i){
 }
 // The spot at the stairs on each floor.
 const stairs=[12,15]
+// Zach walks up to an assistant and does the move. The assistant waits, and reacts when it lands.
+function strike(n,kind,landed){
+ const a=team.find(x=>x.name===n)
+ const land=()=>{a.struck=t+350;a.held=t+500;landed()}
+ me.move=null
+ if(a.level!==floor)return land()
+ const reachable=side=>({side,...closest(a.x+side*36,a.y)})
+ const off=p=>Math.hypot(p.x-a.x-p.side*36,p.y-a.y)*4+Math.hypot(p.x-me.x,p.y-me.y)
+ const spot=[-1,1].map(reachable).sort((p,q)=>off(p)-off(q))[0]
+ const arrive=()=>{
+  me.chase=null;a.held=t+1000
+  me.flip=a.x<me.x;me.back=false
+  me.move={kind,at:t,left:me.flip,land}
+ }
+ if(me.chase)me.chase.a.held=0
+ a.held=Infinity;me.chase={a,arrive}
+ walk(spot.x,spot.y,arrive)
+}
+function finishMove(){
+ // Zach went somewhere else on the way, so the assistant is free to go.
+ if(me.chase&&after!==me.chase.arrive){me.chase.a.held=0;me.chase=null}
+ const m=me.move
+ if(!m)return
+ if(m.land&&t-m.at>=swings.indexOf(2)*beat){m.land();m.land=null}
+ if(t-m.at>=swings.length*beat||me.path.length){m.land?.();me.move=null}
+}
 function animateStaff(i,speed){
+ if(team[i].held>t)return
  const a=team[i],p=world?.plans[i]||{node:life.desks[i],key:'desk',line:''}
  if(a.reactUntil>t){step(a,speed);return}
  if(a.returning&&a.goal===life.desks[i]&&!a.path.length&&t>=a.atDeskUntil){
@@ -443,7 +478,7 @@ function speech(a,placed){
 }
 function paintStaff(a){
  const moving=a.path.length
- sprite(a,a.home?'Guest':a.name,bonk===a.name?10:0)
+ sprite(a,a.home?'Guest':a.name,t<a.struck?10:0)
  if(moving)return
  if(a.key==='coffee'){const x=a.x+(a===pam?8:17),y=a.y-(a===pam?34:40);r(x,y,12,13,white);r(x+1,y+1,10,3,'#603b26')}
  if(a.key==='hoops'){
@@ -531,7 +566,9 @@ function placeMenu(y=parseFloat(menu.style.top)){
 function agentActions(n,actions){
  actions['Send tube to '+n]=()=>openTube(n)
  actions['Award trophy']=()=>panel('Award',n)
- actions['Bonk']=()=>{bonk=n;msg.textContent='HR has been notified. HR is a fern.';setTimeout(()=>bonk='',1100)}
+ const a=team.find(x=>x.name===n)
+ actions['Bonk']=()=>strike(n,'Bonk',()=>{msg.textContent='HR has been notified. HR is a fern.'})
+ actions['Slap']=()=>strike(n,'Slap',()=>{say(a,'Ow! What was that for?');msg.textContent='That one is going in the HR file.'})
 }
 async function deskCall(path,data){
  const res=await fetch('/'+path,{method:'POST',headers:{'X-Office':officeKey},body:JSON.stringify(data)})
@@ -630,8 +667,8 @@ async function savePick(){
 }
 function picksChanged(kind,n,{model,effort}){
  if(n==='Codex'){S.effort=effort||'medium';S.model=model;save()}
- bonk=n;setTimeout(()=>bonk='',350)
- say(team.find(a=>a.name===n),kind==='Kick'?'Hey! New brain, same desk.':{low:'Ow! Picking it up.',"":'Ow! Back to normal.'}[effort]||'Ow! Taking my time.')
+ const line=kind==='Kick'?'Hey! New brain, same desk.':{low:'Ow! Picking it up.',"":'Ow! Back to normal.'}[effort]||'Ow! Taking my time.'
+ strike(n,kind,()=>say(team.find(a=>a.name===n),line))
  msg.textContent=n+' · '+(model||'default model')+', '+speeds[effort]+' from the next reply or launch.'
 }
 async function fireAgent(n){
@@ -664,6 +701,7 @@ function draw(time){
   c.beginPath();c.moveTo(x-26,y);c.lineTo(x,y-13);c.lineTo(x+26,y);c.lineTo(x,y+13);c.closePath();c.strokeStyle=ice;c.lineWidth=3;c.stroke()
  }
  step(me,speed)
+ finishMove()
  for(const a of [...visible,me].sort((a,b)=>a.y-b.y))a===me?sprite(me,'Zach'):paintStaff(a)
  if(parcel)drawTube()
  drawSignals()
@@ -1696,7 +1734,7 @@ else if(n==='Mail')h=tubeView(target)
 else if(n==='Projects'||n==='Library')h='<p>Record a verified mod milestone. Unlock stars at 1, 2 and 3 completed milestones.</p><input id="win" placeholder="ScapeZ · First boss tested"><button onclick="if($(\'#win\').value.trim()){officeAction(ownerId,\'milestone\',null,$(\'#win\').value);panel(\'Projects\')}">Record win</button>'+S.wins.map(w=>'<p>★ '+esc(w)+'</p>').join('')+agents.map(a=>'<button onclick="panel(\'Award\',\''+a+'\')">Reward '+a+'</button>').join('')
 else if(n==='Showroom')h=`<label>View <select onchange="filter=this.value;panel('Showroom')">${projectOptions()}</select></label><label>Save to <select id="album">${projectOptions(false)}</select></label><input type=file multiple accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/ogg" onchange="storeClips(this.files)"><small>Local browser storage · 100 MiB per file · keep originals</small><div id="gallery"></div>`
 else if(n==='Git')h='<p>Review local repository changes through Codex.</p><button onclick="draft=\'Summarize git status and the current diff. Do not modify anything.\';panel(\'Codex\')">Prepare Git review</button>'
-else if(n==='Pam'||n==='Reception')h='<div id="pamBox">'+pamView()+'</div><details><summary>How to get around</summary><p>Click open floor to walk. Click a workstation to approach it. Right-click a teammate to send mail, award a trophy, bonk them, see how much usage they have left, elbow them to change speed, kick them to change model or fire them from what they are working on.</p></details>'
+else if(n==='Pam'||n==='Reception')h='<div id="pamBox">'+pamView()+'</div><details><summary>How to get around</summary><p>Click open floor to walk. Click a workstation to approach it. Right-click a teammate to send mail, award a trophy, bonk or slap them, see how much usage they have left, elbow them to change speed, kick them to change model or fire them from what they are working on.</p></details>'
 else if(n==='Whiteboard'){previewSheet=null;h=whiteboard()}
 else if(n==='Warehouse')h=depotView()
 else if(n==='Dispatch')h=cardView()
