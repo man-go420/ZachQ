@@ -84,7 +84,7 @@ function sprite(actor,name,lift=0){
  const row=sitting?0:moving&&actor.back?(actor.flip?2:3):(actor.flip?1:0)
  const col=sitting?(rising||t-actor.seated<250?0:1+Math.floor((t-actor.seated)/240)%3):moving?Math.floor((actor.distance||0)/13)%8:0
  const x=Math.round(actor.x)-44,y=Math.round(actor.y)-84-lift,from=[col*128,row*128,128,128]
- const covers=stage?ground[actor.level??floor].covers.filter(v=>actor.y<baseline(v.base,actor.x)):[]
+ const covers=stage?hiding(actor):[]
  if(!covers.length)return c.drawImage(sheet,...from,x,y,88,88)
  // Rub out whatever stands behind a wall, desk or pane of glass.
  stage.setTransform(1,0,0,1,0,0);stage.globalCompositeOperation='source-over';stage.globalAlpha=1
@@ -97,6 +97,11 @@ function sprite(actor,name,lift=0){
  c.drawImage(stage.canvas,x,y)
 }
 const stage=typeof document.createElement==='function'?Object.assign(document.createElement('canvas'),{width:88,height:88}).getContext('2d'):null
+// Walls, furniture and shut doors that stand in front of someone.
+function hiding(actor){
+ const level=actor.level??floor
+ return [...ground[level].covers,...level?[]:doors.filter(d=>d.open<.3)].filter(v=>actor.y<baseline(v.base,actor.x))
+}
 // Height of a base line at x. The end segments run on past their ends.
 function baseline(base,x){
  let i=1
@@ -235,18 +240,19 @@ const ground=[
   {base:[[0,999],[1344,999]],see:.3,shapes:[[[486,396],[494,374],[690,290],[985,140],[990,158],[702,304],[510,390],[510,400]],[[702,300],[716,300],[868,374],[888,392],[890,470],[868,470],[868,398],[700,316]]]}
  ]}
 ]
-// Office doors. "sill" runs along the floor under the door and "box" is the part of the picture that changes.
+// Office doors. "base" runs along the floor under the door, "box" is the part of the picture that changes
+// and "shapes" is the door itself, which hides people behind it while it is shut.
 // assets/doors.webp holds every box side by side: half open in the top row and fully open below it.
 const doors=[
- {name:'Meeting',sill:[[262,356],[302,336]],box:[256,250,52,112]},
- {name:'Cafe',sill:[[487,251],[526,232]],box:[482,130,50,126]},
- {name:'Library',sill:[[631,216],[668,235]],box:[626,132,48,108]},
- {name:'Testing',sill:[[900,343],[938,362]],box:[894,262,50,116]},
- {name:'Git',sill:[[1050,420],[1093,441]],box:[1046,340,52,116]},
- {name:'Showroom',sill:[[853,692],[892,673]],box:[848,592,50,106]},
- {name:'Boss',sill:[[455,622],[498,601]],box:[448,496,56,144]}
+ {name:'Meeting',base:[[262,356],[302,336]],box:[256,250,52,112],see:.5,shapes:[[[263,268],[300,250],[300,338],[263,356]]]},
+ {name:'Cafe',base:[[487,251],[526,232]],box:[482,130,50,126],shapes:[[[488,153],[525,137],[525,233],[488,250]]]},
+ {name:'Library',base:[[631,216],[668,235]],box:[626,132,48,108],shapes:[[[630,135],[667,158],[667,235],[630,216]]]},
+ {name:'Testing',base:[[900,343],[938,362]],box:[894,262,50,116],shapes:[[[900,266],[938,284],[938,362],[900,343]]]},
+ {name:'Git',base:[[1050,420],[1093,441]],box:[1046,340,52,116],shapes:[[[1050,340],[1093,360],[1093,440],[1050,420]]]},
+ {name:'Showroom',base:[[853,692],[892,673]],box:[848,592,50,106],shapes:[[[853,597],[892,579],[892,673],[853,692]]]},
+ {name:'Boss',base:[[455,622],[498,601]],box:[448,496,56,144],see:.5,shapes:[[[455,521],[497,499],[497,600],[455,621]]]}
 ].map((d,i,all)=>({...d,left:all.slice(0,i).reduce((n,v)=>n+v.box[2],0),open:0,hold:0}))
-// True when someone's next steps, up to the given distance, go over the sill.
+// True when someone's next steps, up to the given distance, go over the doorstep.
 function crossing(a,[[x,y],[u,v]],reach){
  const side=(p,q)=>(u-x)*(q-y)-(v-y)*(p-x)
  let [p,q]=[a.x,a.y]
@@ -261,8 +267,8 @@ function crossing(a,[[x,y],[u,v]],reach){
 // Doors open just before someone walks through and close once they are clear.
 function moveDoors(people,time,dt){
  for(const d of doors){
-  const [[x,y],[u,v]]=d.sill,here=a=>Math.hypot(a.x-(x+u)/2,a.y-(y+v)/2)<(d.hold>time?30:14)
-  if(people.some(a=>(a.level??floor)===0&&(crossing(a,d.sill,80)||here(a))))d.hold=time+250
+  const [[x,y],[u,v]]=d.base,here=a=>Math.hypot(a.x-(x+u)/2,a.y-(y+v)/2)<(d.hold>time?30:14)
+  if(people.some(a=>(a.level??floor)===0&&(crossing(a,d.base,80)||here(a))))d.hold=time+250
   d.open=Math.max(0,Math.min(1,d.open+(d.hold>time?dt:-dt)/260))
  }
 }

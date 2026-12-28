@@ -262,7 +262,7 @@ for(let f=0;f<2;f++)for(const [x,y] of aisles[f]){
 }
 for(const g of ground)for(const v of g.covers)assert(v.base.length>1&&v.base.every((p,i)=>!i||p[0]>v.base[i-1][0]))
 // Walls, and the glass of the boss office, are only crossed where there is a door or an opening.
-const gaps=[...doors.map(d=>d.sill),[[500,408],[548,440]],[[650,480],[698,510]],[[800,554],[846,580]]].map(([[a],[b]])=>[a,b]),walls=[0,2,3,4,9,11,13,17,21]
+const gaps=[...doors.map(d=>d.base),[[500,408],[548,440]],[[650,480],[698,510]],[[800,554],[846,580]]].map(([[a],[b]])=>[a,b]),walls=[0,2,3,4,9,11,13,17,21]
 for(const [i,p] of aisles[0].entries())for(const q of aisles[0].slice(i+1)){
  const a={level:0,x:p[0],y:p[1],path:[]};walk(q[0],q[1],null,a)
  for(let last;a.path.length;step(a,3)){
@@ -279,6 +279,10 @@ for(const [i,p] of aisles[0].entries())for(const q of aisles[0].slice(i+1)){
   assert(doors.every(d=>!d.open));doors.forEach(d=>d.hold=0);return doors.filter((d,i)=>most[i]===1).map(d=>d.name).join()}
  for(const [spot,name] of [[0,'Meeting'],[1,'Cafe'],[2,'Library'],[14,'Testing'],[13,'Git'],[9,'Showroom'],[4,'Boss']])for(const way of [[[640,560],aisles[0][spot]],[aisles[0][spot],[640,560]]])assert.equal(run(...way),name)
  assert.equal(run([460,485],[850,222]),'')
+ // A shut door hides whoever is behind it, and an open one shows them.
+ const [door]=doors.filter(d=>d.name==='Git'),near={level:0,x:1072,y:415,path:[]}
+ assert(hiding(near).includes(door));door.open=1;assert(!hiding(near).includes(door));door.open=0
+ assert(!hiding({...near,y:450}).includes(door));assert(!hiding({...near,level:1}).includes(door))
 }
 // A room opens from its furniture and can be walked into from its bare floor.
 cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756})
