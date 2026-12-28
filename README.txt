@@ -41,7 +41,7 @@ Guest opens the destination inbox under Tubes and clicks Review dispatch, or ope
 Return to Warehouse, open the accepted dispatch, enter a reviewed reply, click Save reply and send the card. It arrives in Zach's inbox once the boss imports it or folder sync completes. The terminal's optional local reply checkbox does not share output with the boss.
 
 0.6 | Inbox signals
-Unread messages light up the Tubes button and put a clickable capsule with a count at the receiving station. Click Tubes for unread previews or New tube to compose. Mark local messages read or open a guest dispatch to clear its signal. Guest signals appear on the receiving computer after import or folder sync. The sender does not see remote unread counts.
+Unread messages light up the Info tube button and put a clickable capsule with a count at the receiving station. Click Info tube for unread previews or New tube to compose. Mark local messages read or open a guest dispatch to clear its signal. Guest signals appear on the receiving computer after import or folder sync. The sender does not see remote unread counts.
 
 0.7 | Warehouse whiteboard
 Click the whiteboard in the bottom-right room or choose Warehouse > Project whiteboard. Each person uses their own installation. Set boss and guest roles in Warehouse.

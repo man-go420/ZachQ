@@ -170,7 +170,7 @@ office()(`
 assert.equal($('#tubeButton').className,'')
 for(const name of mailboxes)deliverTube('Suggestions',name,'Idea <test>')
 draw(800);openInbox()
-assert.equal(active,'Inbox');assert.equal($('#tubeButton').textContent,'Tubes · 4')
+assert.equal(active,'Inbox');assert.equal($('#tubeButton').textContent,'Info tube · 4')
 assert.equal($('#tubeButton').className,'unread')
 assert(previews().includes('&lt;test&gt;'))
 cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756})
