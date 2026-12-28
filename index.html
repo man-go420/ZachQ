@@ -745,9 +745,15 @@ const cats=[['CatBlack','Buckets'],['CatTabby','Swirley']].map(([sheet,label],i)
 })
 // The tree stands in the open floor behind reception. Each cat has its own perch: sideways, then up from the base.
 const catSize=52,tree={x:322,y:374,level:0,front:[326,388],size:112,perches:[[0,85],[-15,45]]}
+// The bed on the side desk in the boss office is painted into the background. One cat fits.
+const catBed={x:368,y:690,level:0,front:[424,662],lift:26}
+function napSpots(cat){
+ const [dx,lift]=tree.perches[cats.indexOf(cat)],taken=cats.some(a=>a!==cat&&(a.goal==='bed'||a.lift&&a.spot===catBed))
+ return {tree:{x:tree.x+dx,y:tree.y+1,level:tree.level,front:tree.front,lift},...taken?{}:{bed:catBed}}
+}
 function restCat(cat,ms){cat.next=t+ms;cat.goal='floor'}
 function sendCat(cat,x,y,goal){
- if(cat.lift)[cat.x,cat.y]=tree.front
+ if(cat.lift)[cat.x,cat.y]=cat.spot.front
  cat.lift=0;cat.nap=false;cat.goal=goal;walk(x,y,null,cat)
 }
 function somewhere(level,ok=()=>true){
@@ -767,15 +773,18 @@ function catFrame(speed){
     // Off the stairs on the other floor, and straight on to somewhere new.
     cat.level=1-cat.level;[cat.x,cat.y]=aisles[cat.level][stairs[cat.level]]
     sendCat(cat,...somewhere(cat.level),'floor');continue
-   }else if(cat.goal==='tree'){
-    const [dx,up]=tree.perches[cats.indexOf(cat)]
-    Object.assign(cat,{x:tree.x+dx,y:tree.y+1,lift:up,nap:true});restCat(cat,25000+Math.random()*20000)
+   }else if(cat.goal==='tree'||cat.goal==='bed'){
+    const spot=napSpots(cat)[cat.goal]
+    Object.assign(cat,{x:spot.x,y:spot.y,lift:spot.lift,spot,nap:true});restCat(cat,25000+Math.random()*20000)
    }else{cat.nap=Math.random()<.25;restCat(cat,(cat.nap?20000:3000)+Math.random()*9000)}
   }
   if(t<cat.next)continue
   const pick=Math.random()
   if(pick<.2)sendCat(cat,...aisles[cat.level][stairs[cat.level]],'stairs')
-  else if(pick<.4&&cat.level===tree.level&&!cat.lift)sendCat(cat,...tree.front,'tree')
+  else if(pick<.4&&cat.level===tree.level&&!cat.lift){
+   const spots=napSpots(cat),goal=pick<.3&&spots.bed?'bed':'tree'
+   sendCat(cat,...spots[goal].front,goal)
+  }
   else sendCat(cat,...somewhere(cat.level),'floor')
  }
 }
@@ -797,7 +806,7 @@ function playFrame(cat,speed){
 }
 function playWithCat(cat){
  if(cat.level!==floor||cat.toy)return
- const [x,y]=cat.lift?tree.front:[cat.x,cat.y]
+ const [x,y]=cat.lift?cat.spot.front:[cat.x,cat.y]
  cat.lift=0;Object.assign(cat,{x,y,purr:0,toy:{x,y,roll:0,left:5,wait:0}});throwYarn(cat)
  msg.textContent='You toss a ball of yarn for '+cat.label+'.'
 }

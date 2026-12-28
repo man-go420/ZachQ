@@ -37,7 +37,7 @@ Merges and messages also send an office tube to Claude and to the assistant who 
 
 ## The office cats
 
-Buckets, the black cat, and Swirley, the swirl tabby, wander the office and the workshop, and nap on the cat tree behind reception. Click a cat to pet it or to toss it a ball of yarn. They are scenery and use nobody's plan.
+Buckets, the black cat, and Swirley, the swirl tabby, wander the office and the workshop, and nap on the cat tree behind reception or in the cat bed in the boss's office. Click a cat to pet it or to toss it a ball of yarn. They are scenery and use nobody's plan.
 
 ## Ask Pam what is going on
 
