@@ -73,7 +73,7 @@ function equip(name,i){
  if(i>S.wins.length||i>=15)return
  officeAction(ownerId,'award',name,i<0?'':prizes[i]);pop.close()
 }
-if(typeof Image!=='undefined')for(const key of ['office','warehouse','doors','awards',...crew,'ZachMoves',...['Codex','Gemini','Claude','Guest','Pam'].map(n=>n+'Sit'),'CatBlack','CatTabby','CatTree',...capsules]){
+if(typeof Image!=='undefined')for(const key of ['office','warehouse','doors','awards',...crew,'ZachMoves','ElevatorShaft','ElevatorCar','ElevatorGate',...['Codex','Gemini','Claude','Guest','Pam'].map(n=>n+'Sit'),'CatBlack','CatTabby','CatTree',...capsules]){
  const img=new Image()
  img.onload=()=>{art[key]=img}
  img.src=window.zqImages?.[key]||'assets/'+key+'.webp'
@@ -116,7 +116,7 @@ const stage=typeof document.createElement==='function'?Object.assign(document.cr
 // Walls, furniture and shut doors that stand in front of someone.
 function hiding(actor){
  const level=actor.level??floor
- return [...ground[level].covers,...level?[]:doors.filter(d=>d.open<.3)].filter(v=>actor.y<baseline(v.base,actor.x))
+ return [...ground[level].covers,...level?[]:doors.filter(d=>d.open<.3)].filter(v=>actor.y<baseline(v.base,actor.x)&&!(v.lift&&ride&&actor===me))
 }
 // Height of a base line at x. The end segments run on past their ends.
 function baseline(base,x){
@@ -235,7 +235,7 @@ const ground=[
   {base:[[886,647],[993,593]],shapes:[[[886,565],[993,513],[993,593],[886,647]]]},
   // Dispatch hub, elevator, screen and servers.
   {base:[[925,345],[992,374],[1028,358]],shapes:[[[925,302],[985,270],[985,0],[1018,0],[1018,290],[1028,300],[1028,358],[992,374],[925,345]]]},
-  {base:[[1030,430],[1105,465],[1195,425]],shapes:[[[1030,275],[1100,237],[1195,280],[1195,425],[1105,465],[1030,430]]]},
+  {lift:true,base:[[1030,430],[1105,465],[1195,425]],shapes:[[[1030,275],[1100,237],[1195,280],[1195,425],[1105,465],[1030,430]]]},
   {base:[[484,205],[640,285]],shapes:[[[484,92],[642,168],[642,264],[598,276],[526,248],[526,212],[484,190]]]},
   {base:[[634,300],[656,310],[690,296]],shapes:[[[634,218],[660,206],[690,220],[690,296],[656,310],[634,300]]]},
   {base:[[700,336],[722,330]],shapes:[[[700,165],[722,170],[722,330],[700,336]]]},
@@ -295,6 +295,84 @@ function paintDoors(){
  const row=art.doors.height/2
  for(const {box:[x,y,w,h],left,open} of doors)if(open>=.3)c.drawImage(art.doors,left,open<.8?0:row,w,h,x,y,w,h)
 }
+// The elevator. "gate" is the doorway in the picture, clockwise from the top left, and Zach walks "path" to get in.
+// A ride goes through these steps: in, shut, travel, open, out.
+const lifts=[
+ {gate:[[1231,493],[1273,515],[1273,588],[1231,566]],path:[[1258,594],[1262,574]]},
+ {gate:[[1042,328],[1100,356],[1100,453],[1042,424]],path:[[1046,452],[1078,434]]}
+]
+const rideTime={shut:450,travel:4600,open:450}
+let ride=null
+function rideLift(){
+ const calm=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches
+ if(calm||!art.ElevatorShaft||!art.ElevatorCar||!art.ElevatorGate)return switchFloor()
+ menu.hidden=true;hover=null;after=null;me.move=null
+ ride={step:'in',at:t,to:1-floor};me.path=lifts[floor].path.map(p=>[...p])
+ msg.textContent='Going '+(ride.to?'down':'up')+' · click to skip the ride'
+}
+// Zach may be anywhere on the way. Put him on open floor on the other side.
+function endRide(){
+ const {to}=ride
+ ride=null
+ if(floor!==to)switchFloor()
+ const {x,y}=closest(...lifts[to].path[0],to)
+ Object.assign(me,{x,y,path:[]})
+}
+function rideFrame(){
+ if(!ride)return
+ const next=step=>{ride.step=step;ride.at=t},done=t-ride.at>=rideTime[ride.step]
+ if(ride.step==='in'){if(!me.path.length){me.flip=true;me.back=false;next('shut')}}
+ else if(ride.step==='shut'){if(done)next('travel')}
+ else if(ride.step==='travel'){
+  // The other floor comes in halfway, while the shaft covers the screen.
+  if(floor!==ride.to&&t-ride.at>=rideTime.travel/2){
+   const held=ride
+   // switchFloor ends a ride, so set this one aside for a moment.
+   ride=null;switchFloor();ride=held
+   const [x,y]=lifts[floor].path[1];Object.assign(me,{x,y,flip:true,back:false})
+  }
+  if(done)next('open')
+ }else if(ride.step==='open'){
+  if(done){const {x,y}=closest(...lifts[floor].path[0]);me.path=[[...lifts[floor].path[0]],[x,y]];next('out')}
+ }else if(!me.path.length)ride=null
+}
+// How far the gate is shut, from 0 to 1.
+function gateShut(){
+ if(!ride||['in','out'].includes(ride.step))return 0
+ const f=Math.min(1,(t-ride.at)/rideTime[ride.step])
+ return ride.step==='shut'?f:ride.step==='open'?1-f:1
+}
+// The flat gate picture is slanted into the doorway and folds up against the left post.
+function paintGate(){
+ const shut=gateShut(),img=art.ElevatorGate
+ if(!shut||!img)return
+ const [[x,y],[u,v],,[,b]]=lifts[floor].gate
+ c.save();c.transform((u-x)/img.width*shut,(v-y)/img.width*shut,0,(b-y)/img.height,x,y);c.imageSmoothingEnabled=true;c.drawImage(img,0,0);c.restore()
+}
+// Inside the cage only the doorway shows Zach.
+function paintZach(){
+ const [,,[u,v],[x,b]]=lifts[floor].gate
+ if(!ride||me.y>=baseline([[x,b],[u,v]],me.x))return sprite(me,'Zach')
+ c.save();c.beginPath();for(const p of lifts[floor].gate)c.lineTo(...p);c.clip();sprite(me,'Zach');c.restore()
+}
+// The ride itself: a cutaway of the building that fills the screen. Sizes are canvas pixels.
+const shaft={x:671,width:372,top:612,bottom:2344,floor:47}
+function paintRide(){
+ if(ride?.step!=='travel')return
+ const f=Math.min(1,(t-ride.at)/rideTime.travel),ease=f*f*(3-2*f),deep=ride.to?ease:1-ease
+ const img=art.ElevatorShaft,car=art.ElevatorCar,scale=1344/img.width,tall=img.height*scale
+ const camera=Math.round(deep*(tall-756)),base=Math.round(shaft.top+deep*(shaft.bottom-shaft.top))-camera
+ const high=Math.round(car.height*shaft.width/car.width),left=shaft.x-shaft.width/2,moving=f>.03&&f<.97
+ const shake=moving&&Math.floor(t/90)%2?1:0
+ c.save()
+ c.globalAlpha=Math.min(1,f*14,(1-f)*14);c.imageSmoothingEnabled=true
+ c.drawImage(img,0,camera/scale,img.width,756/scale,0,0,1344,756)
+ c.drawImage(car,left,base-high+shake,shaft.width,high)
+ if(art.Zach)c.drawImage(art.Zach,0,0,128,128,shaft.x-160,base-shaft.floor-305+shake,320,320)
+ r(shaft.x-150,16,300,34,ink);r(shaft.x-150,50,300,2,gold)
+ text((ride.to?'▼ WAREHOUSE':'▲ OFFICE')+' '+'♪'.repeat(1+Math.floor(t/400)%3).padEnd(3),shaft.x,39,gold,18)
+ c.restore()
+}
 const cell=6,cols=224,rows=126
 function inside(shape,x,y){
  let odd=false
@@ -332,6 +410,7 @@ function clear([a,b],[x,y],level){
  return true
 }
 function walk(a,b,cb,actor=me){
+ if(ride&&actor===me)endRide()
  const level=actor.level??floor,start=closest(actor.x,actor.y,level),end=closest(a,b,level),open=reach[level]
  // Search out from the destination. Straight steps cost 5 and diagonal steps 7.
  const cost=new Int32Array(open.length).fill(1e9),next=new Int32Array(open.length).fill(-1),buckets=[[end.k]]
@@ -370,6 +449,7 @@ function step(actor,speed){
  }else{actor.x+=speed*dx/d;actor.y+=speed*dy/d}
 }
 function switchFloor(){
+ if(ride)return endRide()
  floor=1-floor;hover=null;after=null
  const [x,y]=aisles[floor][floor?0:12];Object.assign(me,{x,y,path:[]})
  $('#level').textContent=floor?'↑ Office':'↓ Workshop'
@@ -459,6 +539,7 @@ function onTask(i){
 const stairs=[12,15]
 // Zach walks up to an assistant and does the move. The assistant waits, and reacts when it lands.
 function strike(n,kind,landed){
+ if(ride)endRide()
  const a=team.find(x=>x.name===n)
  const land=()=>{a.struck=t+350;a.held=t+500;landed()}
  me.move=null
@@ -578,7 +659,8 @@ const zones=[
  ['Git',335,95,349,167,18],['Break area',40,181,264,220,17]]
 ]
 function visit(n){
- if(['Stairs','Elevator'].includes(n))return switchFloor()
+ if(n==='Elevator')return rideLift()
+ if(n==='Stairs')return switchFloor()
  if(n==='Dispatch hub')return panel('Dispatch hub')
  if(n==='Mail')return openTube('Codex','Suggestions')
  panel(n==='Reception'?'Pam':n)
@@ -590,10 +672,11 @@ function locate(e){
 }
 // Bare floor inside a room is for walking. Furniture opens the room's panel.
 function openFloor(x,y,n){return !['Stairs','Elevator'].includes(n)&&walkable(x,y)&&!ground[floor].covers.some(v=>!v.see&&y<baseline(v.base,x)&&v.shapes.some(shape=>inside(shape,x,y)))}
-cv.onmousemove=e=>{const at=locate(e),cat=catAt(at.x,at.y);hover=cat||(openFloor(at.x,at.y,at.zone?.[0])?null:at.zone);cv.style.cursor=hover?'pointer':'crosshair'}
+cv.onmousemove=e=>{if(ride){hover=null;return}const at=locate(e),cat=catAt(at.x,at.y);hover=cat||(openFloor(at.x,at.y,at.zone?.[0])?null:at.zone);cv.style.cursor=hover?'pointer':'crosshair'}
 cv.onmouseleave=()=>hover=null
 function hit(e,right){
  e.preventDefault();menu.hidden=true
+ if(ride)return endRide()
  const {x:a,y:b,zone}=locate(e)
  if(!right)for(const [name,[x,y]] of signals()){
   if(Math.abs(a-x)<24&&Math.abs(b-y+10)<22)return openTube(name)
@@ -860,15 +943,16 @@ function draw(time){
  catFrame(speed)
  banterFrame()
  const visible=[...team,pam].filter(a=>a.level===floor).sort((a,b)=>a.y-b.y)
- if(me.path.length){
+ if(me.path.length&&!ride){
   const [x,y]=me.path.at(-1)
   c.beginPath();c.moveTo(x-26,y);c.lineTo(x,y-13);c.lineTo(x+26,y);c.lineTo(x,y+13);c.closePath();c.strokeStyle=ice;c.lineWidth=3;c.stroke()
  }
  step(me,speed)
+ rideFrame()
  finishMove()
  // The ball lands just in front of the cat's paws.
- const here=cats.filter(a=>a.level===floor),yarn=here.filter(a=>a.toy).map(a=>({yarn:a.toy,x:a.toy.x+(a.flip?-16:16),y:a.toy.y+1})),props=floor===tree.level&&art.CatTree?[tree]:[]
- for(const a of [...visible,...here,...yarn,...props,me].sort((a,b)=>a.y-b.y))a===me?sprite(me,'Zach'):a.yarn?paintYarn(a):a===tree?paintBehind(tree,art.CatTree,0,0,tree.size):cats.includes(a)?paintCat(a):paintStaff(a)
+ const here=cats.filter(a=>a.level===floor),yarn=here.filter(a=>a.toy).map(a=>({yarn:a.toy,x:a.toy.x+(a.flip?-16:16),y:a.toy.y+1})),props=floor===tree.level&&art.CatTree?[tree]:[],[,,[,low],[,high]]=lifts[floor].gate,gate={gate:true,y:(low+high)/2}
+ for(const a of [...visible,...here,...yarn,...props,gate,me].sort((a,b)=>a.y-b.y))a===me?paintZach():a.gate?paintGate():a.yarn?paintYarn(a):a===tree?paintBehind(tree,art.CatTree,0,0,tree.size):cats.includes(a)?paintCat(a):paintStaff(a)
  here.forEach(paintHearts)
  if(parcel)drawTube()
  drawSignals()
@@ -878,6 +962,7 @@ function draw(time){
   const [name,x,y,w]=hover.label?[hover.label,hover.x-22,hover.y-hover.lift-40,44]:hover,a=x+w/2,b=Math.max(28,y-4),width=name.length*10+28
   r(a-width/2,b-24,width,26,ink);r(a-width/2,b,width,2,ice);text(name,a,b-6,ice,16)
  }
+ paintRide()
  requestAnimationFrame(draw)
 }
 requestAnimationFrame(draw)

@@ -35,6 +35,10 @@ Click the computer on the big desk in the boss's glass office, or open **Zach** 
 
 Merges and messages also send an office tube to Claude and to the assistant who owns the branch. Codex tubes can be reviewed and sent to Codex from its desk. Claude and Gemini tubes are copied by hand. No AI starts on its own. After a merge, close the office window and open `Start.cmd` again to get the new version.
 
+## Ride the elevator
+
+Click the elevator on either floor. Zach steps into the cage, the gate shuts and a cutaway of the building shows the ride to the other floor. Click anywhere to skip it. The stairs and the floor button at the top still change floor at once, and so does the elevator when the computer is set to show fewer animations.
+
 ## The office cats
 
 Buckets, the black cat, and Swirley, the swirl tabby, wander the office and the workshop, and nap on the cat tree behind reception. Click a cat to pet it or to toss it a ball of yarn. They are scenery and use nobody's plan.

@@ -308,6 +308,34 @@ cards.at(-1).stage='result';settle();assert.equal(seats(),'')
 `)
 assert([3,4,5].every(i=>{const s=sim.create(start);for(let k=0;k<400;k++){sim.advance(s,start+k*sim.interval);if(s.plans[i].key==='coffee'&&s.plans[i].floor===0)return true}}))
 console.log('Passed: every room reachable, walks stay on the floor, room clicks, doors, no walking through walls, workshop coffee breaks upstairs and cubicle seats.')
+// The elevator: walk in, gate, ride, gate, walk out, on both floors.
+const rider=office()
+rider(`
+cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756})
+const click=(x,y)=>cv.onclick({preventDefault(){},clientX:x,clientY:y})
+let now=1000
+const play=until=>{const steps=[];for(let n=0;!until();n++){assert(n<2000,'ride never ends');draw(now+=16);if(ride&&steps.at(-1)!==ride.step)steps.push(ride.step)}return steps.join()}
+const press=()=>{const [,x,y,w,h]=zones[floor].find(z=>z[0]==='Elevator');click(x+w-10,y+h/2);play(()=>ride||!me.path.length)}
+const landed=f=>{assert.equal(ride,null);assert.equal(floor,f);assert.equal(me.path.length,0);const p=closest(me.x,me.y,f);assert.deepEqual([p.x,p.y],[me.x,me.y]);assert(Math.hypot(me.x-lifts[f].path[0][0],me.y-lifts[f].path[0][1])<12)}
+// Without the art it changes floor at once.
+press();assert.equal(ride,null);assert.equal(floor,1);switchFloor();assert.equal(floor,0)
+for(const n of ['Shaft','Car','Gate'])art['Elevator'+n]={width:100,height:200}
+for(const f of [1,0]){press();assert.equal(play(()=>!ride),'in,shut,travel,open,out');landed(f)}
+// The floor changes only while the shaft covers the screen, and the gate stays shut meanwhile.
+press();play(()=>floor===1);assert.equal(ride.step,'travel');assert.equal(gateShut(),1);play(()=>!ride);landed(1);switchFloor()
+// A click, the floor button or a walk at any step ends on the other floor, never in the cage.
+for(const step of ['in','shut','travel','open','out'])for(const stop of [()=>click(600,672),switchFloor,()=>strike('Pam','Bonk',()=>{}),()=>walk(600,672)]){
+ if(floor)switchFloor()
+ press();play(()=>ride?.step===step)
+ if(String(stop).includes('strike'))team.push({name:'Pam',level:-1})
+ stop();assert.equal(ride,null);assert.equal(floor,1)
+ if(!String(stop).includes('walk'))landed(1);else me.path=[]
+ if(team.at(-1).name==='Pam')team.pop()
+}
+// Fewer animations: no ride.
+switchFloor();globalThis.matchMedia=()=>({matches:true});press();assert.equal(ride,null);assert.equal(floor,1)
+`)
+console.log('Passed: elevator rides both ways, skipping at every step, missing art and reduced motion.')
 console.log('Passed: parallel floor routines, social memory, elapsed time, real work priority and welcome summary.')
 
 // Banter repeats only real facts, takes turns, and gives way to real news.
