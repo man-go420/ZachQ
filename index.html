@@ -100,7 +100,7 @@ function equip(name,i){
  if(i>S.wins.length||i>=15)return
  officeAction(ownerId,'award',name,i<0?'':prizes[i]);pop.close()
 }
-if(typeof Image!=='undefined')for(const key of ['office','warehouse','doors','awards',...crew,'ZachMoves','ElevatorShaft','ElevatorCar','ElevatorGate','Stairwell',...crew.slice(1).map(n=>n+'Sit'),'CatBlack','CatTabby','CatTree',...capsules]){
+if(typeof Image!=='undefined')for(const key of ['office','warehouse','doors','awards',...crew,'ZachMoves','ZachBig','CatBlackBig','CatTabbyBig','ElevatorShaft','ElevatorCar','ElevatorGate','Stairwell',...crew.slice(1).map(n=>n+'Sit'),'CatBlack','CatTabby','CatTree',...capsules]){
  const img=new Image()
  img.onload=()=>{art[key]=img}
  img.src=window.zqImages?.[key]||'assets/'+key+'.webp'
@@ -437,8 +437,29 @@ function paintRide(){
  }
  c.restore()
 }
-// One 128 pixel frame with the feet at x,y.
-function paintFrame(sheet,col,row,x,y,size){if(sheet)c.drawImage(sheet,col*128,row*128,128,128,Math.round(x-size/2),Math.round(y-size*122/128),size,size)}
+// One square frame with the feet at x,y.
+function paintFrame(sheet,col,row,x,y,size,cut=128){if(sheet)c.drawImage(sheet,col*cut,row*cut,cut,cut,Math.round(x-size/2),Math.round(y-size*122/128),size,size)}
+// The trips show Zach and the cats up close, so they have large sheets with four columns. Zach's rows are walking down, walking up,
+// standing and sipping coffee. A cat's rows are walking down, walking up and sitting. Without a large sheet, the small one is enlarged.
+const wait=[[0,2,900],[1,2,130],[0,2,350],[2,2,900],[0,3,200],[1,3,200],[2,3,600],[3,3,500],[0,2,250],[3,2,150],[0,2,150],[3,2,150],[0,2,120]]
+// The frame of a looping list of [column,row,milliseconds] at that moment.
+function poseAt(list,ms){
+ ms%=list.reduce((sum,[,,n])=>sum+n,0)
+ return list.find(([,,n])=>(ms-=n)<0)
+}
+function paintBigZach(x,y,steps,up,ms){
+ const big=art.ZachBig,walks=steps!=null
+ if(!big)return paintFrame(art.Zach,walks?steps%8:0,up?2:0,x,y,320)
+ const [col,row]=walks?[steps%4,up?1:0]:poseAt(wait,ms)
+ paintFrame(big,col,row,x,y,320,320)
+}
+const sit=[[0,2,1100],[1,2,160],[0,2,500],[2,2,350],[0,2,250],[2,2,350],[0,2,300],[3,2,1300]]
+function paintBigCat(cat,x,y,steps,up,ms){
+ const big=art[cat.sheet+'Big'],walks=steps!=null
+ if(!big)return paintFrame(art[cat.sheet],walks?steps%4:Math.floor(ms/900)%2,walks?(up?2:0):4,x,y,180)
+ const [col,row]=walks?[steps%4,up?1:0]:poseAt(sit,ms)
+ paintFrame(big,col,row,x,y,192,192)
+}
 const shaft={x:671,width:372,top:612,bottom:2344,floor:47}
 function paintShaft(deep,f){
  deep=deep*deep*(3-2*deep)
@@ -447,8 +468,9 @@ function paintShaft(deep,f){
  const base=Math.round(shaft.top+deep*(shaft.bottom-shaft.top))-camera+shake,high=Math.round(car.height*shaft.width/car.width)
  c.drawImage(img,0,camera/scale,img.width,756/scale,0,0,1344,756)
  c.drawImage(car,shaft.x-shaft.width/2,base-high,shaft.width,high)
- paintFrame(art.Zach,0,0,shaft.x,base-shaft.floor,320)
- ride.cats.forEach((cat,i)=>paintFrame(art[cat.sheet],Math.floor(t/900+i/2)%2,4,shaft.x+(i?92:-92),base-shaft.floor+9,180))
+ const ms=f*ride.way.travel
+ paintBigZach(shaft.x,base-shaft.floor,null,false,ms)
+ ride.cats.forEach((cat,i)=>paintBigCat(cat,shaft.x+(i?104:-104),base-shaft.floor+9,null,false,ms+i*1500))
 }
 // The way down the stairs in the picture, drawn 2032 pixels wide: office floor, top step, last step, warehouse floor.
 const flight=[[70,606],[492,604],[1529,1368],[2000,1402]]
@@ -465,8 +487,8 @@ function paintFlight(deep){
  const left=Math.round(Math.max(0,Math.min(688,x-672))),top=Math.round(Math.max(0,Math.min(img.height*scale-756,y-480)))
  c.drawImage(img,left/scale,top/scale,1344/scale,756/scale,0,0,1344,756)
  // The cats trot behind.
- ride.cats.forEach((cat,i)=>{const [a,b]=along(d+(down?-1:1)*(150+i*110));paintFrame(art[cat.sheet],col(d*1.6+i*60)%4,down?0:2,a-left,b-top+4,180)})
- paintFrame(art.Zach,col(d)%8,down?0:2,x-left,y-top,320)
+ ride.cats.forEach((cat,i)=>{const [a,b]=along(d+(down?-1:1)*(150+i*110));paintBigCat(cat,a-left,b-top+4,col(d*1.6+i*60),!down)})
+ paintBigZach(x-left,y-top,col(d),!down)
 }
 const cell=6,cols=224,rows=126
 function inside(shape,x,y){
