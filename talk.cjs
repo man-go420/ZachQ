@@ -38,9 +38,9 @@ function reason(name,e){
  const said=String(e.stderr||'')+String(e.stdout||''),tool=tools[name]
  if(e.code==='ENOENT')return `The ${tool} command is not installed on this computer.`
  if(e.timedOut)return 'It took too long to answer.'
- if(/effort/i.test(said))return `Its model has no speed setting. Elbow ${name} back to Normal.`
  if(/usage limit|quota|rate limit|resource.?exhausted/i.test(said))return 'It is out of usage for now.'
  if(/log(ged)?[ -]?in|sign(ed)?[ -]?in|unauthori[sz]ed|authenticat/i.test(said))return `Sign in by running ${tool} in a terminal, then try again.`
+ if(/effort/i.test(said))return `Its model has no speed setting. Elbow ${name} back to Normal.`
  return `The ${tool} command failed. Run it in a terminal to see why.`
 }
 function endProcess(child,leaving){
