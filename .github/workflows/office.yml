@@ -20,5 +20,3 @@ jobs:
           package-manager-cache: false
       - name: Run the office test suite
         run: node test.cjs
-      - name: Temporary negative control for issue 2
-        run: node -e "require('node:assert/strict').fail('Intentional failure to verify CI reports red')"
