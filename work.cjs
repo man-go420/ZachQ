@@ -124,7 +124,7 @@ function create({codex=['codex'],pick=()=>({}),file=path.join(__dirname,'.zq-wor
    phase(job,'publishing')
    const url=await alone(()=>publish(job,answer||'No summary was given.'))
    job.phase='done'
-   tell(job,(answer||'I finished, but left no summary.')+'\n\n'+(url?'Office note: draft pull request #'+url.split('/').at(-1)+' is open. Look at it on Michael Scott’s computer.':'Office note: no files changed, so there is no pull request. Issue #'+job.id+' is still open.'))
+   tell(job,(answer||'I finished, but left no summary.')+'\n\n'+(url?'Office note: draft pull request #'+url.split('/').at(-1)+' is open. Look at it on Zach’s computer.':'Office note: no files changed, so there is no pull request. Issue #'+job.id+' is still open.'))
   }catch(e){
    if(mine.stopped)return
    job.phase='failed'
