@@ -327,12 +327,13 @@ if(!right)return actions[n?'Open '+n:'Walk here']()
 menu.replaceChildren();for(let [k,v] of Object.entries(actions)){let el=document.createElement('button');el.textContent=k;el.onclick=()=>{menu.hidden=true;v()};menu.append(el)}
 menu.hidden=false
 if(hosted&&agents.includes(n))openDesk(n)
+if(n?.startsWith('Guest '))openGuest(n)
 menu.style.left=Math.max(0,Math.min(innerWidth-menu.offsetWidth-8,e.clientX))+'px';placeMenu(e.clientY)}
 // Right-click menu for an assistant. Usage, speed and running work come from the local server.
 const speeds={low:'Fast',"":'Normal',high:'Careful'},nextSpeed={"":'low',low:'high',high:''}
 let deskSerial=0
 function agentAt(x,y){
- return team.filter(a=>a.level===floor&&agents.includes(a.name)&&Math.abs(x-a.x)<30&&y>a.y-84&&y<a.y+6).sort((a,b)=>b.y-a.y)[0]?.name
+ return team.filter(a=>a.level===floor&&Math.abs(x-a.x)<30&&y>a.y-84&&y<a.y+6).sort((a,b)=>b.y-a.y)[0]?.name
 }
 function placeMenu(y=parseFloat(menu.style.top)){
  menu.style.top=Math.max(0,Math.min(innerHeight-menu.offsetHeight-8,y))+'px'
@@ -457,8 +458,9 @@ const btn=(n,l=n)=>'<button onclick="panel(\''+n+'\')">'+l+'</button>'
 const options=(arr,v)=>arr.map(s=>'<option '+(s===v?'selected':'')+'>'+s+'</option>').join('')
 // Warehouse exchange. Task cards and reviewed whiteboard snapshots.
 const guestDesks=['Codex','Claude']
-const stages={offer:'Offered',accept:'Accepted',decline:'Declined',result:'For review',close:'Closed'}
-const transitions={offer:['accept','decline'],accept:['result'],result:['close'],decline:[],close:[]}
+const stages={offer:'Offered',accept:'Accepted',decline:'Declined',result:'For review',close:'Closed',withdraw:'Called off'}
+const transitions={offer:['accept','decline','withdraw'],accept:['result','withdraw'],result:['close'],decline:[],close:[],withdraw:[]}
+const bossMoves=['close','withdraw']
 let depot=null,role=S.role==='guest'?'guest':'boss',scanBusy=false,selectedCard='',lastScan=''
 const cards=S.cards??=[]
 function checkCard(v){
@@ -480,7 +482,7 @@ function receive(v){
  if(!old){if(card.stage!=='offer'||role!=='guest')return false;cards.unshift(card)}
  else{
   if(card.tube!==old.tube||card.project!==old.project||card.summary!==old.summary)return false
-  if(role==='boss'&&!['accept','decline','result'].includes(card.stage)||role==='guest'&&card.stage!=='close')return false
+  if(role==='boss'&&!['accept','decline','result'].includes(card.stage)||role==='guest'&&!bossMoves.includes(card.stage))return false
   if(!transitions[old.stage].includes(card.stage)&&!(old.stage==='offer'&&card.stage==='result'))return false
   cards[i]=card
  }
@@ -488,6 +490,7 @@ function receive(v){
   if(card.stage==='offer')deliverTube('Warehouse',card.tube,card.summary,card.id)
   if(card.stage==='result')deliverTube('Warehouse','Zach',card.reply,card.id)
  }
+ if(card.stage==='withdraw')calledOff(card)
  save();notifyWarehouse();sync();return true
 }
 function notifyWarehouse(){
@@ -562,7 +565,85 @@ async function publishBoard(button){
  }catch(e){button.disabled=false;warehouseError(e)}
 }
 function depotView(){
- return btn('Whiteboard','Project whiteboard')+'<nav><button onclick="switchRole()">'+(role==='boss'?'Boss · switch to guest':'Guest · switch to boss')+'</button><button onclick="pairFolder()">'+(depot?'Disconnect folder':'Link shared folder')+'</button></nav><p>'+esc(depot?'Linked to '+depot.name+' · checking every 5 seconds':'Manual exchange · send .json cards or link a dedicated synced folder in Edge or Chrome.')+'</p><small>Only exchange cards with someone you trust. Shared files do not authenticate the sender.</small><label>Import card or whiteboard<input type=file accept=".json" onchange="importCard(this.files[0])"></label>'+(role==='boss'?'<input id="projectName" maxlength=90 placeholder="Project name"><textarea id="brief" rows=3 maxlength=6000 placeholder="Assignment for guest"></textarea><button class=go onclick="createCard()">Create dispatch</button>':'<p>Accept a brief before staging it. No task runs automatically.</p>')+'<div id="queue">'+queueView()+'</div>'
+ return btn('Whiteboard','Project whiteboard')+'<nav><button onclick="switchRole()">'+(role==='boss'?'Boss · switch to guest':'Guest · switch to boss')+'</button><button onclick="pairFolder()">'+(depot?'Disconnect folder':'Link shared folder')+'</button></nav><p>'+esc(depot?'Linked to '+depot.name+' · checking every 5 seconds':'Manual exchange · send .json cards or link a dedicated synced folder in Edge or Chrome.')+'</p><small>Only exchange cards with someone you trust. Shared files do not authenticate the sender.</small><label>Import card or whiteboard<input type=file accept=".json" onchange="importCard(this.files[0])"></label>'+(role==='boss'?'<input id="projectName" maxlength=90 placeholder="Project name"><textarea id="brief" rows=3 maxlength=6000 placeholder="Assignment for guest"></textarea><button class=go onclick="createCard()">Create dispatch</button>':'<p>Accept a brief before staging it. No task runs automatically.</p>'+guestChoices())+'<div id="queue">'+queueView()+'</div>'
+}
+// A guest decides what the boss can see and stop. Both start switched off.
+const guestFile='zq-guest.json',guestSeat={'Guest 1':'Codex','Guest 3':'Claude'}
+let sharedAt=0,draftCard=''
+function guestChoices(){
+ return `<label><input type="checkbox" ${S.shareUsage?'checked':''} onchange="setGuestChoice('shareUsage',this.checked)"> Let the boss see how much Codex and Claude usage I have left</label>
+ <label><input type="checkbox" ${S.bossMayStop?'checked':''} onchange="setGuestChoice('bossMayStop',this.checked)"> If the boss calls off a brief, stop my Codex when it is working on that brief</label>
+ <small>Usage is shared through the linked folder about every 15 minutes while this page is open. Switching it off removes the numbers from the folder.</small>`
+}
+function setGuestChoice(key,on){
+ S[key]=on;sharedAt=0
+ if(key==='shareUsage')S.clearUsage=!on
+ save()
+ scanDepot()
+}
+function checkedGuestUsage(v){
+ if(v?.kind!=='zq-guest-1'||!Number.isSafeInteger(v.time)||v.time<=0||v.time>Date.now()+86400000||!Array.isArray(v.usage)||v.usage.length>guestDesks.length)throw Error('Invalid guest usage')
+ const usage=v.usage.map(({name,checkedAt,limits})=>{
+  if(!guestDesks.includes(name)||!Number.isSafeInteger(checkedAt)||checkedAt<0||checkedAt>Date.now()+86400000||!Array.isArray(limits)||limits.length>12)throw Error('Invalid guest usage')
+  return {name,checkedAt,error:'',limits:limits.map(({label,left,resetsAt})=>{
+   if(typeof label!=='string'||label.length>80||!Number.isFinite(left)||left<0||left>100||resetsAt!==null&&!(Number.isSafeInteger(resetsAt)&&resetsAt>0&&resetsAt<Date.now()+3e10))throw Error('Invalid guest usage')
+   return {label,left,resetsAt}
+  })}
+ })
+ if(new Set(usage.map(u=>u.name)).size!==usage.length)throw Error('Invalid guest usage')
+ return {kind:v.kind,time:v.time,usage}
+}
+function receiveGuestUsage(v){
+ const next=checkedGuestUsage(v)
+ // One file, replaced each time. Its latest content counts, even if the guest's clock was wrong before.
+ if(role!=='boss'||next.time===S.guestUsage?.time)return false
+ S.guestUsage=next;save();return true
+}
+async function shareUsage(folder){
+ if(role!=='guest'||!hosted||!(S.shareUsage||S.clearUsage)||Date.now()-sharedAt<900000)return
+ // Until a write succeeds, try again after a minute.
+ sharedAt=Date.now()-840000
+ const usage=[]
+ if(S.shareUsage)for(const name of guestDesks){
+  try{const u=await deskCall('usage',{name});if(u.limits.length)usage.push(u)}catch{}
+ }
+ // The guest may have switched it off, or changed folder, while the numbers were being read.
+ if(folder!==depot||role!=='guest'||!!usage.length!==!!S.shareUsage)return
+ try{await exportJSON(guestFile,checkedGuestUsage({kind:'zq-guest-1',time:Date.now(),usage}),folder)}catch{return}
+ sharedAt=Date.now()
+ if(!usage.length){S.clearUsage=false;save()}
+}
+function calledOff(card){
+ const actor=team[card.tube==='Claude'?5:card.tube==='Codex'?3:4]
+ say(actor,'Called off. Putting it down.')
+ if(S.bossMayStop&&state.busy&&S.cardRun?.id===card.id&&S.cardRun.run===state.runId)localTask('stop')
+}
+function openDispatches(n){
+ const seat=guestSeat[n]
+ return cards.filter(a=>(a.tube||'')===(seat||'')&&transitions[a.stage].includes('withdraw'))
+}
+function openGuest(n){
+ const seat=guestSeat[n],box=document.createElement('div'),shared=S.guestUsage?.usage.find(u=>u.name===seat),work=role==='boss'?openDispatches(n):[]
+ box.id='desk'
+ box.innerHTML='<h3>'+n+(seat?' · guest '+seat:'')+'</h3>'+(role!=='boss'?'<small>Your own Claude and Codex are upstairs. Right-click them there.</small>':
+  !seat?'<small>No assistant is linked to this desk yet.</small>':shared?usageView(shared)+'<small>Shared by your guest</small>':'<small>Usage not shared. Your guest can switch it on in their Warehouse screen, using the same shared folder.</small>')
+ menu.prepend(box)
+ if(role!=='boss')return
+ const fire=document.createElement('button')
+ fire.textContent=work.length?'Fire · call off '+work.length+(work.length===1?' brief':' briefs'):'Fire · nothing to call off'
+ fire.disabled=!work.length
+ fire.onclick=()=>{menu.hidden=true;fireGuest(n)}
+ menu.append(fire)
+}
+async function fireGuest(n){
+ const work=openDispatches(n)
+ if(!work.length||!confirm('Call off '+work.map(a=>a.project).join(', ')+'? Your guest is told the work is no longer needed. Their assistant stops only if they allowed that.'))return
+ for(const a of work)a.stage='withdraw'
+ save();notifyWarehouse();say(team.find(a=>a.name===n),'Fired?! I just got here.')
+ if(!depot){openCard(work[0].id);msg.textContent=(work.length>1?'Open each called off brief in Warehouse, download it':'Download the card')+' and send it to your guest.';return}
+ let missed=0
+ for(const a of work)try{await exportJSON(cardName(a),checkCard(a),depot)}catch{missed++}
+ msg.textContent=missed?missed+' not sent. Open them in Warehouse and press Send to folder.':n+' · called off. Your guest sees it when their office is open.'
 }
 function switchRole(){role=role==='boss'?'guest':'boss';S.role=role;save();depot=null;panel('Warehouse');notifyWarehouse()}
 function warehouseError(e){if($('#error'))$('#error').textContent=e.message;msg.textContent=e.message}
@@ -597,11 +678,23 @@ async function scanDepot(){
   }catch{}
   continue
  }
- if(!/^zq-[a-f0-9-]{36}-(offer|accept|decline|result|close)\.json$/.test(name)||handle.kind!=='file')continue
+ if(name===guestFile&&role==='boss'&&handle.kind==='file'){
+  try{
+   const f=await handle.getFile()
+   if(f.size<=64000){
+    const v=JSON.parse(await f.text())
+    if(folder===depot)receiveGuestUsage(v)
+   }
+  }catch{}
+  continue
+ }
+ if(!/^zq-[a-f0-9-]{36}-(offer|accept|decline|result|close|withdraw)\.json$/.test(name)||handle.kind!=='file')continue
  let f=await handle.getFile()
  if(f.size>64000)continue
- try{let v=JSON.parse(await f.text());if(folder===depot&&name===cardName(v)&&receive(v)){msg.textContent='Warehouse delivery · '+v.project;if(!v.tube||!['offer','result'].includes(v.stage))routeTube(stops.Warehouse,stops.Zach)}}catch{}
- }}catch(e){if(depot===folder){depot=null;warehouseError(e)}}finally{scanBusy=false}
+ try{let v=JSON.parse(await f.text());if(folder===depot&&name===cardName(v)&&receive(v)){msg.textContent=(v.stage==='withdraw'?'Your boss called off · ':'Warehouse delivery · ')+v.project;if(!v.tube||!['offer','result'].includes(v.stage))routeTube(stops.Warehouse,stops.Zach)}}catch{}
+ }
+ if(folder===depot)await shareUsage(folder)
+ }catch(e){if(depot===folder){depot=null;warehouseError(e)}}finally{scanBusy=false}
 }
 setInterval(scanDepot,5000)
 function cardName(v){return 'zq-'+v.id+'-'+v.stage+'.json'}
@@ -613,11 +706,11 @@ function openCard(id){
  panel('Dispatch')
 }
 function cardView(){
- let v=current(),actions=transitions[v.stage].filter(k=>role==='boss'?k==='close':k!=='close')
- let own=role==='boss'?['offer','close'].includes(v.stage):['accept','result','decline'].includes(v.stage)
+ let v=current(),actions=transitions[v.stage].filter(k=>(role==='boss')===bossMoves.includes(k))
+ let own=role==='boss'?['offer',...bossMoves].includes(v.stage):['accept','result','decline'].includes(v.stage)
  return '<h3>'+esc(v.project)+' · '+stages[v.stage]+'</h3><pre>'+esc(v.summary)+'</pre>'+(v.reply?'<pre>'+esc(v.reply)+'</pre>':'')+
  (actions.includes('result')?(v.tube==='Claude'?'<button onclick="copyForClaude()">Copy for Claude</button>':'<button onclick="stageGuest()">Stage for my Codex</button>')+'<p>Review your reply before sharing. Include a pull request link if applicable.</p><textarea rows=5 maxlength=6000 id="reply" placeholder="Reviewed result or notes"></textarea>':'')+
- '<nav>'+actions.map(k=>'<button onclick="advanceCard(\''+k+'\')">'+({accept:'Accept',decline:'Decline',result:'Save reply',close:'Approve & close'})[k]+'</button>').join('')+
+ '<nav>'+actions.map(k=>'<button onclick="advanceCard(\''+k+'\')">'+({accept:'Accept',decline:'Decline',result:'Save reply',close:'Approve & close',withdraw:'Call it off'})[k]+'</button>').join('')+
  (own?'<button class=go onclick="deliverCard()">'+(depot?'Send to folder':'Download card')+'</button>':'')+btn('Warehouse','Return')+'</nav><p id="delivery"></p>'
 }
 async function copyForClaude(){
@@ -629,7 +722,7 @@ async function copyForClaude(){
 function stageGuest(){
  let v=current()
  if(role!=='guest'||v.stage!=='accept'||v.tube==='Claude')return
- draft=v.tube?v.summary:v.project+'\n'+v.summary;panel('Codex');$('#fresh').checked=true;$('#dir').value='';$('#write').checked=false
+ draft=v.tube?v.summary:v.project+'\n'+v.summary;draftCard=v.id;panel('Codex');$('#fresh').checked=true;$('#dir').value='';$('#write').checked=false
 }
 function createCard(){
  try{let a=checkCard({id:crypto.randomUUID(),project:$('#projectName').value,summary:$('#brief').value,reply:'',stage:'offer'})
@@ -637,7 +730,7 @@ function createCard(){
 }
 function advanceCard(k){
  let a=current()
- if(!transitions[a.stage].includes(k)||(role==='boss')!==(k==='close'))return
+ if(!transitions[a.stage].includes(k)||(role==='boss')!==bossMoves.includes(k))return
  try{let next=checkCard({...a,stage:k,reply:k==='result'?$('#reply').value:a.reply})
  Object.assign(a,next)
  if(k==='accept')acknowledge(team[a.tube==='Claude'?5:a.tube==='Codex'?3:4])
@@ -1303,6 +1396,9 @@ async function send(){
  $('#run').disabled=true
  const ok=await localTask('run',{dir:S.dir,model:S.model,effort:S.effort,prompt,write:$('#write').checked,fresh:$('#fresh').checked})
  if(ok){
+ const brief=cards.find(a=>a.id===draftCard&&prompt.includes(a.summary))
+ draftCard=''
+ if(brief){S.cardRun={id:brief.id,run:state.runId};save()}
  if(returnReply){S.returnRun=state.runId;save()}
  const j=jobs.find(j=>j.id===id)
  if(j){Object.assign(j,{phase:'Working',run:state.runId,result:''});save()}
