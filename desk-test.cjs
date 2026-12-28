@@ -49,13 +49,14 @@ async function until(ready){for(let i=0;i<600;i++){if(await ready())return;await
  assert.deepEqual(neon,[{id:'gemini-4-neon',label:'Gemini Neon',about:'',efforts:['low','high'],needsSpeed:true},{id:'gemini-pro-orchestrator',label:'Orchestrator (Carbon)',about:'',efforts:[],needsSpeed:false}])
  assert.deepEqual(models.sources.Codex.read({id:2,result:{data:[{model:'gpt-6-sol',displayName:'GPT-6-Sol',description:'x',hidden:false,supportedReasoningEfforts:[{reasoningEffort:'low'},{reasoningEffort:'ultra'}]},{model:'old',hidden:true}]}}),[{id:'gpt-6-sol',label:'GPT-6-Sol',about:'x',efforts:['low']}])
  assert.deepEqual(models.sources.Claude.read({type:'control_response',response:{request_id:'models',subtype:'success',response:{models:[{value:'default'},{value:'claude-haiku-4-5',displayName:'Haiku 4.5',description:'y'}]}}}),[{id:'claude-haiku-4-5',label:'Haiku 4.5',about:'y',efforts:[]}])
+ assert.equal(models.geminiModels('gemini-x-low\tX (Low)\ngemini-x\tX\n')[0].needsSpeed,false);assert.deepEqual(models.sources.Codex.read({id:2,result:{data:[{model:'plain',displayName:'Plain',description:''}]}})[0].efforts,[])
  let reads=0,answer=neon
  const shop=models.create({read:async()=>{reads++;if(answer instanceof Error)throw answer;return answer}})
  assert.deepEqual(await shop.check('Gemini',{model:'gemini-4-neon',effort:'low'}),{model:'gemini-4-neon',effort:'low'})
- for(const bad of [{model:'gemini-4-neon'},{model:'gemini-4-neon',effort:'max'},{model:'gemini-pro-orchestrator',effort:'low'},{model:'other'}])await assert.rejects(shop.check('Gemini',bad))
- assert.equal(reads,1);answer=Error('No list');assert.equal((await shop.list('Claude')).error,'No list')
- answer=TypeError('x of undefined');assert.match((await shop.list('Codex')).error,/does not know yet/)
- assert.deepEqual(await shop.check('Claude',{effort:'high'}),{model:'',effort:'high'});await assert.rejects(shop.check('Claude',{model:'opus'}),/not on the list/)
+ for(const bad of [{model:'gemini-4-neon'},{model:'gemini-4-neon',effort:'max'},{model:'gemini-pro-orchestrator',effort:'low'},{model:'other'},{model:'other',effort:'low'}])await assert.rejects(shop.check('Gemini',bad))
+ assert.equal(reads,1);await Promise.all([shop.list('Codex'),shop.list('Codex')]);assert.equal(reads,2);answer=Error('No list');assert.equal((await shop.list('Claude')).error,'No list')
+ assert.match((await models.create({read:async()=>{throw TypeError('x of undefined')}}).list('Codex')).error,/does not know yet/)
+ assert.deepEqual(await shop.check('Claude',{effort:'high'}),{model:'',effort:'high'});await assert.rejects(shop.check('Claude',{model:'opus'}),/No list/)
  const file=path.join(dir,'talk.json'),calls=[]
  const quick=talk.create({file,execute:async(bin,args)=>{calls.push(args);return 'Hi'}})
  quick.pick('Claude',{model:'opus',effort:'low'});assert.equal(quick.desk('Claude').effort,'low')

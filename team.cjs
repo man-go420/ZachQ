@@ -85,6 +85,9 @@ async function pulls(d,exec){
  return {done:false,reason:failed?'GitHub refused the merge. Open it on GitHub for the reason.':'GitHub has not finished the merge. Refresh to check.'}
 }
 // Fixed GitHub destinations. User content is passed as data, never a shell command.
+// The model and speed travel to the new tab as options, and are checked again there before use.
+const pickOptions=pick=>['model','effort'].filter(k=>pick?.[k]).map(k=>'--'+k+'='+pick[k])
+const readPick=options=>Object.fromEntries(['model','effort'].map(k=>[k,options.find(x=>x.startsWith('--'+k+'='))?.slice(k.length+3)||'']))
 async function github(d,exec=promisify(execFile)){
  if(!d.action)return board(exec)
  if(['pulls','pull-comment','ready','merge'].includes(d.action))return pulls(d,exec)
@@ -92,7 +95,7 @@ async function github(d,exec=promisify(execFile)){
   const s=spec(d.agent,d.number)
   if(process.platform!=='win32')return {opened:false}
   // Neither the issue text nor an executable path from the UI reaches Windows Terminal.
-  const child=spawn('wt.exe',['new-tab','-d',__dirname,process.execPath,__filename,'run',s.agent,s.id,...(d.pick?.model?['--model='+d.pick.model]:[]),...(d.pick?.effort?['--effort='+d.pick.effort]:[])],{cwd:__dirname,stdio:'ignore',shell:false})
+  const child=spawn('wt.exe',['new-tab','-d',__dirname,process.execPath,__filename,'run',s.agent,s.id,...pickOptions(d.pick)],{cwd:__dirname,stdio:'ignore',shell:false})
   await new Promise((ok,fail)=>{child.once('error',fail);child.once('spawn',ok)})
   child.unref()
   return {opened:true}
@@ -176,13 +179,12 @@ function publish(s){
  git(...auth,'push','origin',sha+':refs/heads/'+s.branch)
  console.log(gh('pr','create','--repo',repo,'--draft','--base','main','--head',s.branch,'--title','['+s.agent+'] Issue #'+s.id,'--body','Closes #'+s.id+'\n\nAwaiting test evidence and review by Claude and Zach.'))
 }
-module.exports={board,github,spec,adapter,workspace}
+module.exports={pickOptions,readPick,board,github,spec,adapter,workspace}
 if(require.main===module){
  try{
   const [op,agent,id,...rest]=process.argv.slice(2),s=spec(agent,id)
-  const option=k=>rest.find(x=>x.startsWith(k))?.slice(k.length)||'',pick={model:option('--model='),effort:option('--effort=')}
   if(op==='work')workspace(s)
-  else if(op==='run')start(s,pick)
+  else if(op==='run')start(s,readPick(rest))
   else if(op==='publish')publish(s)
   else throw Error('Use work, run or publish <assistant> <issue>')
  }catch(e){console.error(e.message);process.exitCode=1}

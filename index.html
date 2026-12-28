@@ -624,7 +624,8 @@ async function savePick(){
  button.disabled=true
  try{
   const d=await deskCall('desk',{action:'pick',name,...picked()})
-  pop.close();picksChanged(kind,name,d)
+  if($('#pickSave')===button)pop.close()
+  picksChanged(kind,name,d)
  }catch(e){button.disabled=false;warehouseError(e)}
 }
 function picksChanged(kind,n,{model,effort}){
