@@ -45,7 +45,7 @@ function save(){
 function officeAction(actor,kind,target,value){
  if(actor!==ownerId)throw Error('Owner only')
  switch(kind){
- case 'award':if(!agents.includes(target))throw Error('Unknown desk');office.prizes[target]=value;break
+ case 'award':if(![...agents,...guestNames].includes(target))throw Error('Unknown desk');office.prizes[target]=value;break
  case 'mail':office.mail.unshift([target,value]);break
  case 'milestone':office.wins.unshift(value);break
  default:throw Error('Unknown action')
@@ -56,15 +56,16 @@ function localTask(action,payload){return workers.get('Codex').adapter(action,pa
 
 function esc(v){return String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')}
 let state={log:[],status:'Offline'},after=null,parcel=null,active='',clip=[],draft='',t=0
-const agents=['Codex','Gemini','Claude'],colors=[green,ice,gold]
+const agents=['Codex','Gemini','Claude'],guestNames=['Guest 1','Guest 2','Guest 3'],colors=[green,ice,gold]
 function r(a,b,w,h,k){c.fillStyle=k;c.fillRect(Math.round(a),Math.round(b),w,h)}
 function text(s,a,b,k=white,z=8){c.fillStyle=k;c.textAlign='center';c.font='bold '+z+'px monospace';c.fillText(s,Math.round(a),Math.round(b))}
 const art={},capsules=['code','research','plans','urgent','build','priority']
 let floor=0,hover=null,previous=0
 const floors=['office','warehouse']
-const crew=['Zach','Gemini','Codex','Claude','Guest','Pam']
+const crew=['Zach','Gemini','Codex','Claude','Guest','Guest1','Guest2','Guest3','Pam']
 const prizes=['Golden coffee mug','Brass capsule','Off-road buggy','Golden floppy','Green CRT','Rubber duck debugger','Cyan crystal','Vacuum-tube lamp','Cactus','Arcade cabinet','Bug-squasher shield','Brass stapler','Lightning badge','Code books','Keyboard crown']
-const prizePos=[[538,338],[698,404],[853,475]]
+// The three desks on the main floor, then the three guest desks in the workshop.
+const prizePos=[[538,338],[698,404],[853,475],[430,602],[657,487],[789,557]]
 function awards(name){
  return `<p>${name} · One new collectible per milestone. ${Math.min(15,1+S.wins.length)} / 15 available.</p><div class="prizes">`+
  prizes.map((label,i)=>`<button ${i>S.wins.length?'disabled':''} onclick="equip('${name}',${i})"><span style="background-position:${i%5*25}% ${Math.floor(i/5)*50}%"></span>${i>S.wins.length?'🔒 ':''}${label}</button>`).join('')+`</div><button onclick="equip('${name}',-1)">Clear desk</button>`
@@ -73,7 +74,7 @@ function equip(name,i){
  if(i>S.wins.length||i>=15)return
  officeAction(ownerId,'award',name,i<0?'':prizes[i]);pop.close()
 }
-if(typeof Image!=='undefined')for(const key of ['office','warehouse','doors','awards',...crew,'ZachMoves','ElevatorShaft','ElevatorCar','ElevatorGate',...['Codex','Gemini','Claude','Guest','Pam'].map(n=>n+'Sit'),'CatBlack','CatTabby','CatTree',...capsules]){
+if(typeof Image!=='undefined')for(const key of ['office','warehouse','doors','awards',...crew,'ZachMoves','ElevatorShaft','ElevatorCar','ElevatorGate',...crew.slice(1).map(n=>n+'Sit'),'CatBlack','CatTabby','CatTree',...capsules]){
  const img=new Image()
  img.onload=()=>{art[key]=img}
  img.src=window.zqImages?.[key]||'assets/'+key+'.webp'
@@ -87,6 +88,8 @@ function moveFrame({kind,at,left}){
  const frame=swings[Math.min(swings.length-1,Math.floor((t-at)/beat))]
  return {row:moves.indexOf(kind),col:frame+(left?4:0)}
 }
+// Guest 1 is drawn by Guest1.webp. Without it, that guest wears the shared Guest sheet.
+function lookOf(name){const own=name.replace(' ','');return name.startsWith('Guest ')&&!art[own]?'Guest':own}
 function sprite(actor,name,lift=0){
  const swing=actor.move&&art[name+'Moves']&&moveFrame(actor.move)
  const rising=t<actor.rise,sitting=(actor.seated||rising)&&art[name+'Sit']
@@ -580,7 +583,7 @@ function animateStaff(i,speed){
  }else if(goal===life.desks[i]){key='idle';line='';level=a.home;goal=life.idle[i][0]}
  a.mode=mode
  const moved=a.goal!==goal||a.goalLevel!==level
- if(a.seated&&moved){a.seated=0;if(art[(a.home?'Guest':a.name)+'Sit'])a.rise=t+250}
+ if(a.seated&&moved){a.seated=0;if(art[lookOf(a.name)+'Sit'])a.rise=t+250}
  if(t<a.rise)return
  if(moved||a.key!==key||a.phrase!==line){
   a.goal=goal;a.goalLevel=level;a.key=key;a.phrase=line;a.since=0
@@ -608,20 +611,22 @@ function wrapLine(s,max=s.length>38?Math.ceil(s.length/Math.ceil(s.length/38))+7
  }
  return rows
 }
+const calm=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion:reduce)').matches
 function speech(a,placed){
  if(a.until<=t||!a.line)return
- const rows=wrapLine(a.line),h=12+18*rows.length
+ const rows=wrapLine(a.line),h=12+18*rows.length,loud=a.loud===a.line,fill=loud?'#ffb3a8':'#fff1ce'
  const w=Math.max(...rows.map(s=>s.length))*9+24,x=Math.round(Math.max(w/2+4,Math.min(1340-w/2,a.x)))
  let y=Math.round(a.y)-85-h,b
  while(b=placed.find(b=>Math.abs(b.x-x)<(w+b.w)/2+5&&y<b.y+b.h+10&&b.y<y+h+10))y=b.y-h-11
  placed.push({x,y,w,h})
- r(x-w/2,y,w,h,ink);r(x-w/2+3,y+3,w-6,h-6,'#fff1ce')
- r(x-6,y+h,12,5,ink);r(x-3,y+h-2,6,5,'#fff1ce')
+ if(loud&&!calm)y+=Math.floor(t/70)%2*3
+ r(x-w/2,y,w,h,ink);r(x-w/2+3,y+3,w-6,h-6,fill)
+ r(x-6,y+h,12,5,ink);r(x-3,y+h-2,6,5,fill)
  rows.forEach((s,i)=>text(s,x,y+20+18*i,ink,14))
 }
 function paintStaff(a){
  const moving=a.path.length
- sprite(a,a.home?'Guest':a.name,t<a.struck?10:0)
+ sprite(a,lookOf(a.name),t<a.struck?10:0)
  if(moving)return
  if(a.key==='coffee'){const x=a.x+(a===pam?8:17),y=a.y-(a===pam?34:40);r(x,y,12,13,white);r(x+1,y+1,10,3,'#603b26')}
  if(a.key==='hoops'){
@@ -688,7 +693,8 @@ function hit(e,right){
  // Someone on a break may have their desk on the other floor. Then open it without walking there.
  const spot=zones[floor].find(([name])=>name===n)?.[5]
  if(n)actions['Open '+n]=()=>spot===undefined?visit(n):walk(...aisles[floor][spot],()=>visit(n))
-if(agents.includes(n))agentActions(n,actions)
+if(agents.includes(n))actions['Send tube to '+n]=()=>openTube(n)
+if([...agents,...guestNames].includes(n))agentActions(n,actions)
 if(!right&&!cat)return actions[n&&!bare?'Open '+n:'Walk here']()
 menu.replaceChildren();for(let [k,v] of Object.entries(actions)){let el=document.createElement('button');el.textContent=k;el.onclick=()=>{menu.hidden=true;v()};menu.append(el)}
 menu.hidden=false
@@ -706,7 +712,6 @@ function placeMenu(y=parseFloat(menu.style.top)){
  menu.style.top=Math.max(0,Math.min(innerHeight-menu.offsetHeight-8,y))+'px'
 }
 function agentActions(n,actions){
- actions['Send tube to '+n]=()=>openTube(n)
  actions['Award trophy']=()=>panel('Award',n)
  const a=team.find(x=>x.name===n)
  actions['Bonk']=()=>strike(n,'Bonk',()=>{msg.textContent='HR has been notified. HR is a fern.'})
@@ -932,12 +937,12 @@ function draw(time){
  else r(0,0,1344,756,'#201f1e')
  if(!floor){
   paintDoors()
-  agents.forEach((name,i)=>{
-   const k=prizes.indexOf(S.prizes[name]),[x,y]=prizePos[i]
-   if(k>=0&&art.awards)c.drawImage(art.awards,54+k%5*257,41+Math.floor(k/5)*234,206,205,x-19,y-36,38,38)
-   else if(S.prizes[name])text('★',x,y,gold,22)
-  })
  }
+ (floor?guestNames:agents).forEach((name,i)=>{
+  const k=prizes.indexOf(S.prizes[name]),[x,y]=prizePos[floor*3+i]
+  if(k>=0&&art.awards)c.drawImage(art.awards,54+k%5*257,41+Math.floor(k/5)*234,206,205,x-19,y-36,38,38)
+  else if(S.prizes[name])text('★',x,y,gold,22)
+ })
  staffFrame(speed)
  pamFrame(speed)
  catFrame(speed)
@@ -2131,7 +2136,7 @@ function workFacts(){
   if(name===line.current)add('tube',name+line.seq,a,'Answering a tube'+from+'.','Writing back. The tube was'+(from||' for me')+'.')
   else add('wait',name+line.seq,a,'I have a tube'+from+' to answer.','My turn at the tubes is coming up.')
  }
- // GitHub is read every five minutes, so older news than that is not repeated.
+ // GitHub is read about once a minute. When that keeps failing, old news is dropped.
  const fresh=Date.now()-pamBoard.at<660000
  if(fresh)for(const p of pamBoard.pulls){
   const a=team[agents.findIndex(n=>n.toLowerCase()===p.agent)],n='#'+p.number,title=quote(parseAssignment(p.title)?.task||p.title)
@@ -2185,8 +2190,54 @@ function talkFrame(f){
  const ms=2200+45*next.text.length
  say(next.a,next.text,ms);talk.at++;talk.next=t+ms+250
 }
+// A merge that keeps waiting gets the whole floor yelling at Zach until it is merged or no longer ready.
+const waiting=new Map(),patience=30000
+let yells=[],nextYell=0,yellTurn=0,yellFloor=0
+const mergeable=()=>role==='boss'&&Date.now()-pamBoard.at<180000?pamBoard.pulls.filter(p=>p.blocked===''&&!p.changesRequested):[]
+const shouts=[
+ n=>'BOSS! '+n+' IS READY!',n=>'MERGE IT! MERGE '+n+'!',()=>'ZACH! THE BUTTON! PRESS IT!',n=>n+' PASSED ITS TESTS! WHAT MORE DO YOU WANT?',
+ ()=>'YOUR COMPUTER, BOSS! GO!',n=>'WE ARE ALL LOOKING AT '+n+'!',()=>'CLICK! IT! CLICK! IT!'
+],hoarse=[
+ (n,m)=>n+' HAS WAITED '+m+' MINUTES!',()=>'I AM LOSING MY VOICE, ZACH!',n=>'THE FERN COULD HAVE MERGED '+n+' BY NOW!',
+ ()=>'MY COFFEE WENT COLD! TWICE!',(n,m)=>m+' MINUTES, BOSS! '+m+'!',n=>'PLEASE! '+n+' HAS A FAMILY!'
+]
+function overdue(now=Date.now()){
+ const ready=mergeable()
+ for(const n of waiting.keys())if(!ready.some(p=>p.number===n))waiting.delete(n)
+ for(const p of ready)if(!waiting.has(p.number))waiting.set(p.number,now)
+ return ready.filter(p=>now-waiting.get(p.number)>=patience).sort((a,b)=>waiting.get(a.number)-waiting.get(b.number))
+}
+// Yelling happens on the floor Zach is on. Returns that floor while it lasts.
+function yellFrame(){
+ const late=overdue()
+ if(!late.length){
+  if(nextYell)for(const a of team)if(a.line&&a.loud===a.line)a.until=0
+  yells=[];nextYell=0
+  return -1
+ }
+ // The yelling follows Zach to the other floor.
+ if(floor!==yellFloor){yellFloor=floor;yells=[];nextYell=t}
+ if(t>=nextYell){
+  const p=late[yellTurn%late.length],owner=p.agent
+  const crowd=team.filter(a=>standing(a,floor)).sort((a,b)=>(b.name.toLowerCase()===owner)-(a.name.toLowerCase()===owner))
+  if(talks[floor]){for(const l of talks[floor].lines)if(l.a.line===l.text)l.a.until=0;talks[floor]=null}
+  const minutes=Math.floor((Date.now()-waiting.get(p.number))/60000),lines=minutes<2?shouts:hoarse
+  yells=crowd.map((a,i)=>({a,at:t+i*700,number:p.number,text:lines[(yellTurn*3+i)%lines.length]('#'+p.number,minutes)}))
+  yellTurn++;nextYell=t+(crowd.length?10000:1000)
+ }
+ while(yells[0]?.at<=t){
+  const {a,number,text}=yells.shift()
+  // Real news on someone's screen stays there.
+  if(!standing(a,floor)||a.until>t||!late.some(p=>p.number===number))continue
+  if(!a.seated)a.flip=me.x<a.x
+  a.loud=text;say(a,text,3600)
+ }
+ return floor
+}
 function banterFrame(){
+ const noisy=yellFrame()
  for(let f=0;f<2;f++){
+  if(f===noisy)continue
   if(talks[f]){talkFrame(f);continue}
   if(!hushed(f))continue
   // Two people who met up share their joke first, then the news.
@@ -2243,7 +2294,7 @@ else if(n==='Files')h=btn('Projects','View milestones')+btn('Board')
 else if(n==='Testing')h=btn('Board','Review work')+btn('Showroom','Log an issue')
 else if(n==='Break area')h='<p>Off the clock. The forklift is still on probation.</p>'+btn('Whiteboard')
 else if(n==='Mail')h=tubeView(target)
-else if(n==='Projects'||n==='Library')h='<p>Record a verified mod milestone. Unlock stars at 1, 2 and 3 completed milestones.</p><input id="win" placeholder="ScapeZ · First boss tested"><button onclick="if($(\'#win\').value.trim()){officeAction(ownerId,\'milestone\',null,$(\'#win\').value);panel(\'Projects\')}">Record win</button>'+S.wins.map(w=>'<p>★ '+esc(w)+'</p>').join('')+agents.map(a=>'<button onclick="panel(\'Award\',\''+a+'\')">Reward '+a+'</button>').join('')
+else if(n==='Projects'||n==='Library')h='<p>Record a verified mod milestone. Unlock stars at 1, 2 and 3 completed milestones.</p><input id="win" placeholder="ScapeZ · First boss tested"><button onclick="if($(\'#win\').value.trim()){officeAction(ownerId,\'milestone\',null,$(\'#win\').value);panel(\'Projects\')}">Record win</button>'+S.wins.map(w=>'<p>★ '+esc(w)+'</p>').join('')+[...agents,...guestNames].map(a=>'<button onclick="panel(\'Award\',\''+a+'\')">Reward '+a+'</button>').join('')
 else if(n==='Showroom')h=`<label>View <select onchange="filter=this.value;panel('Showroom')">${projectOptions()}</select></label><label>Save to <select id="album">${projectOptions(false)}</select></label><input type=file multiple accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/ogg" onchange="storeClips(this.files)"><small>Local browser storage · 100 MiB per file · keep originals</small><div id="gallery"></div>`
 else if(n==='Git')h='<p>Review local repository changes through Codex.</p><button onclick="draft=\'Summarize git status and the current diff. Do not modify anything.\';panel(\'Codex\')">Prepare Git review</button>'
 else if(n==='Pam'||n==='Reception')h='<div id="pamBox">'+pamView()+'</div><details><summary>How to get around</summary><p>Click open floor to walk. Click a workstation to approach it. Right-click a teammate to send mail, award a trophy, bonk or slap them, see how much usage they have left, elbow them to change speed, kick them to change model or fire them from what they are working on.</p></details>'
@@ -2260,7 +2311,7 @@ if(n===bossPC)readPulls()
 if(n==='Elbow'||n==='Kick')openPick(n,target)
 if(n==='Mail'||n==='Inbox')showLine()
 if(n==='Pam'||n==='Reception')readPam(60000)
-const row=crew.indexOf(n.startsWith('Guest ')?'Guest':n)
+const row=crew.indexOf(lookOf(n))
 if(row>=0&&art[crew[row]]){
  const face=document.createElement('canvas');face.width=128;face.height=128;face.style='float:left;width:76px;margin:0 12px 10px 0'
  face.getContext('2d').drawImage(art[crew[row]],0,0,128,128,0,0,128,128)
@@ -2291,5 +2342,5 @@ async function send(){
 }
 if(!hosted)heartbeat()
 tidyTubes()
-if(hosted){api('state');setInterval(()=>api('state'),900);pollLine(true);setInterval(pollLine,1500);pollWork(true);setInterval(pollWork,3000);readPam();setInterval(readPam,300000)}else sync()
+if(hosted){api('state');setInterval(()=>api('state'),900);pollLine(true);setInterval(pollLine,1500);pollWork(true);setInterval(pollWork,3000);readPam();setInterval(()=>readPam(mergeable().length?20000:50000),30000)}else sync()
 </script>

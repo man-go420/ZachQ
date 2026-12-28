@@ -199,6 +199,8 @@ clickAt(1100,350);assert.equal(floor,0)
 assert.equal(prizes.length,15)
 equip('Claude',14);assert(!S.prizes.Claude)
 equip('Claude',0);assert.equal(S.prizes.Claude,prizes[0])
+equip('Guest 2',0);assert.equal(JSON.parse(localStorage.zq).prizes['Guest 2'],prizes[0]);assert.throws(()=>officeAction(ownerId,'award','Guest 4',''))
+panel('Projects');assert(pop.innerHTML.includes('Reward Guest 3'))
 for(let i=0;i<6;i++){
  parcel=null;pendingTubes.length=0;deliverTube('Zach','Codex','test',null,i);assert.equal(parcel.type,i)
 }
@@ -295,6 +297,14 @@ plan('coffee',22,0);assert.equal(guest.level,0);assert.deepEqual([guest.x,guest.
 document.createElement=()=>({});menu.replaceChildren=()=>menu.items=[];menu.append=el=>menu.items.push(el);menu.prepend=()=>{};menu.style={}
 Object.assign(globalThis,{innerWidth:1344,innerHeight:756});active=''
 cv.oncontextmenu({preventDefault(){},clientX:guest.x,clientY:guest.y-40});menu.items.find(el=>el.textContent==='Open Guest 2').onclick();assert.equal(active,'Guest 2')
+// A guest on break can be slapped, bonked and rewarded, but gets no tube from this menu.
+for(const [kind,said] of [['Slap','Ow!'],['Bonk','']]){
+ guest.until=0;cv.oncontextmenu({preventDefault(){},clientX:guest.x,clientY:guest.y-40});assert(!menu.items.some(el=>el.textContent.startsWith('Send tube')))
+ menu.items.find(el=>el.textContent===kind).onclick();while(me.path.length)step(me,4)
+ assert.equal(me.move.kind,kind);t+=300;finishMove();assert(t<guest.struck);if(said)assert(guest.line.startsWith(said));t+=900;finishMove();assert.equal(me.move,null)
+}
+menu.items.find(el=>el.textContent==='Award trophy').onclick();assert(pop.innerHTML.includes("equip('Guest 2',0)")&&active==='Award')
+assert.equal(lookOf('Guest 2'),'Guest');art.Guest2={};assert.equal(lookOf('Guest 2'),'Guest2');assert.equal(lookOf('Claude'),'Claude');delete art.Guest2;active=''
 plan('idle',life.idle[4][0],1);assert.equal(guest.level,1);assert.deepEqual([guest.x,guest.y],aisles[1][life.idle[4][0]])
 // Everyone sits in their cubicle while they have a tube or a task, and leaves when it is done.
 const settle=()=>{for(let n=0;n<900;n++){t+=16;for(let i=0;i<6;i++)animateStaff(i,4)}},seats=()=>team.filter(a=>a.seated).map(a=>a.name).join()
@@ -381,6 +391,35 @@ office({protocol:'http:'})(`
 `)
 console.log('Passed: banter from real facts only, one talk at a time per floor, interruptions and no server calls.')
 
+// The office yells only about merges that can happen now, after 30 seconds, until they are gone.
+office({protocol:'http:'})(`
+{
+ api=pollLine=()=>{};fetch=()=>{throw Error('Yelling must not call the server')}
+ let now=1e12;Date.now=()=>now
+ const pull=(number,more)=>({number,title:'Door',agent:'claude',blocked:'',changesRequested:false,...more}),mail=S.mail.length
+ const loud=()=>team.filter(a=>a.until>t&&a.line&&a.loud===a.line)
+ const run=ms=>{const seen=[];for(const end=t+ms;t<end;){t+=50;now+=50;pamBoard.at=now;staffFrame(3);pamFrame(3);banterFrame();for(const a of loud())if(!seen.includes(a.line))seen.push(a.line)}return seen}
+ pamBoard={issues:[],note:'',at:now,pulls:[pull(1,{blocked:'Still a draft. Mark it ready first.'}),pull(2,{blocked:'Tests failed. Send it back for a fix.'}),pull(3,{changesRequested:true})]}
+ assert.equal(run(60000).length,0)
+ pamBoard.pulls.push(pull(46));assert.equal(run(29000).length,0)
+ const first=run(20000);assert(first.length>2&&first.some(s=>s.includes('#46'))&&!first.some(s=>/#[123]\\b/.test(s)))
+ assert(run(150000).some(s=>/#46 HAS WAITED [23] MINUTES/.test(s)))
+ for(let i=0;i<999&&!yells.length;i++)run(50)
+ switchFloor();run(5000);assert(loud().some(a=>a.level===1)&&!loud().some(a=>a.level===0));switchFloor();run(5000)
+ // A real delivery stays on screen, and everyone stops the moment it is merged.
+ for(let i=0;i<999&&!loud().length;i++)run(50)
+ say(team[0],'Tube delivery!',2200);run(1000);assert.equal(team[0].line,'Tube delivery!')
+ for(let i=0;i<999&&!loud().length;i++)run(50)
+ assert(loud().length);pamBoard.pulls.pop();run(50);assert.equal(loud().length,0);assert.equal(run(40000).length,0)
+ // Old GitHub news and guests keep quiet, and Pam still gets home.
+ pamBoard.pulls.push(pull(47));run(40000);assert(nextYell);now+=200000;banterFrame();assert.equal(nextYell,0)
+ role='guest';assert.equal(run(40000).length,0);role='boss'
+ let home=false;run(35000);for(let i=0;i<400;i++){run(500);home||=pam.turn%5===1&&!!pam.seated}assert(home)
+ assert.equal(S.mail.length,mail)
+}
+`)
+console.log('Passed: yelling only for merges that can happen, after 30 seconds, until they are gone.')
+
 // Check every directional cell and all strip boundaries without a browser.
 office()(`
 {
@@ -396,18 +435,18 @@ office()(`
    for(let i=0;i<8;i++){step(actor,13);sprite(actor,name)}
   }
  }
- assert.equal(seen.size,192)
+ assert.equal(seen.size,288)
  for(const [i,name] of capsules.entries()){
   const large=[0,4,5].includes(i)
   art[name]={name,width:large?1449:512,height:large?182:64}
   parcel=null;routeTube(stops.Zach,stops.Claude,i)
   for(let f=0;f<8;f++){t=parcel.t+65*f;drawTube()}
  }
- assert.equal(seen.size,240)
+ assert.equal(seen.size,336)
  c.drawImage=old
 }
 `)
-console.log('Passed: 192 walk cells and 48 in-transit capsule frames.')
+console.log('Passed: 288 walk cells and 48 in-transit capsule frames.')
 office()(`
 panel('GitHub')
 assert(pop.innerHTML.includes('man-go420/ZachQ'))
@@ -615,7 +654,7 @@ office()(`{
  // A door opens for a cat like it does for anyone else.
  {const d=doors[0],[[x,y],[u,v]]=d.base;Object.assign(cats[0],{level:0,x:(x+u)/2,y:(y+v)/2,path:[]})
  for(const k of doors){k.open=0;k.hold=0}
- moveDoors(cats,t,1000);assert.equal(d.open,1);cats[0].level=1;d.hold=0;moveDoors(cats,t,1000);assert.equal(d.open,0)}
+ moveDoors([cats[0]],t,1000);assert.equal(d.open,1);cats[0].level=1;d.hold=0;moveDoors([cats[0]],t,1000);assert.equal(d.open,0)}
  // A click on a cat offers both, on either button. Without art there is no cat to click.
  cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756})
  const cat=cats[0];Object.assign(cat,{x:600,y:480,level:0,path:[],lift:0,toy:null,next:1e9})
