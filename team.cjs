@@ -1,7 +1,7 @@
 'use strict'
 const {spawn,execFile,execFileSync,spawnSync}=require('node:child_process')
 const {promisify}=require('node:util')
-const {effortArgs}=require('./relay.cjs'),jobs=require('./jobs.cjs')
+const {pickArgs}=require('./relay.cjs'),jobs=require('./jobs.cjs')
 const path=require('node:path'),fs=require('node:fs'),os=require('node:os')
 const repo='man-go420/ZachQ',remote='https://github.com/'+repo+'.git'
 const run=(bin,...args)=>execFileSync(bin,args,{encoding:'utf8',cwd:__dirname}).trim()
@@ -85,6 +85,9 @@ async function pulls(d,exec){
  return {done:false,reason:failed?'GitHub refused the merge. Open it on GitHub for the reason.':'GitHub has not finished the merge. Refresh to check.'}
 }
 // Fixed GitHub destinations. User content is passed as data, never a shell command.
+// The model and speed travel to the new tab as options, and are checked again there before use.
+const pickOptions=pick=>['model','effort'].filter(k=>pick?.[k]).map(k=>'--'+k+'='+pick[k])
+const readPick=options=>Object.fromEntries(['model','effort'].map(k=>[k,options.find(x=>x.startsWith('--'+k+'='))?.slice(k.length+3)||'']))
 async function github(d,exec=promisify(execFile)){
  if(!d.action)return board(exec)
  if(['pulls','pull-comment','ready','merge'].includes(d.action))return pulls(d,exec)
@@ -92,7 +95,7 @@ async function github(d,exec=promisify(execFile)){
   const s=spec(d.agent,d.number)
   if(process.platform!=='win32')return {opened:false}
   // Neither the issue text nor an executable path from the UI reaches Windows Terminal.
-  const child=spawn('wt.exe',['new-tab','-d',__dirname,process.execPath,__filename,'run',s.agent,s.id,...(d.effort?[d.effort]:[])],{cwd:__dirname,stdio:'ignore',shell:false})
+  const child=spawn('wt.exe',['new-tab','-d',__dirname,process.execPath,__filename,'run',s.agent,s.id,...pickOptions(d.pick)],{cwd:__dirname,stdio:'ignore',shell:false})
   await new Promise((ok,fail)=>{child.once('error',fail);child.once('spawn',ok)})
   child.unref()
   return {opened:true}
@@ -147,12 +150,12 @@ function adapter(name){
  if(!Array.isArray(cmd)||!cmd.every(x=>typeof x==='string')||!path.isAbsolute(cmd[0]))throw Error('Use a trusted absolute executable path and argument list.')
  return cmd
 }
-function start(s,effort=''){
+function start(s,pick={}){
  const [bin,...args]=adapter(s.agent)
  const known={claude:'Claude',gemini:'Gemini',codex:'Codex'}[s.agent]
  // Ahead of the other options, because agy reads the prompt right after its last one.
- if(known)args.unshift(...effortArgs(known,effort))
- if(s.agent==='gemini'&&process.env.ZACHQ_GEMINI_MODEL)args.unshift('--model',process.env.ZACHQ_GEMINI_MODEL)
+ if(known)args.unshift(...pickArgs(known,pick))
+ if(s.agent==='gemini'&&!pick.model&&process.env.ZACHQ_GEMINI_MODEL)args.unshift('--model',process.env.ZACHQ_GEMINI_MODEL)
  const issue=JSON.parse(gh('issue','view',s.id,'--repo',repo,'--json','title,body,state'))
  if(issue.state!=='OPEN')throw Error('Select an open issue.')
  workspace(s)
@@ -176,12 +179,12 @@ function publish(s){
  git(...auth,'push','origin',sha+':refs/heads/'+s.branch)
  console.log(gh('pr','create','--repo',repo,'--draft','--base','main','--head',s.branch,'--title','['+s.agent+'] Issue #'+s.id,'--body','Closes #'+s.id+'\n\nAwaiting test evidence and review by Claude and Zach.'))
 }
-module.exports={board,github,spec,adapter,workspace}
+module.exports={pickOptions,readPick,board,github,spec,adapter,workspace}
 if(require.main===module){
  try{
-  const [op,agent,id,effort]=process.argv.slice(2),s=spec(agent,id)
+  const [op,agent,id,...rest]=process.argv.slice(2),s=spec(agent,id)
   if(op==='work')workspace(s)
-  else if(op==='run')start(s,effort)
+  else if(op==='run')start(s,readPick(rest))
   else if(op==='publish')publish(s)
   else throw Error('Use work, run or publish <assistant> <issue>')
  }catch(e){console.error(e.message);process.exitCode=1}

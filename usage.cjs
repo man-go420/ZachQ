@@ -60,8 +60,9 @@ const sources={
   }
  }
 }
-function ask(name,codex,wait){
- const {command,open,read}=sources[name],[bin,...args]=command(codex)
+// Starts a command that answers in JSON lines, and ends it as soon as it has.
+function ask(name,{command,open,read},codex,wait=45000,subject='its usage'){
+ const [bin,...args]=command(codex)
  const cwd=fs.mkdtempSync(path.join(os.tmpdir(),'zq-usage-'))
  return new Promise((ok,fail)=>{
   const child=spawn(bin,args,{cwd,shell:false,windowsHide:true})
@@ -72,10 +73,10 @@ function ask(name,codex,wait){
    if(child.pid&&child.exitCode===null)endProcess(child)
    e?fail(e):ok(value)
   }
-  const timer=setTimeout(()=>finish(Error(name+' took too long to report its usage.')),wait)
+  const timer=setTimeout(()=>finish(Error(name+' took too long to report '+subject+'.')),wait)
   const send=m=>child.stdin.write(JSON.stringify(m)+'\n')
   child.on('error',e=>finish(Error(e.code==='ENOENT'?`The ${bin} command is not installed on this computer.`:`The ${bin} command could not start.`)))
-  child.on('close',()=>{buf+='\n';take('');finish(Error(name+' did not report its usage. Check its sign-in.'));fs.rm(cwd,{recursive:true,force:true,maxRetries:3},()=>{})})
+  child.on('close',()=>{buf+='\n';take('');finish(Error(name+' did not report '+subject+'. Check its sign-in.'));fs.rm(cwd,{recursive:true,force:true,maxRetries:3},()=>{})})
   child.stdin.on('error',()=>{});child.stderr.resume()
   child.stdout.setEncoding('utf8').on('data',take)
   function take(s){
@@ -90,7 +91,7 @@ function ask(name,codex,wait){
   if(!open.length)child.stdin.end()
  })
 }
-function create({codex=['codex'],query=(name)=>ask(name,codex,45000),now=Date.now}={}){
+function create({codex=['codex'],query=(name)=>ask(name,sources[name],codex),now=Date.now}={}){
  const known={},pending={}
  // A failed check keeps the last real numbers with their own time, next to the reason.
  async function check(name,again=false){
@@ -108,4 +109,4 @@ function create({codex=['codex'],query=(name)=>ask(name,codex,45000),now=Date.no
  }
  return {check}
 }
-module.exports={create,sources,claudeLimits,codexLimits,geminiLimits}
+module.exports={create,ask,sources,claudeLimits,codexLimits,geminiLimits}

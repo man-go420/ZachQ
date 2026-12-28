@@ -10,7 +10,7 @@ if(!exe){let shim=files.find(x=>/\.cmd$/i.test(x));prefix=[path.join(path.dirnam
 version=execFileSync(exe,[...prefix,'--version'],{encoding:'utf8'}).trim()
 }catch{console.log('Codex CLI unavailable. Office only.')}
 const talk=require('./talk.cjs').create({codex:[exe,...prefix]})
-const usage=require('./usage.cjs').create({codex:[exe,...prefix]}),jobs=require('./jobs.cjs'),names=['Claude','Gemini','Codex']
+const usage=require('./usage.cjs').create({codex:[exe,...prefix]}),jobs=require('./jobs.cjs'),models=require('./models.cjs').create({codex:[exe,...prefix]}),names=['Claude','Gemini','Codex']
 const sim=require('./life.js')
 const clockFile=path.join(__dirname,'.zq-life.json')
 let officeClock=sim.create(),clockWarning=''
@@ -39,7 +39,7 @@ if(project!==dir||last!==mode||d.fresh){thread='';log=[]}
 project=dir;last=mode
 let args=[...prefix,'exec','--json','--skip-git-repo-check','--sandbox',mode]
 if(d.model)args.push('-m',d.model)
-if(['low','medium','high','xhigh'].includes(d.effort))args.push('-c','model_reasoning_effort="'+d.effort+'"')
+if(['low','medium','high','xhigh','max'].includes(d.effort))args.push('-c','model_reasoning_effort="'+d.effort+'"')
 if(thread)args.push('resume',thread)
 args.push('-')
 runId=require('crypto').randomUUID();offset=log.length
@@ -65,10 +65,10 @@ if(win)execFileSync('taskkill.exe',['/PID',String(job.pid),'/T','/F'])
 else process.kill(-job.pid,'SIGTERM')
 status='Stopping'}
 // What one assistant is doing, across tubes, the Codex terminal here and GitHub assignments in their own windows.
-async function desk({action,name}){
+async function desk({action,name,model,effort}){
  if(!names.includes(name))throw Error('Unknown assistant')
  const agent=name.toLowerCase(),stopped=[],problems=[]
- if(action==='elbow')talk.elbow(name)
+ if(action==='pick')talk.pick(name,await models.check(name,{model,effort}))
  else if(action==='fire'){
   if(talk.fire(name))stopped.push('its tube reply')
   try{if(name==='Codex'&&job){stop();stopped.push('its task')}}catch{problems.push('The Codex task did not stop.')}
@@ -102,8 +102,9 @@ if(req.url==='/pam')return res.end(JSON.stringify(await require('./pam.cjs').ask
 if(req.url==='/talk')return res.end(JSON.stringify(talk.handle(d)))
 if(req.url==='/guest')return res.end(JSON.stringify(await talk.answerGuest(d)))
 if(req.url==='/usage')return res.end(JSON.stringify(await usage.check(d.name,d.again===true)))
+if(req.url==='/models')return res.end(JSON.stringify(await models.list(d.name)))
 if(req.url==='/desk')return res.end(JSON.stringify(await desk(d)))
-if(req.url==='/github'){const known=names.find(n=>n.toLowerCase()===d.agent);d.effort=known?talk.desk(known).effort:'';try{return res.end(JSON.stringify(await require('./team.cjs').github(d)))}catch{res.writeHead(503);return res.end('GitHub unavailable')}}
+if(req.url==='/github'){const known=names.find(n=>n.toLowerCase()===d.agent);d.pick=known&&talk.desk(known);try{return res.end(JSON.stringify(await require('./team.cjs').github(d)))}catch{res.writeHead(503);return res.end('GitHub unavailable')}}
 if(req.url==='/run')task(d)
 if(req.url==='/stop')stop()
 updateClock();res.end(JSON.stringify({officeClock,clockWarning,runId,offset,version,status,log,busy:!!job,project}))}catch(e){res.writeHead(400);res.end(e.message)}
