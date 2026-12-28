@@ -463,7 +463,7 @@ assert(Math.hypot(end[0]-desk[0],end[1]-desk[1])<10)}
 {const claude=team.find(a=>a.name==='Claude');let landed=0;const go=n=>{for(let i=0;i<n;i++){t+=16;step(me,4);finishMove();animateStaff(team.indexOf(claude),4)}}
 Object.assign(claude,{x:290,y:370,path:[[400,400]],held:0});Object.assign(me,{x:460,y:485,path:[]})
 strike('Claude','Kick',()=>landed++);while(me.path.length)go(1)
-assert.equal(claude.x,290);assert(Math.abs(Math.abs(me.x-claude.x)-36)<8&&Math.abs(me.y-claude.y)<8);assert.equal(me.flip,claude.x<me.x)
+assert.equal(claude.x,290);assert(Math.abs(Math.abs(me.x-claude.x)-44)<8&&Math.abs(me.y-claude.y)<8);assert.equal(me.flip,claude.x<me.x)
 assert.equal(landed,0);assert.deepEqual(moveFrame(me.move),{row:0,col:me.flip?4:0});go(15);assert.equal(landed,1);go(40);assert.equal(landed,1);assert.equal(me.move,null)
 // Walking off instead frees the assistant and nothing lands.
 strike('Claude','Bonk',()=>landed++);walk(700,560);go(2);assert.equal(claude.held,0);go(400);assert.equal(landed,1)

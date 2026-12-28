@@ -411,8 +411,8 @@ function strike(n,kind,landed){
  const land=()=>{a.struck=t+350;a.held=t+500;landed()}
  me.move=null
  if(a.level!==floor)return land()
- const reachable=side=>({side,...closest(a.x+side*36,a.y)})
- const off=p=>Math.hypot(p.x-a.x-p.side*36,p.y-a.y)*4+Math.hypot(p.x-me.x,p.y-me.y)
+ const reachable=side=>({side,...closest(a.x+side*44,a.y)})
+ const off=p=>Math.hypot(p.x-a.x-p.side*44,p.y-a.y)*4+Math.hypot(p.x-me.x,p.y-me.y)
  const spot=[-1,1].map(reachable).sort((p,q)=>off(p)-off(q))[0]
  const arrive=()=>{
   me.chase=null;a.held=t+1000
@@ -428,7 +428,8 @@ function finishMove(){
  if(me.chase&&after!==me.chase.arrive){me.chase.a.held=0;me.chase=null}
  const m=me.move
  if(!m)return
- if(m.land&&t-m.at>=swings.indexOf(2)*beat){m.land();m.land=null}
+ // The hammer comes down on the way through. The others land when fully stretched.
+ if(m.land&&t-m.at>=swings.indexOf(m.kind==='Bonk'?1:2)*beat){m.land();m.land=null}
  if(t-m.at>=swings.length*beat||me.path.length){m.land?.();me.move=null}
 }
 function animateStaff(i,speed){

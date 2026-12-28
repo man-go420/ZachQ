@@ -26,3 +26,5 @@ The original crew and mail boards are references only. The live office uses the 
 - Pam.webp drawn by Gemini on 2026-12-28 for issue 18. Claude removed the green background and aligned the 32 frames to the same 128 × 128 grid. Her walk is four poses played twice.
 
 Gemini also drew the sitting sheets on 2026-12-28 and Claude cut them out. They are optional and are named PamSit.webp, CodexSit.webp, GeminiSit.webp, ClaudeSit.webp and GuestSit.webp. Each is 512 × 128 with one row of four frames: half seated, then three frames of typing. The chair base centre is at (64,116). Without a sheet the character stands at the seat.
+
+ZachMoves.webp is Zach's kick, slap, bonk and elbow, one row each, drawn by Gemini on 2026-12-28 for issue 37. Claude removed the green background and aligned the frames to the 128 × 128 grid. Columns 1 to 4 face down-right: wind up, swing, contact, recover. Columns 5 to 8 are the same frames mirrored. Without it the moves still work, but Zach only stands there.
