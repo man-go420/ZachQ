@@ -89,7 +89,7 @@ if(req.url==='/life.js'&&req.method==='GET'){
  res.setHeader('Content-Type','application/javascript')
  return res.end(fs.readFileSync(path.join(__dirname,'life.js')))
 }
-if(req.method==='GET'&&/^\/assets\/((office|warehouse|doors|awards|Zach(Moves)?|(Codex|Gemini|Claude|Guest|Pam)(Sit)?|code|research|plans|urgent|build|priority)\.webp|poses\.js)$/.test(req.url)){
+if(req.method==='GET'&&/^\/assets\/((office|warehouse|doors|awards|Zach(Moves)?|(Codex|Gemini|Claude|Guest|Pam)(Sit)?|Cat(Black|Tabby|Tree)|code|research|plans|urgent|build|priority)\.webp|poses\.js)$/.test(req.url)){
  const file=path.join(__dirname,req.url)
  try{const meta=fs.lstatSync(file);if(!meta.isFile()||meta.size>4000000)throw Error()
  const bytes=fs.readFileSync(file);res.setHeader('Content-Type',req.url.endsWith('.js')?'application/javascript':'image/webp');res.setHeader('X-Content-Type-Options','nosniff');return res.end(bytes)}

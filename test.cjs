@@ -565,6 +565,49 @@ assert.equal(calls.map(d=>d.action+d.to+d.text+d.limit).join(),'sendGeminiHello6
 tubeLimit=quiet;const before=S.mail.length;post('Gemini');assert.equal(calls.length,2);assert.equal(S.mail.length,before+1)
 `)
 office()("openTube('Claude');assert(!pop.innerHTML.includes('Replies allowed'))")
+// The cats visit both floors and the tree, stay on walkable floor, and never join the staff.
+office()(`{
+ const seen=cats.map(()=>new Set()),far=cats.map(()=>0),naps=new Set(),perched=new Set()
+ const from=cats.map(a=>[a.x,a.y]),ok=a=>{const k=Math.floor(a.x/cell)+Math.floor(a.y/cell)*cols;return [0,1,-1,cols,-cols].some(d=>reach[a.level][k+d])}
+ assert(cats.every(ok)&&reach[0][Math.floor(tree.front[0]/cell)+Math.floor(tree.front[1]/cell)*cols])
+ const run=()=>{t+=50;catFrame(6);cats.forEach(a=>assert(a.lift?a.level===tree.level&&!a.path.length:ok(a),'A cat left the floor at '+[a.level,a.x,a.y,a.goal]))}
+ for(let i=0;i<40000;i++){
+  run()
+  cats.forEach((a,k)=>{
+   seen[k].add(a.level);if(a.lift)perched.add(k);far[k]=Math.max(far[k],Math.hypot(a.x-from[k][0],a.y-from[k][1]));naps.add(a.nap)
+  })
+ }
+ assert(seen.every(s=>s.size===2)&&far.every(d=>d>200)&&naps.size===2&&perched.size===2)
+ assert(!team.some(a=>cats.includes(a)))
+ // Off the stairs, a cat always heads somewhere on the new floor instead of straight back.
+ for(let i=0;i<60;i++){
+  const a=cats[0];Object.assign(a,{level:i%2,lift:0,toy:null,goal:'stairs',next:0});[a.x,a.y]=aisles[a.level][stairs[a.level]];a.path=[[a.x,a.y]]
+  catFrame(6);assert(a.level===1-i%2&&a.goal==='floor'&&a.path.length)
+ }
+ // A door opens for a cat like it does for anyone else.
+ {const d=doors[0],[[x,y],[u,v]]=d.base;Object.assign(cats[0],{level:0,x:(x+u)/2,y:(y+v)/2,path:[]})
+ for(const k of doors){k.open=0;k.hold=0}
+ moveDoors(cats,t,1000);assert.equal(d.open,1);cats[0].level=1;d.hold=0;moveDoors(cats,t,1000);assert.equal(d.open,0)}
+ // A click on a cat offers both, on either button. Without art there is no cat to click.
+ cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756})
+ const cat=cats[0];Object.assign(cat,{x:600,y:480,level:0,path:[],lift:0,toy:null,next:1e9})
+ Object.assign(cats[1],{level:1,path:[],toy:null,lift:0,x:500,y:640,next:1e9})
+ Object.assign(me,{x:460,y:485,path:[]});assert(!catAt(600,470))
+ art.CatBlack={};assert.equal(catAt(600,470),cat);assert(!catAt(600,400))
+ const moves=catActions(cat);assert.equal(Object.keys(moves).join(),'Pet the black cat,Play with the black cat')
+ moves['Pet the black cat']();assert(!cat.purr||cat.purr<t)
+ for(let i=0;i<600&&me.path.length;i++){step(me,3);run()}
+ assert(cat.purr>t&&!cat.path.length&&Math.hypot(me.x-cat.x,me.y-cat.y)<40)
+ // Five throws, then it settles down again.
+ moves['Play with the black cat']();let throws=new Set(),n=0
+ while(cat.toy&&n++<20000){throws.add(cat.toy.left);run();if(cat.toy)assert(cat.toy.x>0)}
+ assert(!cat.toy&&throws.size===5&&cat.purr>t)
+ // Walking away instead of petting lets the cat go.
+ cat.purr=0;petCat(cat);me.path=[];after=null
+ for(let i=0;i<2000&&!cat.path.length;i++)run()
+ assert(cat.path.length&&!cat.purr)
+}`)
+console.log('Passed: both cats wander both floors, use the tree, stay on walkable floor, and can be petted and played with.')
 require('./work-test.cjs')
 const workOffice=office({protocol:'http:'})
 ;(async()=>{
