@@ -597,7 +597,7 @@ office()(`{
  // A door opens for a cat like it does for anyone else.
  {const d=doors[0],[[x,y],[u,v]]=d.base;Object.assign(cats[0],{level:0,x:(x+u)/2,y:(y+v)/2,path:[]})
  for(const k of doors){k.open=0;k.hold=0}
- moveDoors(cats,t,1000);assert.equal(d.open,1);cats[0].level=1;d.hold=0;moveDoors(cats,t,1000);assert.equal(d.open,0)}
+ moveDoors([cats[0]],t,1000);assert.equal(d.open,1);cats[0].level=1;d.hold=0;moveDoors([cats[0]],t,1000);assert.equal(d.open,0)}
  // A click on a cat offers both, on either button. Without art there is no cat to click.
  cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756})
  const cat=cats[0];Object.assign(cat,{x:600,y:480,level:0,path:[],lift:0,toy:null,next:1e9})
