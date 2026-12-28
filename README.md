@@ -37,10 +37,20 @@ Merges and messages also send an office tube to Claude and to the assistant who 
 
 ## Ask Pam what is going on
 
-Pam works at reception. Click her or **Ask Pam** to see what is in progress, what is waiting on you and what is on each assistant's list. She announces the news in the office and walks over to the desk it is about.
+Pam works at reception. Click her or **Ask Pam** to see what is in progress, what is waiting on you and what is on each assistant's list. She announces the news in the office and walks over to the desk it is about. Now and then she takes a coffee break.
 
 - Her status is free. It comes from your task board, tubes, the Codex terminal and open GitHub issues and pull requests, checked every five minutes through GitHub CLI. The simulated office routines are never reported as work. She cannot see work an assistant does outside the office until it reaches GitHub.
 - **Ask Pam** with a typed question starts one local `claude` command, which answers from that same status without tools or files. Each question uses your Claude plan. Nothing starts Claude on its own.
+
+## Check usage, elbow and fire
+
+Right-click Claude, Gemini or Codex, either the person or the desk.
+
+- **Usage** shows how much of each plan limit is left, when it resets and when it was checked. The office asks the `claude`, `agy` or `codex` command itself. No prompt is sent, so checking uses none of the plan. It checks when you open the menu, at most every 3 minutes, or when you press **Check usage again**. If a command cannot say, the menu says so and keeps the last real numbers with their time.
+- **Elbow** switches between Normal, Fast and Careful. Fast asks for low effort and Careful for high effort. Normal leaves the tool's own setting alone, which may already be high. It applies to the next tube reply and the next assignment launched from the office, and for Codex also to the effort chosen in its terminal. Work already running keeps its speed. The choice is saved.
+- **Fire** stops what that assistant is working on: its tube reply, the Codex task, and assignments started with **Launch in Windows Terminal** or `node team.cjs run`. The others carry on. Edits already made stay in their folder, the GitHub issue stays open and the assistant stays in the office.
+
+Assistants you opened yourself, in a chat app or your own terminal, cannot be stopped from here. Assignments launched before this version cannot either.
 
 ## Send live tubes
 

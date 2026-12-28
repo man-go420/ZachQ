@@ -8,11 +8,18 @@ function request(name,code,from){
  const sign={Gemini:';) Gemini',Claude:':) Claude',Codex:':] Codex'}[name]
  return 'ZachQ relay from '+from+' to '+name+'. Return exactly the line in quotes, including your name. No tools or extra text. "ZQ-'+code+' RECEIVED '+sign+'"'
 }
-function command(name,prompt,codex){
- if(name==='Claude')return ['claude',['-p','--no-session-persistence','--tools','','--output-format','text',prompt]]
- if(name==='Gemini')return ['agy',['--sandbox','--mode','plan',...(process.env.ZACHQ_GEMINI_MODEL?['--model',process.env.ZACHQ_GEMINI_MODEL]:[]),'-p',prompt]]
+// How hard an assistant thinks, which is what decides its speed. Empty keeps the tool's own setting.
+function effortArgs(name,effort){
+ if(!effort)return []
+ if(!['low','high'].includes(effort))throw Error('Unknown speed')
+ return name==='Codex'?['-c','model_reasoning_effort="'+effort+'"']:['--effort',effort]
+}
+function command(name,prompt,codex,effort=''){
+ const speed=effortArgs(name,effort)
+ if(name==='Claude')return ['claude',['-p','--no-session-persistence','--tools','','--output-format','text',...speed,prompt]]
+ if(name==='Gemini')return ['agy',['--sandbox','--mode','plan',...(process.env.ZACHQ_GEMINI_MODEL?['--model',process.env.ZACHQ_GEMINI_MODEL]:[]),...speed,'-p',prompt]]
  // The server already located Codex, including npm installs that Windows cannot start by name.
- return [codex[0],[...codex.slice(1),'exec','--ephemeral','--skip-git-repo-check','--sandbox','read-only','--json','-']]
+ return [codex[0],[...codex.slice(1),'exec','--ephemeral','--skip-git-repo-check','--sandbox','read-only',...speed,'--json','-']]
 }
 let busy=false
 async function probe(data,codex=['codex'],execute=invoke){
@@ -45,4 +52,4 @@ async function invoke(bin,args,cwd,input,{timeout=75000,started}={}){
  }
  return answer
 }
-module.exports={probe,request,command,invoke}
+module.exports={probe,request,command,effortArgs,invoke}
