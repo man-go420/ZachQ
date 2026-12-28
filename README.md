@@ -35,6 +35,10 @@ Click the computer on the big desk in the boss's glass office, or open **Zach** 
 
 Merges and messages also send an office tube to Claude and to the assistant who owns the branch. Codex tubes can be reviewed and sent to Codex from its desk. Claude and Gemini tubes are copied by hand. No AI starts on its own. After a merge, stop the server, run `git pull --ff-only` and start it again.
 
+## The office cats
+
+A black cat and a swirl tabby wander the office and the workshop, and nap on the cat tree behind reception. Click a cat to pet it or to toss it a ball of yarn. They are scenery and use nobody's plan.
+
 ## Ask Pam what is going on
 
 Pam works at reception. Click her or **Ask Pam** to see what is in progress, what is waiting on you and what is on each assistant's list. She announces the news in the office and walks over to the desk it is about. Now and then she takes a coffee break.

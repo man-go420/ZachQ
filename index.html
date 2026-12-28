@@ -92,7 +92,7 @@ function paintBehind(actor,sheet,col,row,size,lift=0){
  if(!covers.length)return c.drawImage(sheet,...from,x,y,size,size)
  // Rub out whatever stands behind a wall, desk or pane of glass.
  stage.setTransform(1,0,0,1,0,0);stage.globalCompositeOperation='source-over';stage.globalAlpha=1
- stage.clearRect(0,0,96,96);stage.imageSmoothingEnabled=false;stage.drawImage(sheet,...from,0,0,size,size)
+ stage.clearRect(0,0,112,112);stage.imageSmoothingEnabled=false;stage.drawImage(sheet,...from,0,0,size,size)
  stage.translate(-x,-y);stage.globalCompositeOperation='destination-out'
  for(const v of covers){
   stage.globalAlpha=1-(v.see||0)
@@ -100,7 +100,7 @@ function paintBehind(actor,sheet,col,row,size,lift=0){
  }
  c.drawImage(stage.canvas,x,y)
 }
-const stage=typeof document.createElement==='function'?Object.assign(document.createElement('canvas'),{width:96,height:96}).getContext('2d'):null
+const stage=typeof document.createElement==='function'?Object.assign(document.createElement('canvas'),{width:112,height:112}).getContext('2d'):null
 // Height of a base line at x. The end segments run on past their ends.
 function baseline(base,x){
  let i=1
@@ -138,7 +138,7 @@ const ground=[
    [[728,534],[728,470],[862,400],[976,456],[976,518],[840,584],[804,566]],
    [[952,406],[952,392],[988,392],[988,406]],
    // The cat tree.
-   [[296,362],[322,348],[348,362],[322,375]]],
+   [[293,360],[322,345],[351,360],[322,375]]],
   // Stairs and freight elevator.
   [[[1080,540],[1102,568],[1165,602],[1190,608],[1226,621],[1254,606],[1266,592],[1320,578],[1320,590],[1262,618],[1226,637],[1178,652],[1160,618],[1072,574]]],
   // Meeting room, around the table, with its glass door.
@@ -611,7 +611,7 @@ const cats=[['CatBlack','the black cat'],['CatTabby','the tabby']].map(([sheet,l
  return {sheet,label,level:i,x,y,path:[],lift:0,goal:'floor',next:0,nap:false,purr:0,toy:null}
 })
 // The tree stands in the open floor behind reception. Each cat has its own perch: sideways, then up from the base.
-const catSize=48,tree={x:322,y:362,level:0,front:[326,386],perches:[[0,74],[-14,40]]}
+const catSize=52,tree={x:322,y:374,level:0,front:[326,388],size:112,perches:[[0,85],[-15,45]]}
 function restCat(cat,ms){cat.next=t+ms;cat.goal='floor'}
 function sendCat(cat,x,y,goal){
  if(cat.lift)[cat.x,cat.y]=tree.front
@@ -729,9 +729,9 @@ function draw(time){
  }
  step(me,speed)
  const here=cats.filter(a=>a.level===floor),props=floor===tree.level&&art.CatTree?[tree]:[]
- for(const {toy} of here)if(toy)paintYarn(toy)
- for(const a of [...visible,...here,...props,me].sort((a,b)=>a.y-b.y))a===me?sprite(me,'Zach'):a===tree?paintBehind(tree,art.CatTree,0,0,96):cats.includes(a)?paintCat(a):paintStaff(a)
- here.forEach(paintHearts)
+ for(const a of [...visible,...here,...props,me].sort((a,b)=>a.y-b.y))a===me?sprite(me,'Zach'):a===tree?paintBehind(tree,art.CatTree,0,0,tree.size):cats.includes(a)?paintCat(a):paintStaff(a)
+ // The ball lands just in front of the cat's paws.
+ for(const a of here){if(a.toy)paintYarn({...a.toy,x:a.toy.x+(a.flip?-16:16)});paintHearts(a)}
  if(parcel)drawTube()
  drawSignals()
  const placed=[];for(const a of visible)speech(a,placed)

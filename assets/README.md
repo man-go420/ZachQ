@@ -26,3 +26,5 @@ The original crew and mail boards are references only. The live office uses the 
 - Pam.webp drawn by Gemini on 2026-12-28 for issue 18. Claude removed the green background and aligned the 32 frames to the same 128 × 128 grid. Her walk is four poses played twice.
 
 Gemini also drew the sitting sheets on 2026-12-28 and Claude cut them out. They are optional and are named PamSit.webp, CodexSit.webp, GeminiSit.webp, ClaudeSit.webp and GuestSit.webp. Each is 512 × 128 with one row of four frames: half seated, then three frames of typing. The chair base centre is at (64,116). Without a sheet the character stands at the seat.
+
+Gemini drew the cats and their tree on 2026-12-28 for issue 32, and Claude cut them out. CatBlack.webp and CatTabby.webp are 512 × 640 with 128 × 128 frames. Four rows of four walking frames run southeast, southwest, northwest, northeast, and the left-facing rows are mirrored. The last row is two sitting and two napping frames. Feet are at y 122. CatTree.webp is one 128 × 128 frame with the front corner of its base at (64,122).
