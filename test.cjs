@@ -517,6 +517,10 @@ async function guestTubeTest(){
  // Calling it off drops a late answer, and stops the assistant only with permission.
  jake("cards.unshift({...cards[0],id:'a'.repeat(36),stage:'accept',reply:''});openCard(cards[0].id);S.bossMayStop=false;reply=d=>{if(d.action)return {};calledOff(cards[0]);S.bossMayStop=true;calledOff(cards[0]);cards[0].stage='withdraw';return {answer:'Late'}}")
  await jake('askGuest()')
+ // An answer that was already on its way when the guest pressed Stop is dropped, and the note stays with its card.
+ jake("cards.unshift({...cards[0],id:'b'.repeat(36),stage:'accept',reply:''},{...cards[0],id:'c'.repeat(36),stage:'accept',reply:''});openCard(cards[0].id);reply=d=>{if(d.action)return {};return {answer:'Late'}};var going=askGuest();S.bossMayStop=false;askStopped=true")
+ await jake('going')
+ jake("assert(pop.innerHTML.includes('Stopped.')&&!pop.innerHTML.includes('Late'));openCard(cards[1].id);assert(!pop.innerHTML.includes('Stopped.'))")
  jake("assert.equal(asked.filter(a=>a[1].action==='stop').length,1);assert.equal(Object.keys(S.replies).length,0);assert.equal(asking,'')")
  console.log('Passed: tubes to a guest assistant, approval on both ends, stopping and passing the answer on.')
 }

@@ -75,6 +75,12 @@ const route=v=>v.messages.map(m=>m.from+'>'+m.to).join(' ')
  await assert.rejects(host.talk.answerGuest({name:'Claude',text:'x'}),/Wait for Codex/)
  assert.equal(host.talk.fire('Codex'),true);held[0]('Late');assert.deepEqual(await waiting,{error:'Stopped.'})
  assert.deepEqual(await host.talk.answerGuest({name:'Codex',text:'x'}),{answer:'Again'})
+ // Firing ends both the guest tube and the assistant's own waiting tube.
+ const both=desk({Claude:[()=>new Promise(ok=>held.push(ok))],Codex:[()=>new Promise(ok=>held.push(ok))]})
+ both.talk.handle({action:'send',to:'Everyone',text:'Hi',limit:6});const guestTube=both.talk.answerGuest({name:'Codex',text:'x'})
+ assert.equal(both.talk.fire('Codex'),true);assert.deepEqual(both.talk.handle({action:'view'}).queue,['Claude','Gemini']);both.talk.handle({action:'stop'})
+ while(held.length<3)await new Promise(ok=>setTimeout(ok,5))
+ held.forEach(f=>f(''));assert.deepEqual(await guestTube,{error:'Stopped.'})
  for(const bad of [{name:'Bob',text:'x'},{name:'Codex',text:' '},{name:'Codex',text:'x'.repeat(6001)}])await assert.rejects(host.talk.answerGuest(bad))
  assert(guestPrompt('Claude','"'.repeat(6000)).replace(/(\\*)"/g,'$1$1\\"').length<32000)
 

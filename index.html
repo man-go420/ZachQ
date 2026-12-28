@@ -901,11 +901,11 @@ async function copyBrief(){
  catch{warehouseError(Error('Select the brief above and copy it into '+v.tube+'.'))}
 }
 // The guest starts their own assistant here. Its answer waits in the reply box until they send it.
-let asking='',askNote=''
+let asking='',askStopped=false,askNote={id:'',text:''}
 function askView(v){
  if(!hosted||!v.tube)return ''
  if(asking)return '<p role="status">'+(asking===v.id?'Waiting for your '+v.tube+'…</p><button onclick="stopGuestAsk()">Stop</button>':'Your assistant is answering another guest tube.</p>')
- return (askNote?'<p role="status">'+esc(askNote)+'</p>':'')+'<button class="go" onclick="askGuest()">Ask my '+v.tube+'</button><small>Sends the message above to your own '+v.tube+' and uses your plan. Nothing goes back until you send it.</small>'
+ return (askNote.id===v.id?'<p role="status">'+esc(askNote.text)+'</p>':'')+'<button class="go" onclick="askGuest()">Ask my '+v.tube+'</button><small>Sends the message above to your own '+v.tube+' and uses your plan. Nothing goes back until you send it.</small>'
 }
 function keepReply(value,id=selectedCard){
  S.replies={...S.replies,[id]:value}
@@ -915,20 +915,23 @@ function keepReply(value,id=selectedCard){
 async function askGuest(){
  const v=current()
  if(asking||role!=='guest'||!v?.tube||v.stage!=='accept')return
- asking=v.id;askNote='';openCard(v.id)
+ asking=v.id;askStopped=false;askNote={id:'',text:''}
+ const failed=text=>askNote={id:v.id,text}
+ openCard(v.id)
  try{
   const r=await deskCall('guest',{name:v.tube,text:v.summary})
-  if(r.error)askNote=r.error
+  // Stop can arrive just after the assistant finished. That answer is dropped too.
+  if(askStopped||r.error)failed(askStopped?'Stopped.':r.error)
   else if(cards.find(a=>a.id===v.id)?.stage==='accept'){
    const typed=S.replies?.[v.id]
    keepReply(((typed?typed+'\n\n':'')+r.answer).slice(0,6000),v.id)
    msg.textContent='Your '+v.tube+' answered · read it, then send it back'
   }
- }catch(e){askNote=e.message||'Server unreachable.'}
+ }catch(e){failed(e.message||'Server unreachable.')}
  asking=''
  if(active==='Dispatch'&&pop.open)openCard(selectedCard)
 }
-function stopGuestAsk(){return deskCall('guest',{action:'stop'}).catch(()=>{})}
+function stopGuestAsk(){askStopped=true;return deskCall('guest',{action:'stop'}).catch(()=>{})}
 // A guest's answer reaches Zach's assistants only when Zach passes it on.
 function passView(v){
  if(role!=='boss'||!hosted||!v.tube||!v.reply||!['result','close'].includes(v.stage))return ''
