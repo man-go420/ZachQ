@@ -1000,6 +1000,25 @@ async function postGitHub(action){
   readGitHub()
  }catch(e){note.textContent=e.message}finally{posting=false}
 }
+// Gemini's issue #1 contribution. Keep the owner slug separate from executable configuration.
+function parseAssignment(title){
+ if(typeof title!=='string')return null
+ const m=title.match(/^\[([a-z][a-z0-9-]{0,30})\]\s+(\S.*)$/i)
+ return m?{owner:m[1].toLowerCase(),task:m[2].trim()}:null
+}
+function parseOwner(title){return parseAssignment(title)?.owner||null}
+function issueLabel(title){
+ const a=parseAssignment(title)
+ return a?'<b>'+esc(a.owner)+'</b> · '+esc(a.task):esc(title)
+}
+function issueOwnerButton(title){
+ const owner=parseOwner(title)
+ return owner?'<button onclick="selectIssueOwner(this)" data-owner="'+owner+'">Prepare for '+owner+'</button>':''
+}
+function selectIssueOwner(button){
+ $('#worker').value=button.dataset.owner
+ handoffPrompt()
+}
 async function viewIssue(number){
  if(number){$('#ticket').value=String(number);clearAssignment()}
  const el=$('#thread')
@@ -1008,7 +1027,7 @@ async function viewIssue(number){
   el.textContent='Reading thread…'
   const item=await gitCall({action:'view',number:id})
   if(el!==$('#thread')||$('#ticket').value!==id)return
-  el.innerHTML='<p><b>'+esc(item.state)+'</b> '+esc(item.title)+'</p><pre>'+esc(item.body)+'</pre><small>Latest comments · up to 12</small>'+item.comments.map(c=>'<p>'+esc(c.author)+'</p><pre>'+esc(c.body)+'</pre>').join('')
+  el.innerHTML='<p><b>'+esc(item.state)+'</b> '+esc(item.title)+'</p>'+issueOwnerButton(item.title)+'<pre>'+esc(item.body)+'</pre><small>Latest comments · up to 12</small>'+item.comments.map(c=>'<p>'+esc(c.author)+'</p><pre>'+esc(c.body)+'</pre>').join('')
  }catch(e){el.textContent=e.message}
 }
 async function readGitHub(){
@@ -1016,7 +1035,7 @@ async function readGitHub(){
  el.textContent='Checking GitHub…'
  try{
   const data=await gitCall({})
-  const links=(list,kind)=>list.filter(x=>Number.isSafeInteger(x.number)).map(x=>`<p><a target="_blank" rel="noopener" href="${gitHubURL}/${kind}/${x.number}">#${x.number} ${esc(x.title)}</a> ${esc(x.headRefName||'')} ${kind==='issues'?'<button onclick="viewIssue('+x.number+')">Thread</button>':''}</p>`).join('')||'<p>None open</p>'
+  const links=(list,kind)=>list.filter(x=>Number.isSafeInteger(x.number)).map(x=>`<p><a target="_blank" rel="noopener" href="${gitHubURL}/${kind}/${x.number}">#${x.number} ${kind==='issues'?issueLabel(x.title):esc(x.title)}</a> ${esc(x.headRefName||'')} ${kind==='issues'?'<button onclick="viewIssue('+x.number+')">Thread</button>':''}</p>`).join('')||'<p>None open</p>'
   el.innerHTML='<h3>Open issues</h3>'+links(data.issues,'issues')+'<h3>Pull requests</h3>'+links(data.pulls,'pull')
  }catch(e){el.textContent=e.message}
 }
