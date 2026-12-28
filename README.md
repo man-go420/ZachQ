@@ -25,13 +25,14 @@ node test.cjs
 4. **Launch in Windows Terminal** requests an interactive local session. The assistant receives the issue title and body and can read the worktree. Check which account and model are active and review proposed actions. The terminal shows actual execution progress. On other systems or if Windows Terminal is unavailable, copy the launch command and run it from the main checkout. The local assistant may use paid quota.
 5. Verify the work in its own folder. Report progress in the thread. Claude can provide a review checklist. Only after reviewing and committing your changes, publish a draft for Zach. No automatic merging.
 
-## Merge from Michael Scott's computer
+## Merge from Zach's computer
 
 Click the computer on the big desk in the boss's glass office, or open **Zach** and choose **Merge pull requests**. It lists open pull requests with their test results and the latest five reviews and comments.
 
 - It opens as a monitor with a terminal on it. Questions appear on that screen. Pressing Escape, closing it or choosing **Cancel** means no.
 - **Merge into main** asks you to confirm, then merges the exact version you were shown. It stays off for drafts, conflicts, failed, running or missing tests, and pull requests that do not target main. If Claude asked for changes, the confirmation says so.
 - **Mark ready** takes a pull request out of draft. It does not merge.
+- **Send back** shows up when a pull request conflicts with main or fails its tests. After you confirm, it posts a comment asking for the fix, with your message if you typed one. It merges and changes nothing. The Claude project thread that built a pull request should hear the comment and fix it. For ones built in the office, the screen tells you to ask Claude in the project chat, because nobody hears those comments.
 - **Send message only** posts your words on the pull request, labelled as a message from Zach.
 
 Merges and messages also send an office tube to Claude and to the assistant who owns the branch. Codex tubes can be reviewed and sent to Codex from its desk. Claude and Gemini tubes are copied by hand. No AI starts on its own. After a merge, close the office window and open `Start.cmd` again to get the new version.
@@ -45,6 +46,8 @@ Each trip is a new roll for company: 1 in 10 that one of the cats comes along an
 ## The office cats
 
 Buckets, the black cat, and Swirley, the swirl tabby, wander the office and the workshop, and nap on the cat tree behind reception or in the cat bed in the boss's office. Click a cat to pet it or to toss it a ball of yarn. They are scenery and use nobody's plan.
+
+The coffee maker in the break room always steams. Each visit for coffee takes one of the six cups in the pot, and that includes yours. When the pot is empty, it brews a new one.
 
 ## Ask Pam what is going on
 
@@ -113,7 +116,7 @@ In **Info tube**, pick Claude, Gemini or Codex, describe one change to ZachQ and
 1. The office opens a GitHub issue for that assistant and prepares its own copy of the project next to yours, such as `ZachQ-gemini-31`, on its own branch.
 2. The assistant reads and changes files there, for up to 30 minutes, on its plan. It sits at its desk meanwhile, and Pam and the Tubes screen say what it is on. Each assistant does one job at a time.
 3. The office commits the changes, pushes the branch and opens a draft pull request, with the assistant's summary as a comment. GitHub runs the tests. A tube tells you when it is done, or what went wrong.
-4. Open Michael Scott's computer to read it, mark it ready and merge it. Nothing merges by itself.
+4. Open Zach's computer to read it, mark it ready and merge it. Nothing merges by itself.
 
 - Only your button starts work. A launched tube, another assistant or a guest never does.
 - **Fire** on the right-click menu stops the work. Nothing is published then, and the unfinished files stay in that folder. Once the pull request is being opened, it is too late to stop, so close the pull request instead.
@@ -122,7 +125,7 @@ In **Info tube**, pick Claude, Gemini or Codex, describe one change to ZachQ and
 
 ## A place for guest AIs
 
-Someone you invite to the repository can have their AI work in its own folder under `guests/` and send it to you as a pull request. The [guest rules](guests/README.md) say what they may do and how to invite them. Michael Scott's computer does not merge a guest's pull request that touches anything else. An invitation on GitHub still gives that person access to the whole repository, so for people you know less well use guest tubes instead.
+Someone you invite to the repository can have their AI work in its own folder under `guests/` and send it to you as a pull request. The [guest rules](guests/README.md) say what they may do and how to invite them. Zach's computer does not merge a guest's pull request that touches anything else. An invitation on GitHub still gives that person access to the whole repository, so for people you know less well use guest tubes instead.
 
 ## Assistant connections
 

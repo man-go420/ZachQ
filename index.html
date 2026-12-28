@@ -11,7 +11,7 @@ body{background:#171717;color:#f3e6d2}main{max-width:1430px;padding:1.3vw}header
 .caps{display:flex;gap:3px}.caps button{flex:1;aspect-ratio:1.3;min-width:0;padding:0;background-size:800% auto;background-repeat:no-repeat;background-position:left center;image-rendering:pixelated}.caps button[aria-pressed=true]{outline:2px solid #ffca81}.caps button:hover{border-color:#65eded}
 .staff{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #354351}.staff b{color:#a6e6da}
 dialog a{color:#65eded} #assignment{width:100%}details{margin:12px 0}summary{cursor:pointer;color:#65eded}#ghNote{color:#ffd589;margin:8px 0}#thread pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto}#launch[hidden],#assignment[hidden]{display:none}
-/* Michael Scott's computer: a desktop monitor with a green terminal on its screen. */
+/* Zach's computer: a desktop monitor with a green terminal on its screen. */
 .monitor{width:min(860px,96vw);max-height:96dvh;padding:0;border:0;background:none;box-shadow:none;overflow:hidden}
 .monitor[open]{display:flex;flex-direction:column;align-items:center}
 .monitor>*{margin:0}
@@ -100,7 +100,7 @@ function equip(name,i){
  if(i>S.wins.length||i>=15)return
  officeAction(ownerId,'award',name,i<0?'':prizes[i]);pop.close()
 }
-if(typeof Image!=='undefined')for(const key of ['office','warehouse','doors','awards',...crew,'ZachMoves','ElevatorShaft','ElevatorCar','ElevatorGate','Stairwell',...crew.slice(1).map(n=>n+'Sit'),'CatBlack','CatTabby','CatTree',...capsules]){
+if(typeof Image!=='undefined')for(const key of ['office','warehouse','doors','awards',...crew,'ZachMoves','ZachBig','CatBlackBig','CatTabbyBig','ElevatorShaft','ElevatorCar','ElevatorGate','Stairwell',...crew.slice(1).map(n=>n+'Sit'),'CatBlack','CatTabby','CatTree','CoffeeMaker',...capsules]){
  const img=new Image()
  img.onload=()=>{art[key]=img}
  img.src=window.zqImages?.[key]||'assets/'+key+'.webp'
@@ -463,8 +463,29 @@ function paintRide(){
  }
  c.restore()
 }
-// One 128 pixel frame with the feet at x,y.
-function paintFrame(sheet,col,row,x,y,size){if(sheet)c.drawImage(sheet,col*128,row*128,128,128,Math.round(x-size/2),Math.round(y-size*122/128),size,size)}
+// One square frame with the feet at x,y.
+function paintFrame(sheet,col,row,x,y,size,cut=128){if(sheet)c.drawImage(sheet,col*cut,row*cut,cut,cut,Math.round(x-size/2),Math.round(y-size*122/128),size,size)}
+// The trips show Zach and the cats up close, so they have large sheets with four columns. Zach's rows are walking down, walking up,
+// standing and sipping coffee. A cat's rows are walking down, walking up and sitting. Without a large sheet, the small one is enlarged.
+const wait=[[0,2,900],[1,2,130],[0,2,350],[2,2,900],[0,3,200],[1,3,200],[2,3,600],[3,3,500],[0,2,250],[3,2,150],[0,2,150],[3,2,150],[0,2,120]]
+// The frame of a looping list of [column,row,milliseconds] at that moment.
+function poseAt(list,ms){
+ ms%=list.reduce((sum,[,,n])=>sum+n,0)
+ return list.find(([,,n])=>(ms-=n)<0)
+}
+function paintBigZach(x,y,steps,up,ms){
+ const big=art.ZachBig,walks=steps!=null
+ if(!big)return paintFrame(art.Zach,walks?steps%8:0,up?2:0,x,y,320)
+ const [col,row]=walks?[steps%4,up?1:0]:poseAt(wait,ms)
+ paintFrame(big,col,row,x,y,320,320)
+}
+const sit=[[0,2,1100],[1,2,160],[0,2,500],[2,2,350],[0,2,250],[2,2,350],[0,2,300],[3,2,1300]]
+function paintBigCat(cat,x,y,steps,up,ms){
+ const big=art[cat.sheet+'Big'],walks=steps!=null
+ if(!big)return paintFrame(art[cat.sheet],walks?steps%4:Math.floor(ms/900)%2,walks?(up?2:0):4,x,y,180)
+ const [col,row]=walks?[steps%4,up?1:0]:poseAt(sit,ms)
+ paintFrame(big,col,row,x,y,192,192)
+}
 const shaft={x:671,width:372,top:612,bottom:2344,floor:47}
 function paintShaft(deep,f){
  deep=deep*deep*(3-2*deep)
@@ -473,8 +494,9 @@ function paintShaft(deep,f){
  const base=Math.round(shaft.top+deep*(shaft.bottom-shaft.top))-camera+shake,high=Math.round(car.height*shaft.width/car.width)
  c.drawImage(img,0,camera/scale,img.width,756/scale,0,0,1344,756)
  c.drawImage(car,shaft.x-shaft.width/2,base-high,shaft.width,high)
- paintFrame(art.Zach,0,0,shaft.x,base-shaft.floor,320)
- ride.cats.forEach((cat,i)=>paintFrame(art[cat.sheet],Math.floor(t/900+i/2)%2,4,shaft.x+(i?92:-92),base-shaft.floor+9,180))
+ const ms=f*ride.way.travel
+ paintBigZach(shaft.x,base-shaft.floor,null,false,ms)
+ ride.cats.forEach((cat,i)=>paintBigCat(cat,shaft.x+(i?104:-104),base-shaft.floor+9,null,false,ms+i*1500))
 }
 // The way down the stairs in the picture, drawn 2032 pixels wide: office floor, top step, last step, warehouse floor.
 const flight=[[70,606],[492,604],[1529,1368],[2000,1402]]
@@ -490,9 +512,10 @@ function paintFlight(deep){
  const d=280+deep*1330,[x,y]=along(d),col=n=>Math.floor((down?n:3000-n)/47)
  const left=Math.round(Math.max(0,Math.min(688,x-672))),top=Math.round(Math.max(0,Math.min(img.height*scale-756,y-480)))
  c.drawImage(img,left/scale,top/scale,1344/scale,756/scale,0,0,1344,756)
- // The cats trot behind.
- ride.cats.forEach((cat,i)=>{const [a,b]=along(d+(down?-1:1)*(150+i*110));paintFrame(art[cat.sheet],col(d*1.6+i*60)%4,down?0:2,a-left,b-top+4,180)})
- paintFrame(art.Zach,col(d)%8,down?0:2,x-left,y-top,320)
+ // The cats trot behind. Whoever is lower on the stairs is in front, so that is the last one painted.
+ const line=[()=>paintBigZach(x-left,y-top,col(d),!down),
+  ...ride.cats.map((cat,i)=>()=>{const [a,b]=along(d+(down?-1:1)*(150+i*150));paintBigCat(cat,a-left,b-top+4,col(d*1.6+i*60),!down)})]
+ for(const paint of down?line.reverse():line)paint()
 }
 const cell=6,cols=224,rows=126
 function inside(shape,x,y){
@@ -787,7 +810,7 @@ const zones=[
  [['Mail',410,205,48,73,1],['Codex',445,270,170,140,16],['Gemini',601,322,154,140,15],['Claude',745,391,223,146,17],
  ['Meeting',33,172,322,157,0],['Cafe',259,30,256,151,1],['Library',540,5,298,129,2],['Files',775,111,180,105,20],
  ['Testing',954,170,161,112,14],['Git',1118,228,208,149,13],['Reception',80,392,271,176,18],
- ['Michael Scott’s computer',455,598,135,112,4],['Zach',320,566,386,182,4],['Showroom',880,586,281,159,9],['Stairs',1092,471,107,120,12],['Elevator',1220,416,112,172,21]],
+ ['Zach’s computer',455,598,135,112,4],['Zach',320,566,386,182,4],['Showroom',880,586,281,159,9],['Stairs',1092,471,107,120,12],['Elevator',1220,416,112,172,21]],
  [['Whiteboard',890,522,104,123,12],['Dispatch hub',926,247,103,129,1],['Elevator',1031,237,167,230,0],['Stairs',1220,295,104,155,15],
  ['Guest 1',390,501,184,130,5],['Guest 2',612,385,190,131,3],['Guest 3',781,465,112,128,11],['Spare workbench',555,594,210,134,9],
  ['Git',335,95,349,167,18],['Break area',40,181,264,220,17]]
@@ -1066,15 +1089,66 @@ function paintHearts(cat){
  }
  c.globalAlpha=1
 }
+// The kitchen coffee maker. assets/CoffeeMaker.webp covers the one painted in the office background,
+// and the coffee, the pot and the steam are drawn over it. Without the sheet the painted one stays.
+// Each visit for coffee takes one cup. An empty pot brews again by itself.
+const coffeePot={size:6,cups:4,fill:4,brewing:false,spots:[1,22,23].map(n=>aisles[0][n])}
+function brewCoffee(people,dt){
+ const pot=coffeePot
+ for(const a of people){
+  const here=(a.level??floor)===0&&!a.path.length&&(a===me||a.key==='coffee')&&pot.spots.some(([x,y])=>Math.hypot(a.x-x,a.y-y)<30)
+  if(!here)a.poured=false
+  else if(!a.poured&&!pot.brewing&&pot.cups){a.poured=true;pot.cups--}
+ }
+ if(pot.brewing)pot.fill=Math.min(pot.size,pot.fill+dt/4000)
+ else pot.fill=Math.max(pot.cups,pot.fill-dt/900)
+ if(!pot.fill){pot.brewing=true;pot.cups=pot.size}
+ else if(pot.fill===pot.size)pot.brewing=false
+}
+// One round puff, drawn in rows two pixels high so that it matches the pixel art.
+function puff(x,y,size,alpha){
+ c.globalAlpha=alpha
+ for(let j=-size;j<size;j+=2){const w=Math.round(Math.sqrt(size*size-(j+1)**2));r(x-w,y+j,w*2,2,'#e9dfdc')}
+}
+function paintSteam(x,y,{count,rise,size,alpha}){
+ const at=calm?1500:t
+ for(let i=0;i<count;i++){
+  const up=(at/4200+i/count)%1,sway=Math.sin(up*6+i*2.4+at/1900)*(1+up*size*.5)
+  puff(x+sway+up*size*.4,y-up*rise,Math.max(2,Math.round(size*(.35+up*.65))),alpha*Math.min(1,up*8)*(1-up))
+ }
+ c.globalAlpha=1
+}
+function paintCoffee(){
+ if(!art.CoffeeMaker)return
+ c.drawImage(art.CoffeeMaker,286,0,84,144)
+ const {fill,size,brewing}=coffeePot,rows=[6,7,8,9,10,10,10,10,10,10,10,10,9,8],top=114,low=top+rows.length,x=330
+ const surface=low-Math.round(fill/size*(rows.length-2))
+ // Handle, then the glass with the coffee in it.
+ r(x+9,115,7,2,ink);r(x+14,116,3,9,ink);r(x+10,124,6,2,ink)
+ rows.forEach((w,i)=>{
+  const y=top+i,wet=y>=surface
+  r(x-w-1,y,w*2+2,1,'#d5e2e3')
+  r(x-w,y,w*2,1,wet?y===surface?'#a8683a':'#4a2411':'#7f8f94')
+  r(x-w+2,y,2,1,wet?'#7d4726':'#c4d2d4')
+ })
+ r(x-8,low,16,1,ink);r(x-7,top-2,14,2,ink)
+ if(brewing){
+  r(x-1,top,2,Math.max(0,surface-top),'#5b2e17')
+  if(calm||t%900<600)r(341,91,3,3,'#ff5a3c')
+ }
+ paintSteam(326,72,{count:brewing?17:13,rise:74,size:12,alpha:brewing?.6:.45})
+ paintSteam(351,68,{count:4,rise:24,size:4,alpha:.5})
+}
 function draw(time){
  t=time
- const speed=Math.min(10,Math.max(1,(time-previous)*.21));moveDoors([...team,pam,...cats,...floor?[]:[me]],time,Math.min(100,Math.max(0,time-previous)));previous=time
+ const speed=Math.min(10,Math.max(1,(time-previous)*.21)),dt=Math.min(100,Math.max(0,time-previous));moveDoors([...team,pam,...cats,...floor?[]:[me]],time,dt);brewCoffee([...team,pam,me],dt);previous=time
  fit()
  c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'
  if(art[floors[floor]])paintRoom()
  else r(0,0,1344,756,'#201f1e')
  if(!floor){
   paintDoors()
+  paintCoffee()
  }
  (floor?guestNames:agents).forEach((name,i)=>{
   const k=prizes.indexOf(S.prizes[name]),[x,y]=prizePos[floor*3+i]
@@ -2038,7 +2112,7 @@ async function readGitHub(){
  }catch(e){el.textContent=e.message}
 }
 // The boss desk. Merges need Zach's click and confirmation, and the server rechecks GitHub first.
-const bossPC='Michael Scott’s computer'
+const bossPC='Zach’s computer'
 let bossPulls=[],bossBusy=false
 function bossDesk(){
  return `<div class="case"><div class="glass"><div class="screen" id="bossScreen">
@@ -2071,9 +2145,10 @@ function pullCard(p){
  <p>${p.agent?'From '+esc(p.agent)+' · ':''}<span class="${look}">${tests}</span>${p.draft?' · Draft':''}${p.changesRequested?' · <span class="wait">Claude asked for changes</span>':''}</p>
  ${p.notes.length?`<details><summary>What the team said · latest ${p.notes.length}</summary>${p.notes.map(x=>'<p>'+esc(x.from)+(x.stale?' · about an older version':'')+'</p><pre>'+esc(x.body)+'</pre>').join('')}</details>`:'<p>No review yet.</p>'}
  <textarea id="reply${p.number}" rows="2" maxlength="3000" placeholder="Message to the team (optional when merging)" aria-label="Message about pull request ${p.number}"></textarea>
- ${p.blocked?'<p class="wait">'+esc(p.blocked)+'</p>':''}
+ ${p.blocked?'<p class="wait">'+esc(p.blocked)+(p.fix&&p.sentBack?' You sent this version back. '+(p.listener==='nobody'?'Ask Claude in the project chat to update it.':'Waiting for an update.'):'')+'</p>':''}
  <nav><button class="go" ${p.blocked?'disabled':''} onclick="bossAction('merge',${p.number})">Merge into main</button>
  ${p.draft?`<button onclick="bossAction('ready',${p.number})">Mark ready</button>`:''}
+ ${p.fix?`<button onclick="bossAction('back',${p.number})">${p.sentBack?'Send back again':'Send back'}</button>`:''}
  <button onclick="bossAction('note',${p.number})">Send message only</button>
  <a href="${gitHubURL}/pull/${p.number}/files" target="_blank" rel="noopener">See changes ↗</a></nav></article>`
 }
@@ -2100,21 +2175,25 @@ async function bossAction(kind,number){
  const note=$('#bossNote'),field=$('#reply'+number),body=field.value.trim(),label='#'+number+' '+p.title
  if(kind==='note'&&!body){note.textContent='Write a message first.';return}
  const ask=kind==='merge'?'Merge into main?\n\n'+label+(p.changesRequested?'\n\nWARNING: Claude asked for changes on this one.':'')+(body?'\n\nThis message will be posted on GitHub:\n'+body:''):
-  kind==='ready'?'Mark ready for review?\n\n'+label:'Post on GitHub as your signed-in user?\n\n'+label+'\n\n'+body
+  kind==='ready'?'Mark ready for review?\n\n'+label:
+  kind==='back'?'Send it back?\n\n'+label+'\n\nA comment on GitHub will ask for '+(p.fix==='conflict'?'the conflict with main to be sorted out.':'the failing tests to be fixed.')+(p.listener==='nobody'?' Nobody picks this one up by themselves, so also ask Claude in the project chat.':'')+(body?'\n\nYour message goes with it:\n'+body:''):'Post on GitHub as your signed-in user?\n\n'+label+'\n\n'+body
  bossBusy=true
- if(!await askBoss(ask,{merge:'Yes, merge it',ready:'Yes, mark ready',note:'Yes, post it'}[kind])){bossBusy=false;return}
+ if(!await askBoss(ask,{merge:'Yes, merge it',ready:'Yes, mark ready',back:'Yes, send it back',note:'Yes, post it'}[kind])){bossBusy=false;return}
  note.textContent='Working…'
  let result=''
  try{
   if(kind!=='note'){
-   const r=await gitCall({action:kind,number,sha:p.sha})
+   const r=await gitCall({action:kind,number,sha:p.sha,...(kind==='back'?{body,fix:p.fix}:{})})
    if(!r.done)throw Error(r.reason)
-   result=kind==='merge'?'Merged #'+number+'. To play the new version, close the office window and open Start.cmd again.':'#'+number+' is ready.'
+   result=kind==='merge'?'Merged #'+number+'. To play the new version, close the office window and open Start.cmd again.':kind==='ready'?'#'+number+' is ready.':
+    {thread:'Sent back #'+number+'. The Claude thread that built it should hear about it on GitHub and fix it. If nothing changes, ask Claude in the project chat.',
+     guest:'Sent back #'+number+'. The comment is on GitHub for the guest to see.'}[p.listener]||'Posted on #'+number+', but nobody picks this one up by themselves. Ask Claude in the project chat to update it.'
+   if(kind==='back')field.value=''
   }
   // Nobody in the office calls it ready while the next GitHub check is still to come.
   if(kind==='merge')pamBoard.pulls=pamBoard.pulls.filter(x=>x.number!==number)
   if(kind==='merge')tellTeam(p,'Zach merged pull request '+label+' into main. Start new work from the latest main.'+(body?'\n\nZach says: '+body:''))
-  if(body&&kind!=='ready'){
+  if(body&&(kind==='merge'||kind==='note')){
    try{await gitCall({action:'pull-comment',number,body:(kind==='merge'?'Merged from the office. ':'')+'Message from Zach:\n\n'+body})}
    catch{throw Error((result?result+' ':'')+'Your message may not have posted to GitHub. Check there before sending it again.')}
    if(kind==='note')tellTeam(p,'Zach left a message on pull request '+label+' ('+gitHubURL+'/pull/'+number+').\nRead AGENTS.md, then address it on that branch. Do not merge.\n\nZach says: '+body)

@@ -369,7 +369,29 @@ for(const step of ['in','shut','travel','open','out'])for(const stop of [()=>cli
 // Cat odds: 1 in 50 for both, 1 in 10 for one, otherwise none.
 const odds=[0,0,0];for(let n=0;n<1000;n++)odds[rollCats((n+.5)/1000,n%2/2).length]++
 assert.deepEqual(odds,[880,100,20]);assert.deepEqual([0,.99].map(p=>rollCats(.1,p)[0].label),['Buckets','Swirley'])
-delete art.CatTabby;assert.equal(rollCats(.01).length,0);assert.equal(rollCats(.1).length,1);assert.equal(rollCats(.121).length,0)
+{const tabby=art.CatTabby;delete art.CatTabby;assert.equal(rollCats(.01).length,0);assert.equal(rollCats(.1).length,1);assert.equal(rollCats(.121).length,0);art.CatTabby=tabby}
+// The large sheets: every frame drawn is inside its sheet, walking uses the row for its direction, and everything that waits is shown.
+{
+ const old=c.drawImage,big={ZachBig:[320,4],CatBlackBig:[192,3],CatTabbyBig:[192,3]};let seen,order
+ for(const [name,[cut,rows]] of Object.entries(big))art[name]={name,cut,width:cut*4,height:cut*rows}
+ for(const n of ['Zach','CatBlack','CatTabby'])art[n]={small:n,width:1024,height:640}
+ // The floor underneath is still painted with small sprites, so only the enlarged ones count.
+ c.drawImage=(img,x,y,w,h,left,top,wide)=>{if(ride?.step!=='travel')return
+  if(img.cut){assert(w===img.cut&&h===w&&x>=0&&y>=0&&x+w<=img.width&&y+h<=img.height);seen.add([img.name,y/w,x/w].join());order.push(img.name)}
+  if(img.small&&wide>=180)seen.add(img.small)}
+ const all=(name,...rows)=>rows.flatMap(r=>[0,1,2,3].map(k=>[name,r,k].join()))
+ for(const f of [1,0]){
+  if(floor===f)switchFloor()
+  seen=new Set();order=[];press(2);play(()=>!ride);landed(f)
+  assert.deepEqual([...seen].sort(),(way==='Elevator'?[...all('ZachBig',2,3),...all('CatBlackBig',2),...all('CatTabbyBig',2)]:Object.keys(big).flatMap(n=>all(n,f?0:1))).sort())
+  // On the stairs, whoever is lower is painted last.
+  if(way==='Stairs')assert.deepEqual(order.slice(0,3),f?['CatTabbyBig','CatBlackBig','ZachBig']:['ZachBig','CatBlackBig','CatTabbyBig'])
+ }
+ // Without them the small sheets are enlarged as before.
+ for(const n in big)delete art[n]
+ seen=new Set();press(2);play(()=>!ride);landed(1);assert.deepEqual([...seen].sort(),['CatBlack','CatTabby','Zach'])
+ c.drawImage=old
+}
 // Fewer animations: no trip.
 if(floor)switchFloor();globalThis.matchMedia=()=>({matches:true});press();assert.equal(ride,null);assert.equal(floor,1)
 `)
@@ -571,8 +593,16 @@ for(const m of pullCard({...pull,draft:true}).matchAll(/onclick="([^"]+)"/g))new
   bossOffice(way);await done
   bossOffice("assert.equal(sent.filter(d=>d.action==='merge').length,"+merges+");assert($('#bossAsk').hidden&&!$('#bossScreen').inert);assert(!bossBusy);answerBoss(true)")
  }
+ // Send back posts once, says what really happened, and keeps the message if it was refused.
+ bossOffice("assert(!pullCard(pull).includes('Send back'));Object.assign(pull,{fix:'conflict',blocked:'It conflicts with main.',listener:'thread'});assert(pullCard(pull).includes('Send back'));assert(pullCard({...pull,sentBack:true}).includes('Waiting for an update'))")
+ for(const [listener,ok,words] of [['thread',true,'should hear about it'],['nobody',true,'Ask Claude in the project chat'],['guest',true,'for the guest'],['thread',false,'Refresh']]){
+  bossOffice("panel(bossPC);pull.listener='"+listener+"';bossPulls=[pull];reply={done:"+ok+",reason:'Refresh'};sent.length=0;S.mail.length=0;$('#reply4').value='Keep both'")
+  const done=bossOffice("bossAction('back',4)")
+  bossOffice("assert.equal(sent.length,0);assert($('#bossAskText').textContent.includes('conflict with main'));assert.equal($('#bossAskText').textContent.includes('Nobody picks'),pull.listener==='nobody');answerBoss(true)");await done
+  bossOffice("assert.equal(sent[0].action,'back');assert.equal(sent[0].body,'Keep both');assert.equal(sent[0].fix,'conflict');assert(!sent.some(d=>['merge','pull-comment'].includes(d.action)));assert.equal(S.mail.length,0);assert.equal($('#reply4').value,"+(ok?"''":"'Keep both'")+");assert($('#bossNote').textContent.includes('"+words+"'))")
+ }
  bossOffice("panel(bossPC);assert.equal(pop.className,'monitor');panel('Zach');assert.equal(pop.className,'')")
- console.log("Passed: Michael Scott's computer, confirmation, refused merges, team messages.")
+ console.log("Passed: Zach's computer, confirmation, refused merges, team messages.")
 })().catch(e=>{console.error(e);process.exitCode=1})
 office()(`
 panel('GitHub')
@@ -818,6 +848,24 @@ async function guestTubeTest(){
  console.log('Passed: tubes to a guest assistant, approval on both ends, stopping and passing the answer on.')
 }
 shared.then(guestTubeTest).catch(e=>{console.error(e);process.exitCode=1})
+office()(`{
+ const pot=coffeePot,[x,y]=aisles[0][1],[u,v]=aisles[0][22],reset=cups=>Object.assign(pot,{cups,fill:cups,brewing:false})
+ const guest={level:0,x,y,path:[],key:'coffee'},other={level:0,x:u,y:v,path:[],key:'coffee'},run=(people,n)=>{for(let i=0;i<n;i++)brewCoffee(people,100)}
+ // One cup per visit, however long it lasts, and only for coffee on this floor.
+ reset(4);run([guest],50);assert.equal(pot.cups,3);assert.equal(pot.fill,3)
+ guest.x=700;run([guest],1);guest.x=x;run([guest,other],50);assert.equal(pot.cups,1)
+ run([{...guest,poured:false,key:'idle'},{...guest,poured:false,level:1},{...guest,poured:false,path:[[1,1]]}],50);assert.equal(pot.cups,1)
+ // The last cup starts a new pot. Nobody pours until it is full, and then whoever waited gets one.
+ guest.poured=false;run([guest],10);assert(pot.brewing);const low=pot.fill;other.poured=false
+ run([guest,other],50);assert(pot.brewing&&pot.fill>low&&!other.poured)
+ run([guest,other],300);assert(!pot.brewing&&other.poured);assert.equal(pot.cups,pot.size-1)
+ // Zach gets a cup too, but not on the workshop floor.
+ reset(4);[me.x,me.y]=[x,y];me.path=[];floor=1;run([me],5);assert.equal(pot.cups,4);floor=0;run([me],5);assert.equal(pot.cups,3)
+ art.CoffeeMaker={}
+ for(let cups=0;cups<=pot.size;cups++)for(const brewing of [true,false]){Object.assign(pot,{fill:cups,brewing});paintCoffee()}
+ assert.equal(c.globalAlpha,1)
+}`)
+console.log('Passed: one cup per coffee visit, an empty pot brews again and every coffee level paints.')
 async function pamTest(){
  const run=office({protocol:'http:'})
  await new Promise(setImmediate)

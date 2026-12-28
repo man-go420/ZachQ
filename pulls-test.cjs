@@ -45,6 +45,25 @@ async function check(){
  assert.deepEqual(await merge(fake(base,{fail:true})),{done:true})
  assert.equal((await merge(fake(base,{fail:true,merges:false}))).done,false)
 
+ // Send back only posts a comment, for the version Zach saw, and only when there is something to fix.
+ const back=(f,more)=>github({action:'back',number:4,sha,fix:'conflict',...more},f.exec),said=f=>f.calls.find(a=>a[1]==='comment')?.find(a=>a.startsWith('--body='))
+ const clash=fake({...base,mergeable:'CONFLICTING'})
+ assert.deepEqual(await back(clash,{body:'Keep the --cats'}),{done:true})
+ assert(said(clash).startsWith('--body=Sent back by Zach')&&said(clash).includes('latest main')&&said(clash).includes('Keep the --cats'))
+ assert(!clash.did('merge')&&!clash.did('ready'))
+ const red=fake({...base,statusCheckRollup:[{status:'COMPLETED',conclusion:'FAILURE'}]})
+ assert(!(await back(red)).done&&!red.did('comment'));assert.deepEqual(await back(red,{fix:'tests'}),{done:true});assert(said(red).includes('tests fail'))
+ for(const change of [{},{state:'MERGED',mergeable:'CONFLICTING'},{mergeable:'CONFLICTING',headRefOid:'b'.repeat(40)}]){
+  const f=fake({...base,...change}),r=await back(f);assert(!r.done&&r.reason);assert(!f.did('comment'))
+ }
+ const listed=async p=>(await github({action:'pulls'},fake({...base,mergeable:'CONFLICTING',...p}).exec)).pulls[0]
+ const mark=said(clash).slice(7),from=login=>[{author:{login},body:mark,createdAt:'2026-01-01'}]
+ let seenBack=await listed({headRefName:'claude/project-thread-abc',comments:from('man-go420')})
+ assert.equal(seenBack.fix,'conflict');assert(seenBack.sentBack);assert.equal(seenBack.listener,'thread')
+ seenBack=await listed({headRefOid:'c'.repeat(40),comments:from('man-go420')});assert(!seenBack.sentBack);assert.equal(seenBack.listener,'nobody')
+ assert(!(await listed({comments:from('someone')})).sentBack)
+ assert.equal((await listed({mergeable:'MERGEABLE'})).fix,'')
+
  const draft=fake({...base,isDraft:true})
  assert.deepEqual(await github({action:'ready',number:4,sha},draft.exec),{done:true});assert(draft.did('ready')&&!draft.did('merge'))
  const body='--web $(echo test)'

@@ -64,6 +64,11 @@ function blocker(p,checks,guest=''){
  if(p.mergeable!=='MERGEABLE')return 'GitHub is still checking for conflicts. Refresh shortly.'
  return ''
 }
+// What the builder can fix after Zach sends it back.
+const fixable=(p,checks,guest)=>p.state!=='OPEN'||p.baseRefName!=='main'||p.isCrossRepository||guest?'':p.mergeable==='CONFLICTING'?'conflict':checks==='failed'?'tests':''
+const backMark=sha=>'Sent back by Zach from the office, version '+sha.slice(0,12)
+// Only branches made by a Claude project thread have someone who hears about GitHub comments.
+const listener=p=>isGuest(p)?'guest':/^claude\/project-thread-/.test(p.headRefName)?'thread':'nobody'
 function pullView(p,guest){
  const checks=checkState(p.statusCheckRollup)
  const branch=/^ai\/([a-z][a-z0-9-]{0,30})\/|^(claude|gemini|codex)\//.exec(p.headRefName)
@@ -76,7 +81,9 @@ function pullView(p,guest){
   }))
  const verdict=all.filter(x=>x.from==='Claude').at(-1)
  return {number:p.number,title:p.title,sha:p.headRefOid,draft:!!p.isDraft,agent:isGuest(p)?'guest':branch?.[1]||branch?.[2]||'',checks,
-  blocked:blocker(p,checks,guest),changesRequested:/^\W*changes requested/i.test(verdict?.body||''),notes:all.slice(-5)}
+  blocked:blocker(p,checks,guest),fix:fixable(p,checks,guest),listener:listener(p),
+  sentBack:(p.comments||[]).some(x=>isOwner(x.author)&&x.body?.startsWith(backMark(p.headRefOid))),
+  changesRequested:/^\W*changes requested/i.test(verdict?.body||''),notes:all.slice(-5)}
 }
 // Merging happens only on Zach's click, for the exact commit the panel displayed.
 async function pulls(d,exec){
@@ -107,7 +114,18 @@ async function pulls(d,exec){
   if(item.isDraft)await call(['ready',id])
   return {done:true}
  }
- const reason=blocker(item,checkState(item.statusCheckRollup),await guestCheck(item))
+ const checks=checkState(item.statusCheckRollup),guest=await guestCheck(item)
+ if(d.action==='back'){
+  const fix=fixable(item,checks,guest)
+  // The comment must ask for what Zach just confirmed.
+  if(!fix||fix!==d.fix)return {done:false,reason:'Something changed on GitHub, so nothing was sent. Refresh to see where it stands.'}
+  const words=d.body?required(d.body,3000):''
+  await call(['comment',id,'--body='+backMark(d.sha)+'.\n\n'+(fix==='conflict'?
+   'This conflicts with main. Please merge the latest main into this branch, keep both sides of the work, run the tests and push.':
+   'The tests fail. Please find out why, fix it on this branch, run the tests and push.')+' Zach merges it once it passes.'+(words?'\n\nMessage from Zach:\n\n'+words:'')])
+  return {done:true}
+ }
+ const reason=blocker(item,checks,guest)
  if(reason)return {done:false,reason}
  let failed=false
  try{await call(['merge',id,'--merge','--match-head-commit',d.sha])}catch{failed=true}
@@ -121,7 +139,7 @@ const pickOptions=pick=>['model','effort'].filter(k=>pick?.[k]).map(k=>'--'+k+'=
 const readPick=options=>Object.fromEntries(['model','effort'].map(k=>[k,options.find(x=>x.startsWith('--'+k+'='))?.slice(k.length+3)||'']))
 async function github(d,exec=promisify(execFile)){
  if(!d.action)return board(exec)
- if(['pulls','pull-comment','ready','merge'].includes(d.action))return pulls(d,exec)
+ if(['pulls','pull-comment','ready','back','merge'].includes(d.action))return pulls(d,exec)
  if(d.action==='launch'){
   const s=spec(d.agent,d.number)
   if(process.platform!=='win32')return {opened:false}
