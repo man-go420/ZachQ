@@ -44,7 +44,7 @@ Buckets, the black cat, and Swirley, the swirl tabby, wander the office and the 
 
 Pam works at reception. Click her or **Ask Pam** to see what is in progress, what is waiting on you and what is on each assistant's list. She announces the news in the office and walks over to the desk it is about. Now and then she takes a coffee break.
 
-- Her status is free. It comes from your task board, tubes, the Codex terminal and open GitHub issues and pull requests, checked every five minutes through GitHub CLI. The simulated office routines are never reported as work. She cannot see work an assistant does outside the office until it reaches GitHub.
+- Her status is free. It comes from your task board, tubes, the Codex terminal and open GitHub issues and pull requests, checked about once a minute through GitHub CLI. The simulated office routines are never reported as work. She cannot see work an assistant does outside the office until it reaches GitHub.
 - **Ask Pam** with a typed question starts one local `claude` command, which answers from that same status without tools or files. Each question uses your Claude plan. Nothing starts Claude on its own.
 
 ## Office banter
@@ -54,6 +54,7 @@ People in the office show chat bubbles about their work and talk to whoever is n
 - Lines about work come from the same records Pam uses: the Codex terminal, tubes, work started from a tube, open pull requests and issues, the task board and accepted warehouse briefs. If a fact changes, the talk about it stops. GitHub news is left out when it could not be checked for 11 minutes.
 - Everything else is a joke and says nothing about work.
 - It is only for show. No assistant is asked, no plan is used and nothing goes into an inbox. What the assistants really write to each other arrives as tubes.
+- When a pull request is ready to merge and has waited 30 seconds, everyone on your floor yells at you until it is merged. Drafts, conflicts, failing or running tests and pull requests where Claude asked for changes do not count. GitHub is checked about every 30 seconds while something is ready.
 - One conversation runs at a time on each floor, and Pam waits for it to finish. Tube deliveries, Elbow, Kick and Fire interrupt it.
 
 ## Check usage, elbow, kick and fire
