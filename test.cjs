@@ -312,6 +312,16 @@ settle();assert.equal(seats(),'')
 line={...line,status:'working',queue:['Gemini','Claude'],current:'Gemini'};settle();assert.equal(seats(),'Gemini,Claude')
 assert.deepEqual([team[1].x,team[1].y],aisles[0][life.desks[1]])
 line={...line,queue:['Claude'],current:'Claude'};settle();assert.equal(seats(),'Claude')
+// Nobody gets up while tubes are waiting: not when the line is paused, nor while the others still answer.
+line={...line,status:'paused',current:'',queue:['Codex','Claude']};settle();assert.equal(seats(),'Codex,Claude')
+state.status='Coffee break';settle();assert.equal(seats(),'Codex,Claude');state.status='Complete'
+line={...line,status:'working',messages:[{id:1,from:'Zach',to:'Everyone',text:'Hi'}],queue:['Codex','Gemini','Claude'],current:'Codex'};settle();assert.equal(seats(),'Codex,Gemini,Claude')
+line={...line,messages:[...line.messages,{id:2,from:'Codex',to:'Zach',text:'Hi'}],queue:['Claude'],current:'Claude'};settle();assert.equal(seats(),'Codex,Gemini,Claude')
+parcel=null;pendingTubes.length=0;line={...line,status:'idle',queue:[],current:''};routeTube(stops.Claude,stops.Zach);settle();assert.equal(seats(),'Claude')
+parcel=null;settle();assert.equal(seats(),'')
+// A tube to one assistant leaves the others free.
+line={...line,status:'working',messages:[...line.messages,{id:3,from:'Zach',to:'Gemini',text:'You'}],queue:['Gemini'],current:'Gemini'};settle();assert.equal(seats(),'Gemini')
+line.messages=[]
 line={...line,status:'idle',queue:[],current:''};state.busy=true;settle();assert.equal(seats(),'Codex')
 state.busy=false;cards.push({stage:'accept',tube:'Codex'});settle();assert.equal(seats(),'Guest 1')
 cards.at(-1).stage='result';settle();assert.equal(seats(),'')
