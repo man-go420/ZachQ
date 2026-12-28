@@ -37,7 +37,11 @@ function offerTask(id,summary){
  return worker.adapter({type:'offer',summary:summary.trim()})
 }
 const office={mail:S.mail,wins:S.wins,prizes:S.prizes}
-function save(){localStorage.zq=JSON.stringify({...S,...office})}
+function save(){
+ // Remember when a tube was first seen as read, so the list can put it away later.
+ for(const m of S.mail)if(m[3])m[7]||=Date.now()
+ localStorage.zq=JSON.stringify({...S,...office})
+}
 function officeAction(actor,kind,target,value){
  if(actor!==ownerId)throw Error('Owner only')
  switch(kind){
@@ -1122,6 +1126,7 @@ async function scanDepot(){
  }catch(e){if(depot===folder){depot=null;warehouseError(e)}}finally{scanBusy=false}
 }
 setInterval(scanDepot,5000)
+setInterval(tidyTubes,15000)
 function cardName(v){return 'zq-'+v.id+'-'+v.stage+'.json'}
 function current(){return cards.find(c=>c.id===selectedCard)}
 function openCard(id){
@@ -1400,17 +1405,34 @@ function previews(){
  return S.mail.map(([to,body,from='Zach',seen,id],i)=>seen?'':`<button class="ticket" onclick="${id?'openCard(S.mail['+i+'][4])':"openTube('"+to+"')"}"><b>${id?(to==='Zach'?'Guest '+cards.find(a=>a.id===id)?.tube:'Boss'):esc(from)} → ${to}</b><br>${esc(body.slice(0,95))}${body.length>95?'…':''}</button>`).join('')
 }
 function openTube(name,source='Zach'){
- tubeSource=source;panel('Mail',name)
+ tubeSource=source;showOlder=false;panel('Mail',name)
 }
+// Read tubes leave the list after 30 minutes. They stay saved, and one button shows them again.
+const readStay=30*60000
+let showOlder=false,awayCount=0
+function putAway(m){return Boolean(m[3]&&m[7]&&Date.now()-m[7]>=readStay)}
+function tidyTubes(){
+ if(S.mail.some(m=>m[3]&&!m[7]))save()
+ const count=S.mail.filter(putAway).length,list=$('#mailList')
+ if(count===awayCount)return
+ awayCount=count
+ if(active==='Mail'&&pop.open&&list?.dataset)list.innerHTML=mailbox(list.dataset.box)
+}
+function toggleOlder(name){showOlder=!showOlder;$('#mailList').innerHTML=mailbox(name)}
 function mailbox(name){
- const items=S.mail.map(([to,body,from='Zach',seen,cardId,live,guest],i)=>to!==name?'':`<article>
+ const older=S.mail.filter(m=>m[0]===name&&putAway(m)).length
+ const items=S.mail.map((m,i)=>{
+  const [to,body,from='Zach',seen,cardId,live,guest]=m
+  return to!==name||!showOlder&&putAway(m)?'':`<article>
  <p>${seen?'':'● '}${cardId?(name==='Zach'?'Guest '+cards.find(a=>a.id===cardId)?.tube:'Boss'):esc(from)} → ${guest?'Guest '+guest+' · waiting for your OK':name}</p><pre>${esc(body)}</pre>
  <nav>${cardId?`<button onclick="openCard(S.mail[${i}][4])">Review dispatch</button>`:guest?`<button onclick="sendOnward(${i})">Review & send to Guest ${guest}</button>`:name==='Codex'&&!live?`<button onclick="stageTube(${i})">Review & send to Codex</button>`:name==='Zach'&&agents.includes(from)?`<button onclick="openTube('${from}')">Reply to ${from}</button>`:''}
  <button onclick="copyTube(${i})">Copy</button>
  <button onclick="newBrief(S.mail[${i}][1])">Make task</button>
  ${seen?'':`<button onclick="markTube(${i})">Mark read</button>`}</nav>
- </article>`).join('')
- return items||'<p>No capsules at this station.</p>'
+ </article>`
+ }).join('')
+ return (items||'<p>'+(older?'No new capsules at this station.':'No capsules at this station.')+'</p>')+
+  (older?`<nav><button onclick="toggleOlder('${name}')">${showOlder?'Hide':'Show'} ${older} older read tube${older===1?'':'s'}</button></nav>`:'')
 }
 function prepareGuestTube(desk,body=$('#idea').value,project='Guest '+desk+' · tube'){
  if(role!=='boss'||!guestDesks.includes(desk))return
@@ -2182,5 +2204,6 @@ async function send(){
  sync()
 }
 if(!hosted)heartbeat()
+tidyTubes()
 if(hosted){api('state');setInterval(()=>api('state'),900);pollLine(true);setInterval(pollLine,1500);pollWork(true);setInterval(pollWork,3000);readPam();setInterval(readPam,300000)}else sync()
 </script>
