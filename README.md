@@ -71,6 +71,7 @@ Right-click a guest in the workshop. Guest 1 is your guest's Codex, Guest 2 thei
 
 - **Usage** appears only if the guest switches on sharing in their own Warehouse screen. The numbers go through the shared folder about every 15 minutes while their page is open, with the time they were checked. Switching it off removes them.
 - **Fire** calls off the briefs that guest has not finished. The guest is told. Their assistant stops only if they also allowed that and it is working on that brief. Without a linked folder, download the card and send it.
+- **Slap**, **Bonk** and **Award trophy** work on guests as they do upstairs. They are only for show in your own office. The guest does not see them, and the trophy stands on their workshop desk.
 - **Elbow** and **Kick** do not reach guests yet, because a guest's assistants run on the guest's computer, on their plan. Guests can right-click and elbow or kick their own.
 
 Assistants you opened yourself, in a chat app or your own terminal, cannot be stopped from here. Assignments launched before this version cannot either.
