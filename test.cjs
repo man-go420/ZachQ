@@ -261,10 +261,29 @@ for(let f=0;f<2;f++)for(const [x,y] of aisles[f]){
  }
 }
 for(const g of ground)for(const v of g.covers)assert(v.base.length>1&&v.base.every((p,i)=>!i||p[0]>v.base[i-1][0]))
+// Walls, and the glass of the boss office, are only crossed where there is a door or an opening.
+const gaps=[...doors.map(d=>d.sill),[[500,408],[548,440]],[[650,480],[698,510]],[[800,554],[846,580]]].map(([[a],[b]])=>[a,b]),walls=[0,2,3,4,9,11,13,17,21]
+for(const [i,p] of aisles[0].entries())for(const q of aisles[0].slice(i+1)){
+ const a={level:0,x:p[0],y:p[1],path:[]};walk(q[0],q[1],null,a)
+ for(let last;a.path.length;step(a,3)){
+  const now=walls.map(n=>{const {base}=ground[0].covers[n];return a.x>=base[0][0]&&a.x<=base.at(-1)[0]?a.y<baseline(base,a.x):null})
+  if(last)now.forEach((side,n)=>{if(side!==null&&last[n]!==null&&side!==last[n])assert(gaps.some(([l,r])=>a.x>=l-3&&a.x<=r+3),'through wall '+walls[n]+' at '+a.x+' '+a.y)})
+  last=now
+ }
+}
+{
+ // Each door opens for someone walking through it, stays shut for someone passing by, and closes afterwards.
+ const run=(from,to)=>{const a={level:0,x:from[0],y:from[1],path:[]},most=doors.map(()=>0);let time=0;walk(...to,null,a)
+  while(a.path.length){time+=16;moveDoors([a],time,16);step(a,3);doors.forEach((d,i)=>most[i]=Math.max(most[i],d.open))}
+  for(let n=0;n<60;n++)moveDoors([a],time+=16,16)
+  assert(doors.every(d=>!d.open));doors.forEach(d=>d.hold=0);return doors.filter((d,i)=>most[i]===1).map(d=>d.name).join()}
+ for(const [spot,name] of [[0,'Meeting'],[1,'Cafe'],[2,'Library'],[14,'Testing'],[13,'Git'],[9,'Showroom'],[4,'Boss']])for(const way of [[[640,560],aisles[0][spot]],[aisles[0][spot],[640,560]]])assert.equal(run(...way),name)
+ assert.equal(run([460,485],[850,222]),'')
+}
 // A room opens from its furniture and can be walked into from its bare floor.
 cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756})
 const tap=(x,y)=>{active='';cv.onclick({preventDefault(){},clientX:x,clientY:y});while(me.path.length)step(me,10)}
-for(const [x,y] of [[290,312],[400,176],[1040,262],[1168,378],[940,690],[438,652],[850,222]]){tap(x,y);assert.equal(active,'');assert.deepEqual([me.x,me.y],[x,y])}
+for(const [x,y] of [[290,298],[400,176],[1040,262],[1168,378],[940,690],[600,672],[850,222]]){tap(x,y);assert.equal(active,'');assert.deepEqual([me.x,me.y],[x,y])}
 tap(330,90);assert.equal(active,'Cafe');assert.deepEqual([me.x,me.y],aisles[0][1])
 // The workshop crew takes the stairs to the break room and goes back afterwards.
 const guest=team[4],plan=(key,node,floor)=>{world={plans:[]};world.plans[4]={key,node,floor,line:''};for(let n=0;n<2500;n++)animateStaff(4,4)}
@@ -284,7 +303,7 @@ state.busy=false;cards.push({stage:'accept',tube:'Codex'});settle();assert.equal
 cards.at(-1).stage='result';settle();assert.equal(seats(),'')
 `)
 assert([3,4,5].every(i=>{const s=sim.create(start);for(let k=0;k<400;k++){sim.advance(s,start+k*sim.interval);if(s.plans[i].key==='coffee'&&s.plans[i].floor===0)return true}}))
-console.log('Passed: every room reachable, walks stay on the floor, room clicks, workshop coffee breaks upstairs and cubicle seats.')
+console.log('Passed: every room reachable, walks stay on the floor, room clicks, doors, no walking through walls, workshop coffee breaks upstairs and cubicle seats.')
 console.log('Passed: parallel floor routines, social memory, elapsed time, real work priority and welcome summary.')
 
 // Check every directional cell and all strip boundaries without a browser.

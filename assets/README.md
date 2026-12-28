@@ -26,3 +26,5 @@ The original crew and mail boards are references only. The live office uses the 
 - Pam.webp drawn by Gemini on 2026-12-28 for issue 18. Claude removed the green background and aligned the 32 frames to the same 128 × 128 grid. Her walk is four poses played twice.
 
 Gemini also drew the sitting sheets on 2026-12-28 and Claude cut them out. They are optional and are named PamSit.webp, CodexSit.webp, GeminiSit.webp, ClaudeSit.webp and GuestSit.webp. Each is 512 × 128 with one row of four frames: half seated, then three frames of typing. The chair base centre is at (64,116). Without a sheet the character stands at the seat.
+
+doors.webp holds the office doors, drawn by Gemini on 2026-12-28. The seven door areas listed in `doors` in index.html sit side by side, half open in the top row and fully open in the bottom row. The closed doors are part of office.webp, including the glass door Gemini added to the boss office. Without the sheet the doors stay shut.
