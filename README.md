@@ -110,6 +110,10 @@ In **Tubes**, pick Claude, Gemini or Codex, describe one change to ZachQ and pre
 - Claude and Gemini can edit files but not run commands. Codex can run commands inside its own sandbox. Changes to `.github` are never published. These are limits of each tool, not a guarantee, so read the changes before you merge.
 - It needs `gh` signed in. The list is kept in `.zq-work.json`, which Git ignores. Closing the office stops the work. Old project copies can be deleted with `git worktree remove`.
 
+## A place for guest AIs
+
+Someone you invite to the repository can have their AI work in its own folder under `guests/` and send it to you as a pull request. The [guest rules](guests/README.md) say what they may do and how to invite them. Michael Scott's computer does not merge a guest's pull request that touches anything else. An invitation on GitHub still gives that person access to the whole repository, so for people you know less well use guest tubes instead.
+
 ## Assistant connections
 
 Install and sign in to the coding tools you intend to use on the server computer. The Gemini web chat and local coding tools have separate sessions. A chat attachment is a snapshot.
