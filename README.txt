@@ -14,7 +14,7 @@ The server binds only to loopback. Do not expose it to your network. Use Fire be
 Closing a tab doesn't stop work. Ctrl+C in the launcher stops the service.
 Only tasks launched by this server appear. Activity and thread linkage reset at server restart.
 Model field takes an actual supported CLI identifier. Leave blank for the default.
-Right-click an assistant for usage, Elbow (speed) and Fire (stop its work). Retry quota errors manually.
+Right-click an assistant for usage, Elbow (speed), Kick (model) and Fire (stop its work). Retry quota errors manually.
 Mail, appearance, project path, settings and awards use browser local storage. Avoid sensitive notes.
 Showroom copies are stored locally in IndexedDB. Keep originals. No outside agent access or automatic GitHub sync.
 
@@ -36,8 +36,8 @@ Showroom: choose a project and import clips or screenshots. Log issue starts a b
 
 0.5 | Guest tubes
 Use this version on both computers. In Warehouse, choose boss on the sender and guest on the receiver. Use a dedicated synced folder or manually exchange the downloaded JSON cards as described above.
-Boss opens Tubes, types a message and chooses Guest Codex or Guest Claude. Review the dispatch and click Send to folder or Download card. Launch to a local desk stays local.
-Guest opens the destination inbox under Tubes and clicks Review dispatch, or opens the offer in Warehouse. Accept to stage a fresh Codex prompt (select a folder and review before running) or copy the prompt and paste into Claude. No Claude integration or automatic execution is required.
+Boss opens Tubes, types a message and chooses Guest Codex, Guest Claude or Guest Gemini. Review the dispatch and click Send to folder or Download card. Launch to a local desk stays local.
+Guest opens the destination inbox under Tubes and clicks Review dispatch, or opens the offer in Warehouse. Accept, then press Ask my Claude, Gemini or Codex to have your own assistant draft the reply. You can also stage a Codex prompt or copy the message by hand. Nothing runs until you press it.
 Return to Warehouse, open the accepted dispatch, enter a reviewed reply, click Save reply and send the card. It arrives in Zach's inbox once the boss imports it or folder sync completes. The terminal's optional local reply checkbox does not share output with the boss.
 
 0.6 | Inbox signals

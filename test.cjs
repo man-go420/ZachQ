@@ -79,12 +79,12 @@ assert.equal(JSON.parse(localStorage.zq).mail[0][1],'test reply')
 `)
 console.log('Passed: three desk inboxes, sequential tube routes, staging, one return per finished turn.')
 console.log('Passed: office routes, rewards, ownership, input handling, duplicate delivery, offer to approval.')
-for(const desk of ['Codex','Claude']){
+for(const desk of ['Codex','Claude','Gemini']){
  files.clear()
  const sender=office(),recipient=office()
  sender(`assert(tubeView('Codex').includes('Guest ${desk}'))
  $('#idea').value='Review <sample>';prepareGuestTube('${desk}')
- assert.equal(current().tube,'${desk}');assert.throws(()=>checkCard({...current(),tube:'Gemini'}))`)
+ assert.equal(current().tube,'${desk}');assert.throws(()=>checkCard({...current(),tube:'Other'}))`)
  recipient("role='guest';assert(!tubeView('Codex').includes('Guest Codex'))")
  await sender('deliverCard()')
  await recipient('scanDepot()');await recipient('scanDepot()')
@@ -93,9 +93,9 @@ for(const desk of ['Codex','Claude']){
  assert(mailbox('${desk}').includes('Review dispatch'));assert(!mailbox('${desk}').includes('<sample>'))
  openInbox();assert.equal(active,'Inbox');assert(previews().includes('Boss'));openCard(S.mail[0][4]);assert.equal(inboxCount('${desk}'),0);stageTube(0);stageGuest();assert.equal(draft,'')
  advanceCard('accept');stageGuest()
- assert.equal(draft,'${desk}'==='Claude'?'':'Review <sample>')`)
- if(desk==='Claude'){
-  await recipient('copyForClaude()')
+ assert.equal(draft,'${desk}'!=='Codex'?'':'Review <sample>')`)
+ if(desk!=='Codex'){
+  await recipient('copyBrief()')
   recipient("assert.equal(copied,'Review <sample>')")
  }else recipient("assert($('#fresh').checked);assert(!$('#write').checked);assert.equal($('#dir').value,'')")
  recipient("$('#reply').value='Reviewed';advanceCard('result')")
@@ -111,7 +111,7 @@ lead("$('#idea').value='Check the lobby';prepareGuestTube('Codex')")
 await lead('deliverCard()');await helper('scanDepot()')
 assert(!files.has('zq-guest.json'));helper("assert.equal(asked.length,0);assert(guestChoices().match(/checked>/g)===null)")
 helper("S.shareUsage=true");await helper('scanDepot()');await helper('scanDepot()')
-helper("assert.equal(asked.join(),'Codex,Claude')");assert(!files.get('zq-guest.json').data.includes('private'))
+helper("assert.equal(asked.join(),'Codex,Claude,Gemini')");assert(!files.get('zq-guest.json').data.includes('private'))
 await lead('scanDepot()')
 lead(`assert.equal(S.guestUsage.usage[0].limits[0].left,40)
 for(const bad of [{label:'x',left:101,resetsAt:null},{label:'x',left:'<img>',resetsAt:null},{label:5,left:1,resetsAt:null},{label:'x',left:1,resetsAt:-1},null])assert.throws(()=>checkedGuestUsage({...S.guestUsage,usage:[{name:'Codex',checkedAt:1,limits:[bad]}]}))
@@ -165,7 +165,7 @@ console.log('Passed: whiteboard click, private field exclusion, guest preview, m
 console.log('Passed: guest Codex and Claude, review, clipboard, duplicate scans, return tubes.')
 
 }
-test().catch(e=>{console.error(e);process.exitCode=1})
+const shared=test().catch(e=>{console.error(e);process.exitCode=1})
 office()(`
 assert.equal($('#tubeButton').className,'')
 for(const name of mailboxes)deliverTube('Suggestions',name,'Idea <test>')
@@ -448,6 +448,7 @@ require('./relay-test.cjs')
 require('./pam-test.cjs')
 require('./talk-test.cjs')
 require('./desk-test.cjs')
+require('./update-test.cjs')
 const liveOffice=office({protocol:'http:'})
 // Right-clicking a walking assistant finds them away from their desk, and the menu opens their own desk.
 office()(`
@@ -516,6 +517,73 @@ office()(`{
  assert(cat.path.length&&!cat.purr)
 }`)
 console.log('Passed: both cats wander both floors, use the tree, stay on walkable floor, and can be petted and played with.')
+require('./work-test.cjs')
+const workOffice=office({protocol:'http:'})
+;(async()=>{
+ workOffice(`
+ openTube('Gemini');assert(pop.innerHTML.includes('Start work with Gemini'))
+ for(const m of pop.innerHTML.matchAll(/on(?:click|change|input)="([^"]+)"/g))new Function(m[1])
+ openTube('Zach');assert(!pop.innerHTML.includes('Start work'));openTube('Gemini','Suggestions');assert(!pop.innerHTML.includes('Start work'))
+ var asked=[],said=false,job={id:0,name:'Gemini',title:'Two <b>cats</b>',phase:'working',url:''},board={seq:0,events:[],jobs:[job]}
+ confirm=text=>{asked.push(text);return said};deskCall=async(path,d)=>{asked.push([path,d]);return board}
+ openTube('Gemini');$('#idea').value='Two cats'
+ `)
+ await workOffice("startWork('Gemini')")
+ workOffice("assert.equal(asked.length,1);assert(asked[0].includes('draft pull request'));assert.equal(S.mail.length,0);said=true")
+ await workOffice("startWork('Gemini')")
+ workOffice(`
+ assert.equal(asked[2].map(x=>x.action||x).join(),'work,start');assert.equal(inboxCount('Gemini'),0);assert(onTask(team.findIndex(a=>a.name==='Gemini'))&&!onTask(team.findIndex(a=>a.name==='Claude')))
+ openInbox();showLine();assert($('#tubeLine').innerHTML.includes('Gemini is working on')&&!$('#tubeLine').innerHTML.includes('<b>cats'))
+ assert(pamFacts().now.some(x=>x[0].includes('Gemini is working on')))
+ board={seq:1,events:[{seq:1,name:'Gemini',text:'Done'}],jobs:[{...job,phase:'done'}]};receiveWork(board);receiveWork(board)
+ assert.equal(inboxCount('Zach'),1);assert(!onTask(team.findIndex(a=>a.name==='Gemini')))
+ `)
+})().catch(e=>{console.error(e);process.exitCode=1})
+office()("openTube('Gemini');assert(!pop.innerHTML.includes('Start work'))")
+// A guest never gets the button, and a guest's reply that Zach passes on stays a talking tube.
+office({protocol:'http:'})("role='guest';assert(!canWork('Gemini'))")
+// Claude asks a guest's Gemini. Each person approves their half, and Zach passes the answer on.
+async function guestTubeTest(){
+ files.clear()
+ const zach=office({protocol:'http:'}),jake=office({protocol:'http:'})
+ const buttons=run=>run("for(const m of pop.innerHTML.matchAll(/on(?:click|change|input)=\"([^\"]+)\"/g))new Function(m[1])")
+ zach(`
+ depot=null;assert(!knowsGuest());depot=folder;assert(knowsGuest())
+ receiveLine({seq:2,messages:[{id:1,from:'Zach',to:'Claude',text:'Ask them'},{id:2,from:'Claude',to:'Guest Gemini',text:'Is the <b>lobby</b> done?'}],queue:[],status:'idle',current:'',note:''})
+ assert.equal(cards.length,0);assert.equal(inboxCount('Zach'),1);assert(mailbox('Zach').includes('Review & send to Guest Gemini'))
+ sendOnward(S.mail.findIndex(m=>m[6]));assert.equal(current().tube,'Gemini');assert.equal(current().project,'Claude → guest Gemini');assert.equal(inboxCount('Zach'),0)
+ sendOnward(S.mail.findIndex(m=>!m[6]));assert.equal(cards.length,1)
+ `)
+ assert.equal(files.size,0)
+ await zach('deliverCard()')
+ jake("role='guest';depot=folder;var asked=[],reply;deskCall=async(path,d)=>{asked.push([path,d]);return reply(d)}")
+ await jake('scanDepot()')
+ jake("openCard(cards[0].id);assert(!pop.innerHTML.includes('Ask my'))");await jake('askGuest()')
+ jake("assert.equal(asked.length,0);advanceCard('accept');assert(pop.innerHTML.includes('Ask my Gemini'));reply=()=>({error:'It is out of usage for now.'})")
+ buttons(jake);await jake('askGuest()')
+ jake("assert(pop.innerHTML.includes('out of usage'));keepReply('Mine');reply=()=>{assert(pop.innerHTML.includes('Waiting for your Gemini'));askGuest();return {answer:'Yes </textarea><img>'}}")
+ await jake('askGuest()')
+ jake(`assert.equal(asked.length,2);assert.equal(asked[1][0],'guest');assert.equal(asked[1][1].name+asked[1][1].text,'GeminiIs the <b>lobby</b> done?')
+ assert.equal(S.replies[cards[0].id],'Mine\\n\\nYes </textarea><img>');assert(!pop.innerHTML.includes('<img>'));assert.equal(cards[0].stage,'accept')`)
+ assert.equal(files.size,1)
+ jake("$('#reply').value='Yes';advanceCard('result');assert.equal(Object.keys(S.replies).length,0)")
+ await jake('deliverCard()');await zach('scanDepot()')
+ zach("var sent=[];lineCall=async d=>{sent.push(d)};openCard(cards[0].id);assert.equal(sent.length,0);assert(pop.innerHTML.includes('Pass this reply'))")
+ zach("deskCall=async path=>{assert.notEqual(path,'work');return {}}");buttons(zach);await zach("passReply('Claude')")
+ zach(`assert.equal(JSON.stringify(sent),JSON.stringify([{action:'send',from:'Guest Gemini',to:'Claude',text:'Yes',limit:6,guests:true}]))
+ receiveLine({seq:3,messages:[{id:3,from:'Guest Gemini',to:'Claude',text:'Yes'}],queue:['Claude'],status:'working',current:'Claude',note:''})
+ assert(mailbox('Claude').includes('Guest Gemini → Claude'))`)
+ // Calling it off drops a late answer, and stops the assistant only with permission.
+ jake("cards.unshift({...cards[0],id:'a'.repeat(36),stage:'accept',reply:''});openCard(cards[0].id);S.bossMayStop=false;reply=d=>{if(d.action)return {};calledOff(cards[0]);S.bossMayStop=true;calledOff(cards[0]);cards[0].stage='withdraw';return {answer:'Late'}}")
+ await jake('askGuest()')
+ // An answer that was already on its way when the guest pressed Stop is dropped, and the note stays with its card.
+ jake("cards.unshift({...cards[0],id:'b'.repeat(36),stage:'accept',reply:''},{...cards[0],id:'c'.repeat(36),stage:'accept',reply:''});openCard(cards[0].id);reply=d=>{if(d.action)return {};return {answer:'Late'}};var going=askGuest();S.bossMayStop=false;askStopped=true")
+ await jake('going')
+ jake("assert(pop.innerHTML.includes('Stopped.')&&!pop.innerHTML.includes('Late'));openCard(cards[1].id);assert(!pop.innerHTML.includes('Stopped.'))")
+ jake("assert.equal(asked.filter(a=>a[1].action==='stop').length,1);assert.equal(Object.keys(S.replies).length,0);assert.equal(asking,'')")
+ console.log('Passed: tubes to a guest assistant, approval on both ends, stopping and passing the answer on.')
+}
+shared.then(guestTubeTest).catch(e=>{console.error(e);process.exitCode=1})
 async function pamTest(){
  const run=office({protocol:'http:'})
  await new Promise(setImmediate)

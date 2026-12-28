@@ -8,18 +8,24 @@ function request(name,code,from){
  const sign={Gemini:';) Gemini',Claude:':) Claude',Codex:':] Codex'}[name]
  return 'ZachQ relay from '+from+' to '+name+'. Return exactly the line in quotes, including your name. No tools or extra text. "ZQ-'+code+' RECEIVED '+sign+'"'
 }
-// How hard an assistant thinks, which is what decides its speed. Empty keeps the tool's own setting.
-function effortArgs(name,effort){
- if(!effort)return []
- if(!['low','high'].includes(effort))throw Error('Unknown speed')
- return name==='Codex'?['-c','model_reasoning_effort="'+effort+'"']:['--effort',effort]
+const efforts=['low','medium','high','xhigh','max']
+// The model and speed Zach picked. An empty choice keeps the tool's own setting.
+function pickArgs(name,{model='',effort=''}={}){
+ if(typeof model!=='string'||model&&!/^[A-Za-z0-9][\w .:()\[\]-]{0,79}$/.test(model))throw Error('Unknown model')
+ if(effort&&!efforts.includes(effort))throw Error('Unknown speed')
+ // agy names a speed as the end of the model, such as gemini-4-neon-high.
+ if(name==='Gemini'&&model)return ['--model',effort?model+'-'+effort:model]
+ const codex=name==='Codex'
+ return [...(model?[codex?'-m':'--model',model]:[]),...(effort?codex?['-c','model_reasoning_effort="'+effort+'"']:['--effort',effort]:[])]
 }
-function command(name,prompt,codex,effort=''){
- const speed=effortArgs(name,effort)
- if(name==='Claude')return ['claude',['-p','--no-session-persistence','--tools','','--output-format','text',...speed,prompt]]
- if(name==='Gemini')return ['agy',['--sandbox','--mode','plan',...(process.env.ZACHQ_GEMINI_MODEL?['--model',process.env.ZACHQ_GEMINI_MODEL]:[]),...speed,'-p',prompt]]
+function command(name,prompt,codex,pick={}){
+ // A model picked in the office wins over the one set for the whole computer.
+ const own=name==='Gemini'&&!pick.model&&process.env.ZACHQ_GEMINI_MODEL
+ const picked=[...(own?['--model',own]:[]),...pickArgs(name,pick)]
+ if(name==='Claude')return ['claude',['-p','--no-session-persistence','--tools','','--output-format','text',...picked,prompt]]
+ if(name==='Gemini')return ['agy',['--sandbox','--mode','plan',...picked,'-p',prompt]]
  // The server already located Codex, including npm installs that Windows cannot start by name.
- return [codex[0],[...codex.slice(1),'exec','--ephemeral','--skip-git-repo-check','--sandbox','read-only',...speed,'--json','-']]
+ return [codex[0],[...codex.slice(1),'exec','--ephemeral','--skip-git-repo-check','--sandbox','read-only',...picked,'--json','-']]
 }
 let busy=false
 async function probe(data,codex=['codex'],execute=invoke){
@@ -52,4 +58,4 @@ async function invoke(bin,args,cwd,input,{timeout=75000,started}={}){
  }
  return answer
 }
-module.exports={probe,request,command,effortArgs,invoke}
+module.exports={probe,request,command,efforts,pickArgs,invoke}
