@@ -1,7 +1,7 @@
 // Usage, elbow and fire with stand-ins. No assistant is started.
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path')
 const {spawn}=require('node:child_process')
-const usage=require('./usage.cjs'),talk=require('./talk.cjs'),jobs=require('./jobs.cjs'),{command}=require('./relay.cjs')
+const usage=require('./usage.cjs'),talk=require('./talk.cjs'),jobs=require('./jobs.cjs'),models=require('./models.cjs'),{command}=require('./relay.cjs')
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'zq-desk-test-'))
 const pause=ms=>new Promise(ok=>setTimeout(ok,ms))
 async function until(ready){for(let i=0;i<600;i++){if(await ready())return;await pause(10)}throw Error('Timed out')}
@@ -35,16 +35,34 @@ async function until(ready){for(let i=0;i<600;i++){if(await ready())return;await
  fs.writeFileSync(stub,'');assert.match((await usage.create({codex:[process.execPath,stub]}).check('Codex')).error,/did not report/)
 
  // The chosen speed reaches each command, stays saved and never displaces the prompt.
- assert.deepEqual(command('Claude','Hi',[],'low')[1].slice(-3),['--effort','low','Hi'])
- assert.deepEqual(command('Gemini','Hi',[],'high')[1].slice(-4),['--effort','high','-p','Hi'])
- assert(command('Codex','Hi',['codex'],'low')[1].includes('model_reasoning_effort="low"'));assert(!command('Claude','Hi',[])[1].includes('--effort'))
- assert.throws(()=>command('Claude','Hi',[],'low; exit'))
+ assert.deepEqual(command('Claude','Hi',[],{effort:'low'})[1].slice(-3),['--effort','low','Hi'])
+ assert.deepEqual(command('Gemini','Hi',[],{effort:'high'})[1].slice(-4),['--effort','high','-p','Hi'])
+ assert(command('Codex','Hi',['codex'],{effort:'low'})[1].includes('model_reasoning_effort="low"'));assert(!command('Claude','Hi',[])[1].includes('--effort'))
+ assert.throws(()=>command('Claude','Hi',[],{effort:'low; exit'}))
+ for(const model of ['--help','a;b','a"b','x'.repeat(90),5])assert.throws(()=>command('Claude','Hi',[],{model}))
+ assert.deepEqual(command('Claude','Hi',[],{model:'opus',effort:'max'})[1].slice(-5),['--model','opus','--effort','max','Hi'])
+ assert.deepEqual(command('Gemini','Hi',[],{model:'gemini-4-neon',effort:'low'})[1].slice(-4),['--model','gemini-4-neon-low','-p','Hi'])
+ assert.deepEqual(command('Codex','Hi',['codex'],{model:'gpt-6-sol'})[1].slice(-4),['-m','gpt-6-sol','--json','-'])
+
+ // Lists as the real commands returned them on 2026-12-28.
+ const neon=models.geminiModels('Fetching available models...\r\ngemini-4-neon-high\tGemini Neon (High)\r\ngemini-4-neon-low\tGemini Neon (Low)\r\ngemini-pro-orchestrator\tOrchestrator (Carbon)\r\nclaude-opus-5-5-low\tClaude Opus 5.5 (Low)\r\n')
+ assert.deepEqual(neon,[{id:'gemini-4-neon',label:'Gemini Neon',about:'',efforts:['low','high'],needsSpeed:true},{id:'gemini-pro-orchestrator',label:'Orchestrator (Carbon)',about:'',efforts:[],needsSpeed:false}])
+ assert.deepEqual(models.sources.Codex.read({id:2,result:{data:[{model:'gpt-6-sol',displayName:'GPT-6-Sol',description:'x',hidden:false,supportedReasoningEfforts:[{reasoningEffort:'low'},{reasoningEffort:'ultra'}]},{model:'old',hidden:true}]}}),[{id:'gpt-6-sol',label:'GPT-6-Sol',about:'x',efforts:['low']}])
+ assert.deepEqual(models.sources.Claude.read({type:'control_response',response:{request_id:'models',subtype:'success',response:{models:[{value:'default'},{value:'claude-haiku-4-5',displayName:'Haiku 4.5',description:'y'}]}}}),[{id:'claude-haiku-4-5',label:'Haiku 4.5',about:'y',efforts:[]}])
+ let reads=0,answer=neon
+ const shop=models.create({read:async()=>{reads++;if(answer instanceof Error)throw answer;return answer}})
+ assert.deepEqual(await shop.check('Gemini',{model:'gemini-4-neon',effort:'low'}),{model:'gemini-4-neon',effort:'low'})
+ for(const bad of [{model:'gemini-4-neon'},{model:'gemini-4-neon',effort:'max'},{model:'gemini-pro-orchestrator',effort:'low'},{model:'other'}])await assert.rejects(shop.check('Gemini',bad))
+ assert.equal(reads,1);answer=Error('No list');assert.equal((await shop.list('Claude')).error,'No list')
+ assert.deepEqual(await shop.check('Claude',{effort:'high'}),{model:'',effort:'high'});await assert.rejects(shop.check('Claude',{model:'opus'}),/not on the list/)
  const file=path.join(dir,'talk.json'),calls=[]
  const quick=talk.create({file,execute:async(bin,args)=>{calls.push(args);return 'Hi'}})
- quick.elbow('Claude');assert.equal(quick.desk('Claude').effort,'low')
+ quick.elbow('Claude',{model:'opus',effort:'low'});assert.equal(quick.desk('Claude').effort,'low')
  quick.handle({action:'send',to:'Claude',text:'Hi',limit:3});await until(()=>quick.handle({action:'view'}).status==='idle')
- assert(calls[0].includes('low'));assert.equal(talk.create({file}).desk('Claude').effort,'low')
- quick.elbow('Claude');assert.equal(quick.desk('Claude').effort,'high');quick.elbow('Claude');assert.equal(quick.desk('Claude').effort,'')
+ assert(calls[0].includes('low')&&calls[0].includes('opus'));assert.equal(talk.create({file}).desk('Claude').model,'opus')
+ quick.elbow('Claude',{});assert.deepEqual(quick.desk('Claude'),{model:'',effort:'',tube:''});assert.throws(()=>quick.elbow('Claude',{effort:'warp'}))
+ // A speed saved before models could be picked is kept.
+ fs.writeFileSync(file,JSON.stringify({seq:0,messages:[],queue:[],effort:{Claude:'high',Gemini:'bad'}}));const older=talk.create({file});assert.equal(older.desk('Claude').effort,'high');assert.equal(older.desk('Gemini').effort,'')
 
  // Firing one assistant ends its process and drops its answer, while the next one still replies.
  fs.writeFileSync(stub,"setTimeout(()=>console.log(JSON.stringify({type:'item.completed',item:{type:'agent_message',text:'Too late'}})),60000)")

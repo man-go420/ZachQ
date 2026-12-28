@@ -519,7 +519,8 @@ if(hosted&&agents.includes(n))openDesk(n)
 if(n?.startsWith('Guest '))openGuest(n)
 menu.style.left=Math.max(0,Math.min(innerWidth-menu.offsetWidth-8,e.clientX))+'px';placeMenu(e.clientY)}
 // Right-click menu for an assistant. Usage, speed and running work come from the local server.
-const speeds={low:'Fast',"":'Normal',high:'Careful'},nextSpeed={"":'low',low:'high',high:''}
+const speeds={"":'Normal',low:'Fast',medium:'Balanced',high:'Careful',xhigh:'Very careful',max:'Most thorough'}
+let choices=null
 let deskSerial=0
 function agentAt(x,y){
  return team.filter(a=>a.level===floor&&Math.abs(x-a.x)<30&&y>a.y-84&&y<a.y+6).sort((a,b)=>b.y-a.y)[0]?.name
@@ -565,7 +566,7 @@ function openDesk(n){
  function show(d){
   if(!live())return
   const work=workList(d)
-  elbow.textContent='Elbow · '+speeds[d.effort]+' → '+speeds[nextSpeed[d.effort]]
+  elbow.textContent='Elbow · '+(d.model||'default model')+', '+speeds[d.effort]
   elbow.disabled=false
   fire.textContent=work.length?'Fire · stop '+work.join(' and '):'Fire · nothing to stop'
   fire.disabled=!work.length
@@ -576,20 +577,51 @@ function openDesk(n){
   if(d.problem)msg.textContent=d.problem
   placeMenu()
  }
- elbow.onclick=async()=>{
-  elbow.disabled=true
-  try{const d=await deskCall('desk',{action:'elbow',name:n});elbowed(n,d.effort);show(d)}catch(e){problem(e);elbow.disabled=false}
- }
+ elbow.onclick=()=>{menu.hidden=true;panel('Elbow',n)}
  again.onclick=()=>readUsage(true)
  readUsage(false)
  deskCall('desk',{action:'view',name:n}).then(show,problem)
 }
-function elbowed(n,effort){
- if(n==='Codex'){S.effort=effort||'medium';save()}
+// Elbow lets Zach pick from what the assistant's own tool offers on this computer.
+function elbowView(n){
+ return '<p>Applies to '+n+'’s next reply or launch. Work already running keeps going as it started.</p><div id="picker" data-agent="'+n+'">Checking which models '+n+' has…</div>'
+}
+async function openElbow(n){
+ choices=null
+ const box=$('#picker')
+ try{
+  const [list,now]=await Promise.all([deskCall('models',{name:n}),deskCall('desk',{action:'view',name:n})])
+  if($('#picker')!==box||active!=='Elbow')return
+  choices={name:n,...list}
+  // A model saved earlier may have left the list. Show it, so that saving does not change it silently.
+  if(now.model&&!list.models.some(m=>m.id===now.model))choices.models=[...list.models,{id:now.model,label:now.model+' · no longer listed',about:'',efforts:null}]
+  box.innerHTML=(list.error?'<p role="status">'+esc(list.error)+' You can still change the speed.</p>':'')+
+   '<label>Model <select id="pickModel" onchange="pickSpeeds()"><option value="">Default · '+esc(n)+'’s own setting</option>'+choices.models.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.label)+'</option>').join('')+'</select></label><p id="pickAbout"></p>'+
+   '<label>Speed <select id="pickSpeed"></select></label><p><small>Faster means less thinking. Slower speeds and bigger models use more of the plan.</small></p><nav><button class="go" id="pickSave" onclick="saveElbow()">Elbow '+esc(n)+'</button></nav>'
+  $('#pickModel').value=now.model;pickSpeeds(now.effort)
+ }catch(e){if($('#picker')===box)box.textContent='The choices could not be loaded. Check that the office server is running.'}
+}
+function pickSpeeds(chosen=$('#pickSpeed').value){
+ const model=choices.models.find(m=>m.id===$('#pickModel').value)
+ const offered=[...(model?.needsSpeed?[]:['']),...(model?.efforts||choices.efforts)]
+ $('#pickSpeed').innerHTML=offered.map(e=>'<option value="'+e+'">'+speeds[e]+(e?'':' · its own setting')+'</option>').join('')
+ $('#pickSpeed').value=offered.includes(chosen)?chosen:offered.includes('')?'':offered.includes('medium')?'medium':offered[0]
+ $('#pickAbout').textContent=model?.about||''
+}
+async function saveElbow(){
+ const n=choices.name,button=$('#pickSave')
+ button.disabled=true
+ try{
+  const d=await deskCall('desk',{action:'elbow',name:n,model:$('#pickModel').value,effort:$('#pickSpeed').value})
+  pop.close();elbowed(n,d)
+ }catch(e){button.disabled=false;warehouseError(e)}
+}
+function elbowed(n,{model,effort}){
+ if(n==='Codex'){S.effort=effort||'medium';S.model=model;save()}
  const actor=team.find(a=>a.name===n)
  bonk=n;setTimeout(()=>bonk='',350)
- say(actor,{low:'Ow! Picking it up.',high:'Ow! Taking my time.',"":'Ow! Back to normal.'}[effort])
- msg.textContent=n+' · '+speeds[effort]+' from the next reply or launch. Work already running keeps its speed.'
+ say(actor,effort==='low'?'Ow! Picking it up.':effort?'Ow! Taking my time.':'Ow! Got it.')
+ msg.textContent=n+' · '+(model||'default model')+', '+speeds[effort]+' from the next reply or launch.'
 }
 async function fireAgent(n){
  try{
@@ -1639,9 +1671,10 @@ else if(n==='Inbox')h=`<nav><button class="go" onclick="openTube('Codex')">New t
 else if(n==='Board'||n==='Meeting')h=board()
 else if(n==='Assignment')h=`<label>Project <select id="project">${projectOptions(false)}</select></label><input id="other" maxlength=80 placeholder="Or enter a new project"><input id="title" maxlength=100 placeholder="Short title"><textarea id="briefText" rows=6 maxlength=5700 placeholder="What should the agent do?"></textarea><label><input type="checkbox" id="urgent"> High priority</label><button class="go" onclick="addJob()">Queue assignment</button>`
 else if(n==='Task')h='<input type=hidden id=taskId value="'+esc(target)+'">'+jobView(target)
-else if(n==='Codex')h=(staged?'<p>Assignment · '+esc(jobs.find(j=>j.id===staged).title)+'</p>':'')+'<div id="connection"></div><pre id="stream"></pre><label>Windows project folder<input id="dir" placeholder="C:\\Projects\\ScapeZ" value="'+esc(S.dir)+'"></label><textarea id="ask" rows="4" placeholder="Give Codex a task or follow up…" oninput="draft=this.value">'+esc(draft)+'</textarea><label>Effort on next turn <select id="eff">'+options(['low','medium','high','xhigh'],S.effort)+'</select></label><input id="model" placeholder="Optional CLI model ID · blank uses default" value="'+esc(S.model)+'"><label><input type=checkbox id="write"> Allow project edits this turn</label><label><input type=checkbox id="fresh"> Start fresh (automatic on permission changes)</label><nav><button class="go" id="run" onclick="send()">Send to Codex</button><button id="fire" onclick="localTask(\'stop\')">Fire · stop task</button></nav><small>Uses local CLI access and usage. Stopping keeps edits already made.</small>'
+else if(n==='Codex')h=(staged?'<p>Assignment · '+esc(jobs.find(j=>j.id===staged).title)+'</p>':'')+'<div id="connection"></div><pre id="stream"></pre><label>Windows project folder<input id="dir" placeholder="C:\\Projects\\ScapeZ" value="'+esc(S.dir)+'"></label><textarea id="ask" rows="4" placeholder="Give Codex a task or follow up…" oninput="draft=this.value">'+esc(draft)+'</textarea><label>Effort on next turn <select id="eff">'+options(['low','medium','high','xhigh','max'],S.effort)+'</select></label><input id="model" placeholder="Optional CLI model ID · blank uses default" value="'+esc(S.model)+'"><label><input type=checkbox id="write"> Allow project edits this turn</label><label><input type=checkbox id="fresh"> Start fresh (automatic on permission changes)</label><nav><button class="go" id="run" onclick="send()">Send to Codex</button><button id="fire" onclick="localTask(\'stop\')">Fire · stop task</button></nav><small>Uses local CLI access and usage. Stopping keeps edits already made.</small>'
 else if(n==='Zach')h=`<p>Zach Salinas · Studio boss</p>${btn(bossPC,'Merge pull requests')}${btn('Codex','Use terminal')}<button onclick="openTube('Zach')">Office tube</button>${btn('Projects','Milestones')}`
 else if(n==='Award')h=awards(target)
+else if(n==='Elbow')h=elbowView(target)
 else if(n.startsWith('Guest '))h='<p>Contractor station · review shared work or prepare a dispatch.</p>'+btn('Whiteboard')+btn('Warehouse')+btn('Mail','Tubes')
 else if(n==='Dispatch hub')h='<button onclick="openInbox()">Tube inbox</button>'+btn('Mail','Write a tube')+btn('Warehouse','Exchange with guest')
 else if(n==='Spare workbench')h='<p>Unassigned · available for a future station.</p>'
@@ -1663,6 +1696,7 @@ if(agents.includes(n))h=`<button onclick="panel('GitHub','${n}')">${n==='Claude'
 pop.innerHTML='<button style="float:right" onclick="pop.close()">×</button><h2>'+n+'</h2>'+h+'<div id="error"></div>';pop.showModal();sync()
 if(n==='Showroom'&&typeof window!=='undefined')showMedia()
 if(n===bossPC)readPulls()
+if(n==='Elbow')openElbow(target)
 if(n==='Mail'||n==='Inbox')showLine()
 if(n==='Pam'||n==='Reception')readPam(60000)
 const row=crew.indexOf(n.startsWith('Guest ')?'Guest':n)
