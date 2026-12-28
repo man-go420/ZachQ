@@ -315,6 +315,8 @@ office({protocol:'http:'})(`
  for(let i=0;i<9999&&!talks[0]?.lines[talks[0].at-1]?.key;i++)run(50)
  const now=talks[0].lines[talks[0].at-1];assert(now.a.until>t)
  pamBoard.at=0;run(50);assert(!talks[0]&&now.a.until<=t);assert.equal(workFacts().map(x=>x.kind).join(),'brief')
+ works={jobs:[{name:'Gemini',id:40,title:'Paint the door',phase:'working'},{name:'Codex',id:41,title:'Old',phase:'done'}]}
+ assert.equal(workFacts().map(x=>x.a.name+x.says[0]).join('|').split('|')[0],'GeminiWorking on "Paint the door".');assert.equal(workFacts().length,2);works={jobs:[]}
  // A tube is mentioned only while the server is reachable, and its delivery interrupts a conversation.
  line={...line,status:'working',queue:['Gemini'],current:'Gemini',messages:[{id:1,from:'Zach',to:'Gemini',text:'private words'}]}
  assert(workFacts()[0].says[0]==='Answering a tube from Zach.'&&!JSON.stringify(workFacts().map(x=>x.says)).includes('private'))
@@ -431,10 +433,11 @@ for(const m of pullCard({...pull,draft:true}).matchAll(/onclick="([^"]+)"/g))new
  bossOffice("assert.equal(sent.length,0);assert(asked[0].includes('WARNING'));assert.equal(S.mail.length,0)")
  await bossOffice("answer=true;reply={done:false,reason:'Tests failed.'};bossAction('merge',4)")
  bossOffice("assert.equal($('#bossNote').textContent,'Tests failed.');assert.equal(S.mail.length,0);assert(!sent.some(d=>d.action==='pull-comment'))")
+ bossOffice("pamBoard.pulls=[pull,{...pull,number:5}]")
  await bossOffice("reply={done:true};sent.length=0;$('#reply4').value='Nice work';bossAction('merge',4)")
  bossOffice(`
   assert.deepEqual(sent.map(d=>d.action),['merge','pull-comment','pulls'])
-  assert.equal(sent[0].sha,pull.sha);assert(sent[1].body.includes('Message from Zach'))
+  assert.equal(sent[0].sha,pull.sha);assert(sent[1].body.includes('Message from Zach'));assert.equal(pamBoard.pulls.map(p=>p.number).join(),'5')
   assert.equal(S.mail.map(m=>m[0]).sort().join(),'Claude,Codex');assert(S.mail[0][1].includes('Nice work'))
   sent.length=0;S.mail.length=0
  `)

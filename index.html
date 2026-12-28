@@ -1299,7 +1299,7 @@ async function startWork(name){
 }
 async function pollWork(first){
  if(first!==true&&!works.jobs.some(j=>busyPhases.includes(j.phase)))return
- try{receiveWork(await deskCall('work',{action:'view'}))}catch{}
+ try{receiveWork(await deskCall('work',{action:'view'}))}catch{works.lost=true}
 }
 function post(name){
  const body=$('#idea').value.trim()
@@ -1643,6 +1643,8 @@ async function bossAction(kind,number){
    if(!r.done)throw Error(r.reason)
    result=kind==='merge'?'Merged #'+number+'. To play the new version, close the office window and open Start.cmd again.':'#'+number+' is ready.'
   }
+  // Nobody in the office calls it ready while the next GitHub check is still to come.
+  if(kind==='merge')pamBoard.pulls=pamBoard.pulls.filter(x=>x.number!==number)
   if(kind==='merge')tellTeam(p,'Zach merged pull request '+label+' into main. Start new work from the latest main.'+(body?'\n\nZach says: '+body:''))
   if(body&&kind!=='ready'){
    try{await gitCall({action:'pull-comment',number,body:(kind==='merge'?'Merged from the office. ':'')+'Message from Zach:\n\n'+body})}
@@ -1814,6 +1816,11 @@ function workFacts(){
  if(state.version&&state.busy){
   const j=jobs.find(j=>j.phase==='Working'&&j.run===state.runId),what=j?quote(j.title):'a task from the terminal'
   add('task',state.runId,team[0],'Working on '+what+'.','Head down on '+what+'.','Still on '+what+'.')
+ }
+ if(!works.lost)for(const j of works.jobs){
+  const a=team[agents.indexOf(j.name)],title=quote(parseAssignment(j.title)?.task||j.title)
+  if(!a||!busyPhases.includes(j.phase))continue
+  add('task',j.name+j.id+j.phase,a,...j.phase==='starting'?['Getting ready to work on '+title+'.']:j.phase==='publishing'?['Opening the pull request for '+title+'.']:['Working on '+title+'.','Head down on '+title+'.','Still on '+title+'.'])
  }
  if(line.status==='working'&&!line.lost)for(const name of line.queue){
   const a=team[agents.indexOf(name)],m=line.messages.findLast(m=>[name,'Everyone'].includes(m.to)&&m.from!==name)

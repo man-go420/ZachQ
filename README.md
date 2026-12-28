@@ -46,7 +46,7 @@ Pam works at reception. Click her or **Ask Pam** to see what is in progress, wha
 
 People in the office show chat bubbles about their work and talk to whoever is nearby.
 
-- Lines about work come from the same records Pam uses: the Codex terminal, tubes, open pull requests and issues, the task board and accepted warehouse briefs. If a fact changes, the talk about it stops. GitHub news is left out when it could not be checked for 11 minutes.
+- Lines about work come from the same records Pam uses: the Codex terminal, tubes, work started from a tube, open pull requests and issues, the task board and accepted warehouse briefs. If a fact changes, the talk about it stops. GitHub news is left out when it could not be checked for 11 minutes.
 - Everything else is a joke and says nothing about work.
 - It is only for show. No assistant is asked, no plan is used and nothing goes into an inbox. What the assistants really write to each other arrives as tubes.
 - One conversation runs at a time on each floor, and Pam waits for it to finish. Tube deliveries, Elbow, Kick and Fire interrupt it.
