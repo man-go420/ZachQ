@@ -508,7 +508,7 @@ for(const m of pullCard({...pull,draft:true}).matchAll(/onclick="([^"]+)"/g))new
  await bossOffice("bossAction('note',4)")
  bossOffice("assert.equal(S.mail.length,0);assert.equal($('#reply4').value,'Fix it');assert($('#bossNote').textContent.includes('may not have posted'))")
  // The real question on the monitor: only its Yes button merges. Cancel, closing and leaving all mean no.
- for(const [way,merges] of [["answerBoss(false)",0],["pop.onclose()",0],["panel('Zach')",0],["answerBoss(true)",1]]){
+ for(const [way,merges] of [["answerBoss(false)",0],["pop.onclose()",0],["{let kept=false;pop.oncancel({preventDefault(){kept=true}});assert(kept)}",0],["panel('Zach')",0],["answerBoss(true)",1]]){
   bossOffice("askBoss=askReal;failNote=false;panel(bossPC);sent.length=0;$('#reply4').value=''")
   const done=bossOffice("bossAction('merge',4)")
   bossOffice("bossAction('merge',4);assert(!$('#bossAsk').hidden&&$('#bossScreen').inert);assert($('#bossAskText').textContent.includes('Merge into main?'));assert.equal(sent.length,0)")
