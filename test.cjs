@@ -366,6 +366,8 @@ office({protocol:'http:'})(`
  pamBoard.pulls.push(pull(46));assert.equal(run(29000).length,0)
  const first=run(20000);assert(first.length>2&&first.some(s=>s.includes('#46'))&&!first.some(s=>/#[123]\\b/.test(s)))
  assert(run(150000).some(s=>/#46 HAS WAITED [23] MINUTES/.test(s)))
+ for(let i=0;i<999&&!yells.length;i++)run(50)
+ switchFloor();run(5000);assert(loud().some(a=>a.level===1)&&!loud().some(a=>a.level===0));switchFloor();run(5000)
  // A real delivery stays on screen, and everyone stops the moment it is merged.
  for(let i=0;i<999&&!loud().length;i++)run(50)
  say(team[0],'Tube delivery!',2200);run(1000);assert.equal(team[0].line,'Tube delivery!')
