@@ -919,6 +919,24 @@ office()(`{
  for(let cups=0;cups<=pot.size;cups++)for(const brewing of [true,false]){Object.assign(pot,{fill:cups,brewing});paintCoffee()}
  assert.equal(c.globalAlpha,1)
 }`)
+office()(`{
+ // Every TV steps through its four frames, and every screen paints and tidies up after itself.
+ for(const show in shows){const seen=new Set();for(t=0;t<4000;t+=50)seen.add(showFrame(show));assert.equal([...seen].join(),'0,1,2,3')}
+ assert.deepEqual(tvs.map(v=>v.show).sort(),Object.keys(shows).sort())
+ // A computer moves while its owner has work, and only the cursor blinks when there is none.
+ const fill=c.fillRect,frame=v=>{const bars=[];c.fillRect=(...a)=>bars.push(a.map(n=>n.toFixed(2)).join());paintComputer(v);c.fillRect=fill;return bars.join('|')}
+ const frames=v=>{const seen=new Set();for(t=0;t<6000;t+=100)seen.add(frame(v));return seen.size}
+ const task=onTask,working=new Set();onTask=i=>working.has(i)
+ for(const v of computers.flat()){
+  working.clear();assert.equal(frames(v),v.meter?1:2)
+  if(v.owner===undefined)continue
+  working.add(v.owner);assert(frames(v)>20)
+ }
+ onTask=task;art.Screens={}
+ for(floor of [0,1])paintScreens()
+ floor=0;assert.equal(computers.flat().filter(v=>v.owner!==undefined&&!v.meter).map(v=>v.owner).join(),'0,1,2,3,4,5')
+}`)
+console.log('Passed: the TVs play their shows and the computers follow the work.')
 console.log('Passed: one cup per coffee visit, an empty pot brews again and every coffee level paints.')
 async function pamTest(){
  const run=office({protocol:'http:'})
