@@ -302,18 +302,18 @@ office()(`
    for(let i=0;i<8;i++){step(actor,13);sprite(actor,name)}
   }
  }
- assert.equal(seen.size,160)
+ assert.equal(seen.size,192)
  for(const [i,name] of capsules.entries()){
   const large=[0,4,5].includes(i)
   art[name]={name,width:large?1449:512,height:large?182:64}
   parcel=null;routeTube(stops.Zach,stops.Claude,i)
   for(let f=0;f<8;f++){t=parcel.t+65*f;drawTube()}
  }
- assert.equal(seen.size,208)
+ assert.equal(seen.size,240)
  c.drawImage=old
 }
 `)
-console.log('Passed: 160 walk cells and 48 in-transit capsule frames.')
+console.log('Passed: 192 walk cells and 48 in-transit capsule frames.')
 office()(`
 panel('GitHub')
 assert(pop.innerHTML.includes('man-go420/ZachQ'))
@@ -445,6 +445,7 @@ assert(relayView().includes('Manual assistance'))
 assert.throws(()=>require('./relay.cjs').request('Other','123456abcdef','Zach'))
 assert.throws(()=>require('./relay.cjs').request('Codex','x; invalid','Zach'))
 require('./relay-test.cjs')
+require('./pam-test.cjs')
 require('./talk-test.cjs')
 require('./desk-test.cjs')
 require('./update-test.cjs')
@@ -520,5 +521,56 @@ async function guestTubeTest(){
  console.log('Passed: tubes to a guest assistant, approval on both ends, stopping and passing the answer on.')
 }
 shared.then(guestTubeTest).catch(e=>{console.error(e);process.exitCode=1})
+async function pamTest(){
+ const run=office({protocol:'http:'})
+ await new Promise(setImmediate)
+ run(`
+ cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756})
+ cv.onclick({preventDefault(){},clientX:pam.x,clientY:pam.y-40});assert.equal(active,'Pam')
+ assert.equal(JSON.stringify(pamFacts()),'{"now":[],"zach":[],"lists":[]}')
+ // Simulated routines are never reported as work.
+ world=life.create(0);assert(!pamView().includes('Practicing'))
+ var pull={number:5,title:'Add <b>',agent:'gemini',blocked:'',changesRequested:false}
+ gitCall=async d=>d.action==='pulls'?{pulls:[pull,{...pull,number:6,agent:'codex',blocked:'Tests failed. Send it back for a fix.'},{...pull,number:7,changesRequested:true},{number:'<x>',title:'bad'}]}:{issues:[{number:12,title:'[codex] Review <i>'},{number:13,title:'Loose end'}],pulls:[]}
+ `)
+ await run('readPam()')
+ await run('readPam()')
+ run(`{
+ let f=pamFacts();const all=()=>JSON.stringify(pamFacts())
+ assert.equal(f.zach.length,2);assert.equal(f.now.length,1);assert.equal(f.lists.length,2)
+ assert(f.zach[0][0].includes('ready for you to merge'));assert(f.zach[1][0].includes('Claude asked for changes'))
+ assert(f.now[0][0].startsWith('Codex has pull request #6'));assert(f.lists[0][0].startsWith('Codex: #12'))
+ const html=pamView();assert(html.includes('Add &lt;b&gt;')&&!html.includes('Add <b>')&&!html.includes('<x>'))
+ for(const m of html.matchAll(/on(?:click|input)="([^"]+)"/g))new Function(m[1])
+ state={version:'x',busy:true,runId:'r',status:'Working',log:[]}
+ jobs.push({id:'a',project:'ScapeZ',title:'Altar',phase:'Working',run:'r'},{id:'b',project:'ScapeZ',title:'Gate',phase:'Review'})
+ assert(all().includes('ScapeZ · Altar')&&all().includes('waiting for your review'))
+ // She announces each fact, visits a desk every third time and always comes back to reception.
+ let coffee=false,visited=false,said=new Set();const seat=aisles[0][pamSeat],away=()=>Math.hypot(pam.x-seat[0],pam.y-seat[1])
+ assert(pam.seated)
+ for(let i=0;i<20000;i++){t+=20;pamFrame(3);said.add(pam.line);coffee||=pam.key==='coffee';visited||=pam.goal!==pamBreak&&!pam.path.length&&away()>120;assert(!pam.seated||away()<1)}
+ assert(coffee&&visited&&said.size>3)
+ for(let i=0;i<3000&&!pam.seated;i++){t+=20;pamFrame(3)}
+ assert(pam.seated&&away()<1)
+ }
+ var sent=[];fetch=async(url,o)=>{sent.push([url,JSON.parse(o.body)]);return {ok:true,json:async()=>({answer:'Codex has <it>.'})}}
+ `)
+ await run('askPam()')
+ run("assert.equal(sent.length,0);assert(pamView().includes('Type a question first'));pamDraft='Who is busy?'")
+ await run('askPam()')
+ run(`
+ assert.equal(sent.length,1);assert.equal(sent[0][0],'/pam');assert.equal(sent[0][1].question,'Who is busy?')
+ assert(sent[0][1].facts.some(x=>x.startsWith('In progress: Codex is working on')))
+ assert(pamView().includes('Codex has &lt;it&gt;.'));assert.equal(pamDraft,'')
+ fetch=async()=>({ok:true,json:async()=>({error:'Claude is out of usage for now.'})});pamDraft='And now?'
+ `)
+ await run('askPam()')
+ run("assert(pamView().includes('out of usage'));assert.equal(pamDraft,'And now?');gitCall=async()=>{throw Error('x')}")
+ await run('readPam()')
+ run("assert(pamView().includes('could not reach GitHub'));assert.equal(pamFacts().zach.length,3)")
+ office()("panel('Pam');assert(pop.innerHTML.includes('Offline preview')&&pop.innerHTML.includes('disabled'))")
+ console.log('Passed: Pam reports real work only, walks her rounds, escapes text and asks Claude only on request.')
+}
+pamTest().catch(e=>{console.error(e);process.exitCode=1})
 console.log('Passed: relay prompt parity, incorrect and replayed replies, three desk routes and final inbox.')
 if(process.env.GITHUB_ACTIONS==='true'&&process.platform==='linux'||process.env.ZQ_BROWSER)require('./relay-browser-test.cjs')

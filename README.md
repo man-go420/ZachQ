@@ -35,6 +35,13 @@ Click the computer on the big desk in the boss's glass office, or open **Zach** 
 
 Merges and messages also send an office tube to Claude and to the assistant who owns the branch. Codex tubes can be reviewed and sent to Codex from its desk. Claude and Gemini tubes are copied by hand. No AI starts on its own. After a merge, close the office window and open `Start.cmd` again to get the new version.
 
+## Ask Pam what is going on
+
+Pam works at reception. Click her or **Ask Pam** to see what is in progress, what is waiting on you and what is on each assistant's list. She announces the news in the office and walks over to the desk it is about. Now and then she takes a coffee break.
+
+- Her status is free. It comes from your task board, tubes, the Codex terminal and open GitHub issues and pull requests, checked every five minutes through GitHub CLI. The simulated office routines are never reported as work. She cannot see work an assistant does outside the office until it reaches GitHub.
+- **Ask Pam** with a typed question starts one local `claude` command, which answers from that same status without tools or files. Each question uses your Claude plan. Nothing starts Claude on its own.
+
 ## Check usage, elbow and fire
 
 Right-click Claude, Gemini or Codex, either the person or the desk.
