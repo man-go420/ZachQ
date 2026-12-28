@@ -1,6 +1,6 @@
 # ZachQ visual references
 
-Keep the 1344 × 756 size and layout. All game hit regions use top-left reference pixels. The office and warehouse are floor backdrops. Gemini removed the painted people and floor markers on 2026-12-28, and only those spots differ from the source images. Walls, desks and doors must stay where they are, because `ground` in index.html holds the walkable floor and what hides people in the same pixels. The foreground warehouse worktable is reserved. Three other desks are contractor stations. The cyan whiteboard is on the east face of the right-hand station.
+The game places everything on a 1344 × 756 layout, in top-left reference pixels. The office and warehouse pictures are 2688 × 1512, exactly twice that, and doors.webp is also double size. Gemini redrew both floors on 2026-12-28 with more detail in the same positions, and Claude fitted the pieces over the older pictures. Keep the 16:9 shape and the layout. The office and warehouse are floor backdrops. Gemini removed the painted people and floor markers on 2026-12-28, and only those spots differ from the source images. Walls, desks and doors must stay where they are, because `ground` in index.html holds the walkable floor and what hides people in the same pixels. The foreground warehouse worktable is reserved. Three other desks are contractor stations. The cyan whiteboard is on the east face of the right-hand station.
 
 | File | Source | Purpose |
 |---|---|---|

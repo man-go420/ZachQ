@@ -670,6 +670,18 @@ assert.equal(calls.map(d=>d.action+d.to+d.text+d.limit).join(),'sendGeminiHello6
 tubeLimit=quiet;const before=S.mail.length;post('Gemini');assert.equal(calls.length,2);assert.equal(S.mail.length,before+1)
 `)
 office()("openTube('Claude');assert(!pop.innerHTML.includes('Replies allowed'))")
+// The canvas gets one pixel per screen pixel, waits while the window is being resized, and clicks still land in the right place.
+office()(`{
+ cv.clientWidth=1388;t=1000;fit();assert.deepEqual([cv.width,cv.height],[1388,781])
+ globalThis.devicePixelRatio=1.25;cv.clientWidth=1390;t=2000;fit();assert.equal(cv.width,1388)
+ t=2100;fit();assert.equal(cv.width,1388);t=2200;fit();assert.deepEqual([cv.width,cv.height],[1738,978])
+ assert(Math.abs(snap(10.3)-10.3)<.5&&Math.abs(snap(10.3)*zoom%1)<1e-9)
+ cv.getBoundingClientRect=()=>({left:10,top:20,width:672,height:378});assert.equal(locate({clientX:110,clientY:120}).x,200)
+ // The room is resized once for each size, and never drawn half ready.
+ let made=0,drawn=[];art.office={plain:1};createImageBitmap=()=>{made++;return {then:ok=>{ready=()=>ok({sharp:1})}}};let ready;const draw=c.drawImage;c.drawImage=img=>drawn.push(img)
+ floor=0;paintRoom();paintRoom();ready();paintRoom();assert.equal(made,1);assert(drawn[0].plain&&drawn[1].plain&&drawn[2].sharp);c.drawImage=draw
+}`)
+console.log('Passed: the canvas matches the screen and keeps its coordinates.')
 // The cats visit both floors and the tree, stay on walkable floor, and never join the staff.
 office()(`{
  const seen=cats.map(()=>new Set()),far=cats.map(()=>0),naps=new Set(),perched=new Set(),beds=new Set()
