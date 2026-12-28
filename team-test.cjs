@@ -1,6 +1,6 @@
 'use strict'
 const assert=require('node:assert/strict')
-const {github,spec,adapter}=require('./team.cjs')
+const {github,spec,adapter,pickOptions,readPick}=require('./team.cjs')
 async function check(){
  const calls=[]
  const exec=async (bin,args)=>{
@@ -27,6 +27,8 @@ async function check(){
  assert.equal(calls.length,3)
  assert.equal(spec('future-2',11).branch,'ai/future-2/11')
  assert.deepEqual(adapter('gemini'),['agy','--sandbox','-i'])
+ for(const pick of [{model:'opus',effort:'high'},{model:'',effort:'low'},{model:'',effort:''}])assert.deepEqual(readPick(pickOptions(pick)),pick)
+ assert.deepEqual(pickOptions({model:'opus',effort:'',tube:'waiting'}),['--model=opus']);assert.deepEqual(pickOptions(undefined),[])
  console.log('Passed: issue posts, thread history, adapter choices, input validation and branch paths.')
 }
 check().catch(e=>{console.error(e);process.exitCode=1})
