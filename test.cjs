@@ -318,34 +318,46 @@ cards.at(-1).stage='result';settle();assert.equal(seats(),'')
 `)
 assert([3,4,5].every(i=>{const s=sim.create(start);for(let k=0;k<400;k++){sim.advance(s,start+k*sim.interval);if(s.plans[i].key==='coffee'&&s.plans[i].floor===0)return true}}))
 console.log('Passed: every room reachable, walks stay on the floor, room clicks, doors, no walking through walls, workshop coffee breaks upstairs and cubicle seats.')
-// The elevator: walk in, gate, ride, gate, walk out, on both floors.
-const rider=office()
-rider(`
+// Elevator and stairs: walk in, travel, walk out, both ways, with and without the cats.
+for(const way of ['Elevator','Stairs'])office()(`
 cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756})
+const way='${way}',place=(f)=>ways[way].ends[f].path[0]
 const click=(x,y)=>cv.onclick({preventDefault(){},clientX:x,clientY:y})
 let now=1000
-const play=until=>{const steps=[];for(let n=0;!until();n++){assert(n<2000,'ride never ends');draw(now+=16);if(ride&&steps.at(-1)!==ride.step)steps.push(ride.step)}return steps.join()}
-const press=()=>{const [,x,y,w,h]=zones[floor].find(z=>z[0]==='Elevator');click(x+w-10,y+h/2);play(()=>ride||!me.path.length)}
-const landed=f=>{assert.equal(ride,null);assert.equal(floor,f);assert.equal(me.path.length,0);const p=closest(me.x,me.y,f);assert.deepEqual([p.x,p.y],[me.x,me.y]);assert(Math.hypot(me.x-lifts[f].path[0][0],me.y-lifts[f].path[0][1])<12)}
+const play=until=>{const steps=[];for(let n=0;!until();n++){assert(n<2000,'trip never ends');draw(now+=16);if(ride&&steps.at(-1)!==ride.step)steps.push(ride.step)}return steps.join()}
+const press=pets=>{const [,x,y,w,h]=zones[floor].find(z=>z[0]===way);click(x+w-10,y+h/2);play(()=>ride||!me.path.length);if(ride)ride.cats=cats.slice(0,pets||0)}
+const onFloor=a=>{const p=closest(a.x,a.y,a.level??floor);assert.deepEqual([p.x,p.y],[a.x,a.y])}
+const landed=f=>{assert.equal(ride,null);assert.equal(floor,f);assert.equal(me.path.length,0);onFloor(me);assert(Math.hypot(me.x-place(f)[0],me.y-place(f)[1])<12);assert(cats.every(a=>!a.aboard))}
 // Without the art it changes floor at once.
 press();assert.equal(ride,null);assert.equal(floor,1);switchFloor();assert.equal(floor,0)
-for(const n of ['Shaft','Car','Gate'])art['Elevator'+n]={width:100,height:200}
-for(const f of [1,0]){press();assert.equal(play(()=>!ride),'in,shut,travel,open,out');landed(f)}
-// The floor changes only while the shaft covers the screen, and the gate stays shut meanwhile.
-press();play(()=>floor===1);assert.equal(ride.step,'travel');assert.equal(gateShut(),1);play(()=>!ride);landed(1);switchFloor()
-// A click, the floor button or a walk at any step ends on the other floor, never in the cage.
-for(const step of ['in','shut','travel','open','out'])for(const stop of [()=>click(600,672),switchFloor,()=>strike('Pam','Bonk',()=>{}),()=>walk(600,672),rideLift]){
- if(floor)switchFloor()
- press();play(()=>ride?.step===step)
- if(String(stop).includes('strike'))team.push({name:'Pam',level:-1})
- stop();assert.equal(ride,null);assert.equal(floor,1)
- landed(1)
- if(team.at(-1).name==='Pam')team.pop()
+for(const n of ['ElevatorShaft','ElevatorCar','ElevatorGate','Stairwell','Zach','CatBlack','CatTabby','office','warehouse'])art[n]={width:1440,height:1080}
+for(const pets of [0,1,2])for(const f of [1,0]){
+ // The cats may be busy anywhere when they decide to come along.
+ cats.forEach((a,i)=>Object.assign(a,{level:i,lift:20,spot:catBed,nap:true,toy:null}))
+ press(pets);assert.equal(play(()=>!ride),'in,shut,travel,open,out');landed(f)
+ for(const a of cats.slice(0,pets)){assert.equal(a.level,f);assert(!a.lift&&!a.nap&&a.next<Infinity&&Math.hypot(a.x-me.x,a.y-me.y)<140)}
 }
-// Fewer animations: no ride.
-switchFloor();globalThis.matchMedia=()=>({matches:true});press();assert.equal(ride,null);assert.equal(floor,1)
+// The floor changes only while the cutaway covers the screen, and the gate stays shut meanwhile.
+press();play(()=>floor===1);assert.equal(ride.step,'travel');assert.equal(gateShut(),way==='Elevator'?1:0);play(()=>!ride);landed(1)
+// A click, the floor button or a walk at any step ends on the other floor, never halfway.
+for(const step of ['in','shut','travel','open','out'])for(const stop of [()=>click(600,672),switchFloor,()=>strike('Pam','Bonk',()=>{}),()=>walk(600,672),()=>startRide(way)]){
+ if(floor)switchFloor()
+ press(2);play(()=>ride?.step===step)
+ if(String(stop).includes('strike'))team.push({name:'Pam',level:-1})
+ stop();landed(1)
+ if(!['in','shut'].includes(step))assert(cats.every(a=>a.level===1&&a.next<Infinity))
+ if(team.at(-1).name==='Pam')team.pop()
+ // The cats carry on with their day.
+ for(let n=0;n<400;n++)draw(now+=16)
+ cats.forEach(a=>assert(a.lift||reach[a.level][closest(a.x,a.y,a.level).k]))
+}
+// Cat odds: 1 in 50 for both, 1 in 10 for one, otherwise none.
+const odds=[0,0,0];for(let n=0;n<1000;n++)odds[rollCats((n+.5)/1000,n%2/2).length]++
+assert.deepEqual(odds,[880,100,20]);assert.deepEqual([0,.99].map(p=>rollCats(.1,p)[0].label),['Buckets','Swirley'])
+// Fewer animations: no trip.
+if(floor)switchFloor();globalThis.matchMedia=()=>({matches:true});press();assert.equal(ride,null);assert.equal(floor,1)
 `)
-console.log('Passed: elevator rides both ways, skipping at every step, missing art and reduced motion.')
+console.log('Passed: elevator and stairs both ways, skipping at every step, cats coming along and their odds, missing art and reduced motion.')
 console.log('Passed: parallel floor routines, social memory, elapsed time, real work priority and welcome summary.')
 
 // Banter repeats only real facts, takes turns, and gives way to real news.
@@ -639,7 +651,8 @@ office()(`{
  assert(cats.every(ok)&&reach[0][Math.floor(tree.front[0]/cell)+Math.floor(tree.front[1]/cell)*cols])
  assert(walkable(...catBed.front,0))
  const run=()=>{t+=50;catFrame(6);cats.forEach(a=>assert(a.lift?a.level===tree.level&&!a.path.length:ok(a),'A cat left the floor at '+[a.level,a.x,a.y,a.goal]))}
- for(let i=0;i<40000;i++){
+ // It is random when each cat finds the bed, so give them longer if one has not been there yet.
+ for(let i=0;i<40000||beds.size<2&&i<400000;i++){
   run()
   assert(cats.filter(a=>a.lift&&a.spot===catBed).length<2)
   cats.forEach((a,k)=>{
