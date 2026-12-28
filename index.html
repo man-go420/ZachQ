@@ -100,7 +100,7 @@ function equip(name,i){
  if(i>S.wins.length||i>=15)return
  officeAction(ownerId,'award',name,i<0?'':prizes[i]);pop.close()
 }
-if(typeof Image!=='undefined')for(const key of ['office','warehouse','doors','awards',...crew,'ZachMoves','ElevatorShaft','ElevatorCar','ElevatorGate','Stairwell',...crew.slice(1).map(n=>n+'Sit'),'CatBlack','CatTabby','CatTree',...capsules]){
+if(typeof Image!=='undefined')for(const key of ['office','warehouse','doors','awards',...crew,'ZachMoves','ElevatorShaft','ElevatorCar','ElevatorGate','Stairwell',...crew.slice(1).map(n=>n+'Sit'),'CatBlack','CatTabby','CatTree','CoffeeMaker',...capsules]){
  const img=new Image()
  img.onload=()=>{art[key]=img}
  img.src=window.zqImages?.[key]||'assets/'+key+'.webp'
@@ -1040,15 +1040,66 @@ function paintHearts(cat){
  }
  c.globalAlpha=1
 }
+// The kitchen coffee maker. assets/CoffeeMaker.webp covers the one painted in the office background,
+// and the coffee, the pot and the steam are drawn over it. Without the sheet the painted one stays.
+// Each visit for coffee takes one cup. An empty pot brews again by itself.
+const coffeePot={size:6,cups:4,fill:4,brewing:false,spots:[1,22,23].map(n=>aisles[0][n])}
+function brewCoffee(people,dt){
+ const pot=coffeePot
+ for(const a of people){
+  const here=(a.level??floor)===0&&!a.path.length&&(a===me||a.key==='coffee')&&pot.spots.some(([x,y])=>Math.hypot(a.x-x,a.y-y)<30)
+  if(!here)a.poured=false
+  else if(!a.poured&&!pot.brewing&&pot.cups){a.poured=true;pot.cups--}
+ }
+ if(pot.brewing)pot.fill=Math.min(pot.size,pot.fill+dt/4000)
+ else pot.fill=Math.max(pot.cups,pot.fill-dt/900)
+ if(!pot.fill){pot.brewing=true;pot.cups=pot.size}
+ else if(pot.fill===pot.size)pot.brewing=false
+}
+// One round puff, drawn in rows two pixels high so that it matches the pixel art.
+function puff(x,y,size,alpha){
+ c.globalAlpha=alpha
+ for(let j=-size;j<size;j+=2){const w=Math.round(Math.sqrt(size*size-(j+1)**2));r(x-w,y+j,w*2,2,'#e9dfdc')}
+}
+function paintSteam(x,y,{count,rise,size,alpha}){
+ const at=calm?1500:t
+ for(let i=0;i<count;i++){
+  const up=(at/4200+i/count)%1,sway=Math.sin(up*6+i*2.4+at/1900)*(1+up*size*.5)
+  puff(x+sway+up*size*.4,y-up*rise,Math.max(2,Math.round(size*(.35+up*.65))),alpha*Math.min(1,up*8)*(1-up))
+ }
+ c.globalAlpha=1
+}
+function paintCoffee(){
+ if(!art.CoffeeMaker)return
+ c.drawImage(art.CoffeeMaker,286,0,84,144)
+ const {fill,size,brewing}=coffeePot,rows=[6,7,8,9,10,10,10,10,10,10,10,10,9,8],top=114,low=top+rows.length,x=330
+ const surface=low-Math.round(fill/size*(rows.length-2))
+ // Handle, then the glass with the coffee in it.
+ r(x+9,115,7,2,ink);r(x+14,116,3,9,ink);r(x+10,124,6,2,ink)
+ rows.forEach((w,i)=>{
+  const y=top+i,wet=y>=surface
+  r(x-w-1,y,w*2+2,1,'#d5e2e3')
+  r(x-w,y,w*2,1,wet?y===surface?'#a8683a':'#4a2411':'#7f8f94')
+  r(x-w+2,y,2,1,wet?'#7d4726':'#c4d2d4')
+ })
+ r(x-8,low,16,1,ink);r(x-7,top-2,14,2,ink)
+ if(brewing){
+  r(x-1,top,2,Math.max(0,surface-top),'#5b2e17')
+  if(calm||t%900<600)r(341,91,3,3,'#ff5a3c')
+ }
+ paintSteam(326,72,{count:brewing?17:13,rise:74,size:12,alpha:brewing?.6:.45})
+ paintSteam(351,68,{count:4,rise:24,size:4,alpha:.5})
+}
 function draw(time){
  t=time
- const speed=Math.min(10,Math.max(1,(time-previous)*.21));moveDoors([...team,pam,...cats,...floor?[]:[me]],time,Math.min(100,Math.max(0,time-previous)));previous=time
+ const speed=Math.min(10,Math.max(1,(time-previous)*.21)),dt=Math.min(100,Math.max(0,time-previous));moveDoors([...team,pam,...cats,...floor?[]:[me]],time,dt);brewCoffee([...team,pam,me],dt);previous=time
  c.imageSmoothingEnabled=false
  const bg=art[floors[floor]]
  if(bg)c.drawImage(bg,0,0)
  else r(0,0,1344,756,'#201f1e')
  if(!floor){
   paintDoors()
+  paintCoffee()
  }
  (floor?guestNames:agents).forEach((name,i)=>{
   const k=prizes.indexOf(S.prizes[name]),[x,y]=prizePos[floor*3+i]

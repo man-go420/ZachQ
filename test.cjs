@@ -814,6 +814,24 @@ async function guestTubeTest(){
  console.log('Passed: tubes to a guest assistant, approval on both ends, stopping and passing the answer on.')
 }
 shared.then(guestTubeTest).catch(e=>{console.error(e);process.exitCode=1})
+office()(`{
+ const pot=coffeePot,[x,y]=aisles[0][1],[u,v]=aisles[0][22],reset=cups=>Object.assign(pot,{cups,fill:cups,brewing:false})
+ const guest={level:0,x,y,path:[],key:'coffee'},other={level:0,x:u,y:v,path:[],key:'coffee'},run=(people,n)=>{for(let i=0;i<n;i++)brewCoffee(people,100)}
+ // One cup per visit, however long it lasts, and only for coffee on this floor.
+ reset(4);run([guest],50);assert.equal(pot.cups,3);assert.equal(pot.fill,3)
+ guest.x=700;run([guest],1);guest.x=x;run([guest,other],50);assert.equal(pot.cups,1)
+ run([{...guest,poured:false,key:'idle'},{...guest,poured:false,level:1},{...guest,poured:false,path:[[1,1]]}],50);assert.equal(pot.cups,1)
+ // The last cup starts a new pot. Nobody pours until it is full, and then whoever waited gets one.
+ guest.poured=false;run([guest],10);assert(pot.brewing);const low=pot.fill;other.poured=false
+ run([guest,other],50);assert(pot.brewing&&pot.fill>low&&!other.poured)
+ run([guest,other],300);assert(!pot.brewing&&other.poured);assert.equal(pot.cups,pot.size-1)
+ // Zach gets a cup too, but not on the workshop floor.
+ reset(4);[me.x,me.y]=[x,y];me.path=[];floor=1;run([me],5);assert.equal(pot.cups,4);floor=0;run([me],5);assert.equal(pot.cups,3)
+ art.CoffeeMaker={}
+ for(let cups=0;cups<=pot.size;cups++)for(const brewing of [true,false]){Object.assign(pot,{fill:cups,brewing});paintCoffee()}
+ assert.equal(c.globalAlpha,1)
+}`)
+console.log('Passed: one cup per coffee visit, an empty pot brews again and every coffee level paints.')
 async function pamTest(){
  const run=office({protocol:'http:'})
  await new Promise(setImmediate)
