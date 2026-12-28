@@ -2066,17 +2066,17 @@ async function bossAction(kind,number){
  if(kind==='note'&&!body){note.textContent='Write a message first.';return}
  const ask=kind==='merge'?'Merge into main?\n\n'+label+(p.changesRequested?'\n\nWARNING: Claude asked for changes on this one.':'')+(body?'\n\nThis message will be posted on GitHub:\n'+body:''):
   kind==='ready'?'Mark ready for review?\n\n'+label:
-  kind==='back'?'Send it back?\n\n'+label+'\n\nA comment on GitHub will ask for '+(p.fix==='conflict'?'the conflict with main to be sorted out.':'the failing tests to be fixed.')+(body?'\n\nYour message goes with it:\n'+body:''):'Post on GitHub as your signed-in user?\n\n'+label+'\n\n'+body
+  kind==='back'?'Send it back?\n\n'+label+'\n\nA comment on GitHub will ask for '+(p.fix==='conflict'?'the conflict with main to be sorted out.':'the failing tests to be fixed.')+(p.listener==='nobody'?' Nobody picks this one up by themselves, so also ask Claude in the project chat.':'')+(body?'\n\nYour message goes with it:\n'+body:''):'Post on GitHub as your signed-in user?\n\n'+label+'\n\n'+body
  bossBusy=true
  if(!await askBoss(ask,{merge:'Yes, merge it',ready:'Yes, mark ready',back:'Yes, send it back',note:'Yes, post it'}[kind])){bossBusy=false;return}
  note.textContent='Working…'
  let result=''
  try{
   if(kind!=='note'){
-   const r=await gitCall({action:kind,number,sha:p.sha,...(kind==='back'?{body}:{})})
+   const r=await gitCall({action:kind,number,sha:p.sha,...(kind==='back'?{body,fix:p.fix}:{})})
    if(!r.done)throw Error(r.reason)
    result=kind==='merge'?'Merged #'+number+'. To play the new version, close the office window and open Start.cmd again.':kind==='ready'?'#'+number+' is ready.':
-    {thread:'Sent back #'+number+'. Claude hears about it on GitHub and should bring it back ready to merge. Refresh to check.',
+    {thread:'Sent back #'+number+'. The Claude thread that built it should hear about it on GitHub and fix it. If nothing changes, ask Claude in the project chat.',
      guest:'Sent back #'+number+'. The comment is on GitHub for the guest to see.'}[p.listener]||'Posted on #'+number+', but nobody picks this one up by themselves. Ask Claude in the project chat to update it.'
    if(kind==='back')field.value=''
   }

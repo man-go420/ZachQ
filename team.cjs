@@ -117,7 +117,8 @@ async function pulls(d,exec){
  const checks=checkState(item.statusCheckRollup),guest=await guestCheck(item)
  if(d.action==='back'){
   const fix=fixable(item,checks,guest)
-  if(!fix)return {done:false,reason:'Nothing to send back now. Refresh to see where it stands.'}
+  // The comment must ask for what Zach just confirmed.
+  if(!fix||fix!==d.fix)return {done:false,reason:'Something changed on GitHub, so nothing was sent. Refresh to see where it stands.'}
   const words=d.body?required(d.body,3000):''
   await call(['comment',id,'--body='+backMark(d.sha)+'.\n\n'+(fix==='conflict'?
    'This conflicts with main. Please merge the latest main into this branch, keep both sides of the work, run the tests and push.':

@@ -558,11 +558,11 @@ for(const m of pullCard({...pull,draft:true}).matchAll(/onclick="([^"]+)"/g))new
  }
  // Send back posts once, says what really happened, and keeps the message if it was refused.
  bossOffice("assert(!pullCard(pull).includes('Send back'));Object.assign(pull,{fix:'conflict',blocked:'It conflicts with main.',listener:'thread'});assert(pullCard(pull).includes('Send back'));assert(pullCard({...pull,sentBack:true}).includes('Waiting for an update'))")
- for(const [listener,ok,words] of [['thread',true,'Claude hears about it'],['nobody',true,'Ask Claude in the project chat'],['guest',true,'for the guest'],['thread',false,'Refresh']]){
+ for(const [listener,ok,words] of [['thread',true,'should hear about it'],['nobody',true,'Ask Claude in the project chat'],['guest',true,'for the guest'],['thread',false,'Refresh']]){
   bossOffice("panel(bossPC);pull.listener='"+listener+"';bossPulls=[pull];reply={done:"+ok+",reason:'Refresh'};sent.length=0;S.mail.length=0;$('#reply4').value='Keep both'")
   const done=bossOffice("bossAction('back',4)")
-  bossOffice("assert.equal(sent.length,0);assert($('#bossAskText').textContent.includes('conflict with main'));answerBoss(true)");await done
-  bossOffice("assert.equal(sent[0].action,'back');assert.equal(sent[0].body,'Keep both');assert(!sent.some(d=>['merge','pull-comment'].includes(d.action)));assert.equal(S.mail.length,0);assert.equal($('#reply4').value,"+(ok?"''":"'Keep both'")+");assert($('#bossNote').textContent.includes('"+words+"'))")
+  bossOffice("assert.equal(sent.length,0);assert($('#bossAskText').textContent.includes('conflict with main'));assert.equal($('#bossAskText').textContent.includes('Nobody picks'),pull.listener==='nobody');answerBoss(true)");await done
+  bossOffice("assert.equal(sent[0].action,'back');assert.equal(sent[0].body,'Keep both');assert.equal(sent[0].fix,'conflict');assert(!sent.some(d=>['merge','pull-comment'].includes(d.action)));assert.equal(S.mail.length,0);assert.equal($('#reply4').value,"+(ok?"''":"'Keep both'")+");assert($('#bossNote').textContent.includes('"+words+"'))")
  }
  bossOffice("panel(bossPC);assert.equal(pop.className,'monitor');panel('Zach');assert.equal(pop.className,'')")
  console.log("Passed: Zach's computer, confirmation, refused merges, team messages.")
