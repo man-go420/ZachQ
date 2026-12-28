@@ -628,8 +628,17 @@ function acknowledge(a){
 // Someone with a tube to answer or a task to do sits in their cubicle until it is finished.
 function onTask(i){
  if(i===0&&state.busy)return true
- if(i<3)return line.status==='working'&&line.queue.includes(team[i].name)||!!workOf(team[i].name)
+ if(i<3)return tubesLeft(team[i])||!!workOf(team[i].name)
  return cards.some(a=>a.stage==='accept'&&(a.tube==='Claude'?5:a.tube==='Codex'?3:4)===i)
+}
+// Tubes still to answer count while the line is paused too. An assistant at the desk, or on the way there,
+// also waits for its last tube to land and for everyone else in the same conversation to finish.
+function tubesLeft(a){
+ if(line.queue.includes(a.name))return true
+ if(a.goal!==life.desks[team.indexOf(a)])return false
+ if([parcel,...pendingTubes].some(p=>p?.ends.includes(a.name)))return true
+ const start=line.messages.findLastIndex(m=>m.from==='Zach')
+ return !!line.queue.length&&line.messages.slice(Math.max(0,start)).some(m=>m.from===a.name||[a.name,'Everyone'].includes(m.to))
 }
 // The spot at the stairs on each floor.
 const stairs=[12,15]
@@ -670,9 +679,10 @@ function animateStaff(i,speed){
  }
  const mode=i===0?activity():'Desk'
  let goal=p.node,key=p.key,line=p.line,level=p.floor??a.home
- if(onTask(i)||a.returning||mode==='Coffee'){
+ const task=onTask(i)
+ if(task||a.returning||mode==='Coffee'){
   key='work';line='';level=a.home
-  goal=mode==='Coffee'&&!a.returning?1:life.desks[i]
+  goal=task||a.returning?life.desks[i]:1
  }else if(goal===life.desks[i]){key='idle';line='';level=a.home;goal=life.idle[i][0]}
  a.mode=mode
  const moved=a.goal!==goal||a.goalLevel!==level
@@ -1486,7 +1496,7 @@ function routeTube(from,to,type){
  const desk=a==='Warehouse'?b:a
  const end=desk==='Claude'?[[877,400],[877,485]]:desk==='Gemini'?[[683,416]]:[[496,394],[496,520]]
  const lower=[[1002,305],[1002,151],[683,304],...end]
- const next={points,lower:a==='Warehouse'?lower:lower.reverse(),cross:[a,b].includes('Warehouse'),type:type??({Codex:0,Gemini:1,Claude:2,Warehouse:4}[b]??5)}
+ const next={ends:[a,b],points,lower:a==='Warehouse'?lower:lower.reverse(),cross:[a,b].includes('Warehouse'),type:type??({Codex:0,Gemini:1,Claude:2,Warehouse:4}[b]??5)}
  if(parcel)pendingTubes.push(next);else parcel={t,...next}
 }
 function drawTube(){
