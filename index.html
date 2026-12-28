@@ -1718,10 +1718,19 @@ function openTube(name,source='Zach'){
 const readStay=30*60000
 let showOlder=false,awayCount=0
 function putAway(m){return Boolean(m[3]&&m[7]&&Date.now()-m[7]>=readStay)}
+// News, checks and assignments on an assistant's desk start nothing, so Zach never has to mark them.
+// Tubes waiting for an answer, and cards that a person must review, keep their own rules.
+function deskNote(m){return hosted&&agents.includes(m[0])&&!m[3]&&!m[4]&&!m[5]}
 function tidyTubes(){
+ const notes=S.mail.filter(deskNote)
+ for(const m of notes)m[3]=true
  if(S.mail.some(m=>m[3]&&!m[7]))save()
+ if(notes.length){
+  sync()
+  if(active==='Inbox'&&pop.open)$('#previews').innerHTML=previews()
+ }
  const count=S.mail.filter(putAway).length,list=$('#mailList')
- if(count===awayCount)return
+ if(count===awayCount&&!notes.length)return
  awayCount=count
  if(active==='Mail'&&pop.open&&list?.dataset)list.innerHTML=mailbox(list.dataset.box)
 }
@@ -1945,8 +1954,8 @@ function receiveLine(next){
   const guest=guestDesks.find(n=>m.to==='Guest '+n)
   for(const to of m.to==='Everyone'?agents:[guest?'Zach':m.to])if(deliverTube(m.from==='Office'?'Suggestions':m.from,to,m.text,null,type)){S.mail[0][5]=m.id;if(guest)S.mail[0][6]=guest}
  }
- // A tube waits at a desk until that assistant has answered.
- for(const m of S.mail)if(m[5]&&m[0]!=='Zach')m[3]||=!line.queue.includes(m[0])
+ // An assistant reads its tubes when its turn comes. Until then they wait at the desk.
+ for(const m of S.mail)if(m[5]&&m[0]!=='Zach')m[3]||=!line.queue.includes(m[0])||line.status==='working'&&line.current===m[0]
  S.lineSeen=line.seq;save();sync()
  const list=$('#mailList')
  if(active==='Mail'&&pop.open&&list?.dataset)list.innerHTML=mailbox(list.dataset.box)

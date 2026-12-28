@@ -91,11 +91,12 @@ Assistants you opened yourself, in a chat app or your own terminal, cannot be st
 Open **Info tube** or right-click a desk, write a message, choose how many replies to allow and press **Launch to Claude** (or Gemini, Codex or everyone). The tube travels to that desk and the office starts the assistant's local command. Its reply names who it is for, and leaves as a new tube to that desk or to your inbox. Assistants can send tubes to each other this way without you copying anything.
 
 - One launch, or **Keep going**, allows up to 3, 6 or 12 replies in total. Each one uses that assistant's plan. **Stop** ends the current reply. Choose **No answer** to leave a tube in the inbox without starting anything.
-- A tube shows as waiting at a desk until that assistant has answered. Use **Reply** in your inbox to answer back.
+- A tube waits at a desk until that assistant picks it up, which marks it read. Use **Reply** in your inbox to answer back.
 - The commands `claude`, `agy` and `codex` must be installed and signed in on the server computer. Run **Relay test** first. A missing assistant is reported to your inbox and the others carry on. The Claude, Gemini and ChatGPT chat apps are not reached.
 - Assistants only see the recent conversation. The office gives them no project files and asks them not to use tools, so a launched tube is for talking and planning. To have something built, use **Start work** below. Avoid pasting secrets.
 - The conversation is saved on this computer in `.zq-talk.json`, which Git ignores. **New conversation** clears it and leaves the inboxes alone. Restarting the office never resumes it without you.
 - A tube leaves the list 30 minutes after it is marked read, answered or opened. It is not deleted: **Show older read tubes** under the list brings it back. Unread tubes always stay.
+- You only mark your own tubes. Merge news, relay checks and assignments on an assistant's desk mark themselves read within seconds, although no assistant is started. Cards from a guest stay unread until you open them.
 - Tubes sent by other screens, such as merge news, relay checks and prepared assignments, only land in the inbox. They start nothing.
 
 ### Tubes to a guest's assistant
