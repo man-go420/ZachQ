@@ -61,9 +61,9 @@ async function until(ready){for(let i=0;i<600;i++){if(await ready())return;await
  const worker=spawn(process.execPath,[work,'run','claude','12','low'],{stdio:'ignore'}),ended=new Promise(ok=>worker.on('exit',ok))
  const other=path.join(dir,'.zq-job-claude-7.json');fs.writeFileSync(other,JSON.stringify({pid:process.pid,startedAt:1}))
  await until(()=>fs.existsSync(path.join(dir,'.zq-job-claude-12.json')))
- let found;await until(async()=>(found=await jobs.list('claude',dir)).length)
- assert.deepEqual(found.map(j=>j.id),[12]);assert(!fs.existsSync(other));assert.deepEqual(await jobs.list('codex',dir),[])
- assert.deepEqual(await jobs.stop('claude',dir),[12]);await ended
- await until(async()=>!(await jobs.list('claude',dir)).length)
+ let found;await until(async()=>(found=await jobs.list('claude',dir)).done.length)
+ assert.deepEqual(found,{done:[12],unsure:[]});assert(!fs.existsSync(other));assert.deepEqual(await jobs.list('codex',dir),{done:[],unsure:[]})
+ assert.deepEqual(await jobs.stop('claude',dir),{done:[12],unsure:[]});await ended
+ await until(async()=>!(await jobs.list('claude',dir)).done.length)
  console.log('Passed: usage readings, saved numbers, assistant speed, firing one assistant and stopping only its own session.')
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>fs.rmSync(dir,{recursive:true,force:true,maxRetries:4}))

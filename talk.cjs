@@ -89,6 +89,7 @@ function create({codex=['codex'],file=path.join(__dirname,'.zq-talk.json'),execu
    const text=prompt(name,state),[bin,args]=command(name,text,codex,state.effort[name])
    const answer=await execute(bin,args,cwd,name==='Codex'?text:'',{timeout:0,started(c){
     child=c
+    if(fired===name)endProcess(c)
     timer=setTimeout(()=>{timedOut=true;endProcess(c)},wait)
    }})
    return address(name,answer)

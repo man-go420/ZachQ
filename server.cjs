@@ -72,11 +72,13 @@ async function desk({action,name}){
  else if(action==='fire'){
   if(talk.fire(name))stopped.push('its tube reply')
   try{if(name==='Codex'&&job){stop();stopped.push('its task')}}catch{problems.push('The Codex task did not stop.')}
-  try{for(const id of await jobs.stop(agent))stopped.push('assignment #'+id)}catch{problems.push('A terminal session may still be running. Check its window.')}
+  const ended=await jobs.stop(agent)
+  for(const id of ended.done)stopped.push('assignment #'+id)
+  for(const id of ended.unsure)problems.push('Assignment #'+id+' may still be running. Check its window.')
  }else if(action!=='view')throw Error('Unknown operation')
- let assignments=[]
- try{assignments=(await jobs.list(agent)).map(j=>j.id)}catch(e){problems.push(e.message)}
- return {name,...talk.desk(name),task:name==='Codex'&&!!job,assignments,stopped,problem:[...new Set(problems)].join(' ')}
+ const open=await jobs.list(agent)
+ if(action!=='fire')for(const id of open.unsure)problems.push('Could not check whether assignment #'+id+' is still running.')
+ return {name,...talk.desk(name),task:name==='Codex'&&!!job,assignments:open.done,stopped,problem:problems.join(' ')}
 }
 http.createServer(async(req,res)=>{
 res.setHeader('Cache-Control','no-store')
