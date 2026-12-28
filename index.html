@@ -12,7 +12,7 @@ body{background:#171717;color:#f3e6d2}main{max-width:1430px;padding:1.3vw}header
 .staff{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #354351}.staff b{color:#a6e6da}
 dialog a{color:#65eded} #assignment{width:100%}details{margin:12px 0}summary{cursor:pointer;color:#65eded}#ghNote{color:#ffd589;margin:8px 0}#thread pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto}#launch[hidden],#assignment[hidden]{display:none}</style>
 <main><header><strong>Zach<b>Q</b></strong> <small>LIVING OFFICE</small><span class=end id=live>Local office</span><button onclick="panel('Board')">Board</button><button onclick="panel('Showroom')">Showroom</button><button onclick="panel('GitHub')">GitHub</button><button onclick="panel('Relay')">Relay test</button><button id=studio onclick="panel('Studio')">Studio</button><button id=level onclick="switchFloor()">↓ Workshop</button><button id=cargo onclick="panel('Warehouse')">Warehouse</button><button id="tubeButton" aria-live="polite" onclick="openInbox()">✉ Tubes</button><button onclick="panel('Projects')">★ Milestones</button><button onclick="panel('Zach')">Zach</button></header>
-<canvas width=1344 height=756></canvas><footer><span id=msg>Click to walk · Right-click for actions · Tap a desk to talk</span><button class=end onclick="panel('Codex')">Open terminal ↗</button></footer></main>
+<canvas width=1344 height=756></canvas><footer><span id=msg>Click any floor to walk, in every room · Right-click for actions · Tap a desk to talk</span><button class=end onclick="panel('Codex')">Open terminal ↗</button></footer></main>
 <dialog id=pop></dialog><div id=menu hidden></div>
 <script src="life.js"></script>
 <!-- embedded art -->
@@ -69,19 +69,40 @@ function equip(name,i){
  if(i>S.wins.length||i>=15)return
  officeAction(ownerId,'award',name,i<0?'':prizes[i]);pop.close()
 }
-if(typeof Image!=='undefined')for(const key of ['office','warehouse','awards',...crew,...capsules]){
+if(typeof Image!=='undefined')for(const key of ['office','warehouse','awards',...crew,...['Codex','Gemini','Claude','Guest'].map(n=>n+'Sit'),...capsules]){
  const img=new Image()
  img.onload=()=>{art[key]=img}
  img.src=window.zqImages?.[key]||'assets/'+key+'.webp'
 }
 // The supplied rows face down-right, down-left, up-left and up-right.
+// A sitting sheet has one row: half seated, then three frames of typing.
 function sprite(actor,name,lift=0){
- const sheet=art[name]
+ const rising=t<actor.rise,sitting=(actor.seated||rising)&&art[name+'Sit']
+ const sheet=sitting||art[name]
  if(!sheet)return
  const moving=actor.path.length>0
- const row=moving&&actor.back?(actor.flip?2:3):(actor.flip?1:0)
- const col=moving?Math.floor((actor.distance||0)/13)%8:0
- c.drawImage(sheet,col*128,row*128,128,128,Math.round(actor.x)-44,Math.round(actor.y)-84-lift,88,88)
+ const row=sitting?0:moving&&actor.back?(actor.flip?2:3):(actor.flip?1:0)
+ const col=sitting?(rising||t-actor.seated<250?0:1+Math.floor((t-actor.seated)/240)%3):moving?Math.floor((actor.distance||0)/13)%8:0
+ const x=Math.round(actor.x)-44,y=Math.round(actor.y)-84-lift,from=[col*128,row*128,128,128]
+ const covers=stage?ground[actor.level??floor].covers.filter(v=>actor.y<baseline(v.base,actor.x)):[]
+ if(!covers.length)return c.drawImage(sheet,...from,x,y,88,88)
+ // Rub out whatever stands behind a wall, desk or pane of glass.
+ stage.setTransform(1,0,0,1,0,0);stage.globalCompositeOperation='source-over';stage.globalAlpha=1
+ stage.clearRect(0,0,88,88);stage.imageSmoothingEnabled=false;stage.drawImage(sheet,...from,0,0,88,88)
+ stage.translate(-x,-y);stage.globalCompositeOperation='destination-out'
+ for(const v of covers){
+  stage.globalAlpha=1-(v.see||0)
+  for(const shape of v.shapes){stage.beginPath();for(const p of shape)stage.lineTo(...p);stage.fill()}
+ }
+ c.drawImage(stage.canvas,x,y)
+}
+const stage=typeof document.createElement==='function'?Object.assign(document.createElement('canvas'),{width:88,height:88}).getContext('2d'):null
+// Height of a base line at x. The end segments run on past their ends.
+function baseline(base,x){
+ let i=1
+ while(i<base.length-1&&x>base[i][0])i++
+ const [[a,b],[u,v]]=[base[i-1],base[i]]
+ return b+(v-b)*(x-a)/(u-a)
 }
 function paintCapsule(type,elapsed){
  const img=art[capsules[type]]
@@ -94,39 +115,186 @@ function paintCapsule(type,elapsed){
 }
 const coder={x:525,y:433,path:[],mode:'Desk'}
 Object.assign(me,{x:460,y:485})
-// Walkable aisle centerlines, in original reference pixels.
+// Named spots people walk to, in original reference pixels.
 const aisles=[
- [[290,370],[385,330],[445,295],[406,418],[460,485],[520,445],[580,492],[666,527],[742,583],[831,604],[918,564],[1009,518],[1081,502],[987,452],[877,400],[697,488],[525,433],[840,577],[370,496]],
- [[1005,463],[907,417],[768,342],[653,350],[525,416],[425,482],[336,551],[247,601],[447,686],[575,597],[690,552],[810,620],[925,646],[1035,595],[1120,523],[1220,490],[342,392],[219,360],[545,299]]
+ [[286,316],[396,184],[716,171],[238,238],[438,652],[460,485],[520,445],[666,527],[742,583],[960,700],[908,690],[1009,518],[1104,580],[1168,378],[1040,262],[672,464],[525,396],[821,536],[250,574],[274,507],[850,222],[1280,600],[372,184],[416,172],
+  [572,388],[712,462],[865,522],[420,380],[600,480],[640,560],[880,372],[1000,480],[760,600]],
+ [[1005,463],[907,417],[768,342],[706,530],[525,416],[478,664],[336,551],[247,601],[447,686],[640,718],[690,552],[842,626],[925,662],[1035,595],[1120,523],[1220,470],[342,392],[118,404],[540,290],
+  [500,640],[702,522],[858,602],[420,520],[300,420],[560,440],[640,360],[960,480],[1020,612]]
 ]
-const links=['01 12 13 34 45 56 67 78 89 9a ab bc bd de 7f 5g 9h 4i','01 12 23 34 45 56 67 68 89 9a ab bc cd de e0 ef 5g gh 3i 4g']
-function closest(a,b,level=floor){
- let best=Infinity,point
- for(const pair of links[level].split(' ')){
-  const [i,j]=[...pair].map(v=>parseInt(v,36)),[[x,y],[u,v]]=[aisles[level][i],aisles[level][j]]
-  const dx=u-x,dy=v-y,f=Math.max(0,Math.min(1,((a-x)*dx+(b-y)*dy)/(dx*dx+dy*dy)))
-  const X=x+f*dx,Y=y+f*dy,d=Math.hypot(a-X,b-Y)
-  if(d<best){best=d;point={x:X,y:Y,i,j}}
+// Where people can stand and what hides them, in original reference pixels.
+// Each floor area is an outline followed by holes for the furniture in it. Areas that overlap are connected.
+// A cover hides anyone standing above its base line. "see" is how much still shows through glass.
+const ground=[
+ {areas:[
+  // Bullpen and corridor, around the three desks and the plant.
+  [[[178,398],[385,306],[500,250],[540,250],[590,226],[640,226],[700,256],[782,292],[905,362],[1062,440],[1094,470],[1090,576],[1072,576],[985,534],[790,628],[706,640],[706,604],[500,504],[300,606],[262,608],[286,575],[336,556],[392,547],[388,430],[232,352]],
+   [[440,392],[440,330],[580,262],[684,314],[684,368],[540,440],[508,422]],
+   [[584,464],[584,404],[713,332],[824,386],[824,440],[690,510],[656,494]],
+   [[728,534],[728,470],[862,400],[976,456],[976,518],[840,584],[804,566]],
+   [[952,406],[952,392],[988,392],[988,406]]],
+  // Stairs and freight elevator.
+  [[[1080,540],[1102,568],[1165,602],[1190,608],[1226,621],[1254,606],[1266,592],[1320,578],[1320,590],[1262,618],[1226,637],[1178,652],[1160,618],[1072,574]]],
+  // Meeting room, around the table, with its glass door.
+  [[[60,330],[92,300],[104,322],[156,346],[254,294],[254,268],[214,244],[226,230],[262,232],[312,258],[318,284],[302,340],[312,352],[284,366],[268,350],[166,396]]],
+  // Break room.
+  [[[356,186],[396,158],[440,174],[496,206],[520,230],[522,262],[492,262],[488,226],[440,190],[396,198]]],
+  // Library, around the table.
+  [[[640,236],[640,180],[668,140],[684,146],[716,162],[792,132],[794,112],[752,86],[768,80],[816,106],[820,124],[768,150],[718,176],[690,170],[666,182],[664,236]]],
+  // File room.
+  [[[772,296],[772,248],[826,224],[866,204],[900,178],[930,170],[938,180],[908,196],[844,230],[800,250],[798,306]]],
+  // Testing lab.
+  [[[904,376],[908,340],[962,290],[1000,250],[1040,230],[1078,242],[1098,260],[1004,308],[938,350],[936,386]]],
+  // GitHub room.
+  [[[1054,440],[1060,404],[1106,364],[1214,356],[1252,378],[1206,398],[1164,392],[1108,390],[1090,424],[1090,460]]],
+  // Reception, on both sides of the counter.
+  [[[166,524],[284,582],[340,552],[334,590],[240,606],[130,558]]],
+  [[[356,552],[336,556],[326,538],[262,512],[240,490],[246,480],[300,507],[360,538]]],
+  // Boss office, around the desk.
+  [[[406,560],[406,530],[446,510],[446,630],[500,606],[590,634],[614,656],[598,706],[556,732],[536,752],[520,752],[520,722],[412,664],[412,640]],
+   [[454,656],[454,628],[508,610],[590,650],[590,692],[534,718]]],
+  // Showroom.
+  [[[826,600],[852,582],[890,656],[900,672],[966,656],[1006,664],[1052,684],[1044,694],[996,714],[984,752],[900,740],[858,690],[856,660]]],
+  // Desks.
+  [[[508,440],[510,372],[546,364],[586,378],[582,398],[541,404],[540,446]]],[[[656,506],[656,440],[690,434],[728,452],[722,474],[689,480],[690,520]]],[[[806,578],[806,512],[840,502],[884,510],[876,534],[839,542],[840,592]]]
+ ],covers:[
+  // Meeting room glass and table.
+  {base:[[0,330],[165,404],[385,297]],see:.5,shapes:[[[0,235],[165,316],[263,268],[263,356],[165,404],[0,330]],[[300,250],[385,207],[385,297],[300,338]]]},
+  {base:[[105,318],[155,340],[250,292]],shapes:[[[105,290],[205,238],[250,262],[250,290],[155,340],[105,316]]]},
+  // Corridor walls. The doors stay open.
+  {base:[[385,298],[582,205]],shapes:[[[385,208],[488,153],[488,250],[385,298]],[[525,137],[582,112],[582,205],[525,233]]]},
+  {base:[[582,192],[765,283]],shapes:[[[582,112],[630,135],[630,216],[582,198]],[[667,158],[765,206],[765,283],[667,235]]]},
+  {base:[[800,292],[1155,472]],shapes:[[[800,218],[900,266],[900,343],[800,292]],[[938,284],[1050,340],[1050,420],[938,362]],[[1093,360],[1155,392],[1155,472],[1093,440]]]},
+  {base:[[683,150],[716,168],[790,138]],shapes:[[[683,118],[748,86],[790,104],[790,138],[716,168],[683,150]]]},
+  // The three desks. First from behind, then the front panels.
+  {base:[[447,383],[580,318],[680,366]],shapes:[[[445,293],[580,226],[680,276],[680,362],[540,432],[447,383]]]},
+  {base:[[592,455],[713,394],[820,446]],shapes:[[[590,366],[713,296],[820,350],[820,437],[690,504],[592,455]]]},
+  {base:[[735,525],[862,464],[974,514]],shapes:[[[735,432],[862,365],[974,419],[974,513],[840,577],[735,525]]]},
+  {base:[[447,383],[508,412],[540,432],[680,362]],see:.8,shapes:[[[445,293],[508,328],[508,378],[447,346]],[[540,343],[680,276],[680,320],[540,392]]]},
+  {base:[[447,383],[508,412],[540,432],[680,362]],shapes:[[[447,346],[508,378],[508,412],[447,383]],[[540,392],[680,320],[680,362],[540,432]]]},
+  {base:[[592,455],[652,483],[690,504],[820,437]],see:.8,shapes:[[[590,366],[652,400],[652,448],[592,415]],[[688,418],[820,350],[820,398],[688,468]]]},
+  {base:[[592,455],[652,483],[690,504],[820,437]],shapes:[[[592,415],[652,448],[652,483],[592,455]],[[688,468],[820,398],[820,437],[690,504]]]},
+  {base:[[735,525],[803,557],[840,577],[974,513]],see:.8,shapes:[[[735,432],[803,467],[803,512],[735,484]],[[838,488],[974,419],[974,460],[838,528]]]},
+  {base:[[735,525],[803,557],[840,577],[974,513]],shapes:[[[735,484],[803,512],[803,557],[735,525]],[[838,528],[974,460],[974,513],[840,577]]]},
+  // Reception walls and counter.
+  {base:[[0,585],[230,468],[380,543]],shapes:[[[0,498],[230,360],[380,435],[380,543],[230,468],[0,585]]]},
+  {base:[[170,508],[285,568],[327,546]],shapes:[[[170,474],[205,464],[327,509],[327,546],[285,568],[170,508]],[[216,466],[244,478],[244,502],[216,490]]]},
+  // Boss office glass, desk and chairs.
+  {base:[[300,697],[500,598],[704,700]],see:.5,shapes:[[[300,597],[405,546],[405,645],[300,697]],[[448,524],[500,497],[704,597],[704,700],[500,598],[448,624]]]},
+  {base:[[458,662],[534,714],[587,690]],shapes:[[[458,628],[476,608],[502,622],[587,650],[587,690],[534,714],[458,662]]]},
+  {base:[[420,706],[464,712]],shapes:[[[420,660],[442,664],[463,684],[463,712],[440,716],[422,700]]]},
+  {base:[[472,732],[513,738]],shapes:[[[471,689],[494,692],[514,706],[514,738],[494,742],[472,728]]]},
+  // Showroom walls and screens.
+  {base:[[790,722],[985,628],[1175,722]],shapes:[[[790,628],[853,597],[853,692],[790,722]],[[892,579],[985,533],[1175,628],[1175,722],[985,628],[892,673]]]},
+  {base:[[1001,760],[1108,760]],shapes:[[[1001,724],[1045,706],[1045,756],[1001,756]],[[1054,695],[1100,676],[1110,756],[1054,756]]]},
+  // Mail trunk, plant and overhead tubes.
+  {base:[[1190,606],[1228,622],[1252,610]],shapes:[[[1190,574],[1203,566],[1203,450],[1222,450],[1222,566],[1252,580],[1252,610],[1228,622],[1190,606]]]},
+  {base:[[944,404],[994,404]],shapes:[[[946,352],[966,342],[992,352],[982,404],[956,404]]]},
+  {base:[[424,262],[444,262]],shapes:[[[424,160],[442,160],[452,222],[452,248],[438,260],[420,248],[420,224]]]},
+  {base:[[0,999],[1344,999]],see:.3,shapes:[[[588,196],[602,184],[722,258],[862,330],[856,346],[708,276]],[[486,250],[488,236],[588,194],[594,208],[500,252],[500,300],[484,300]],[[424,148],[436,130],[552,78],[560,92],[444,144],[442,160],[424,160]]]}
+ ]},
+ {areas:[
+  // Workshop floor, around the pallets and the four benches.
+  [[[165,338],[272,283],[330,268],[352,256],[420,230],[478,222],[500,262],[600,298],[650,322],[700,342],[728,340],[728,222],[800,252],[925,314],[925,356],[990,384],[1026,436],[1105,476],[1205,432],[1240,425],[1300,470],[1316,492],[770,742],[504,748],[494,722],[440,684],[390,712],[376,650],[290,604],[236,622],[238,744],[178,734],[82,662],[92,616],[122,620],[196,596],[244,556],[244,532],[306,508],[312,492],[338,498],[366,482],[366,440],[312,438],[284,400],[226,396]],
+   [[362,268],[404,238],[466,250],[470,274],[500,290],[500,300],[530,298],[560,320],[560,350],[500,378],[464,352],[414,328],[404,322],[362,304]],
+   [[362,580],[386,540],[495,494],[628,558],[522,616],[522,640],[512,622],[480,604],[456,644],[430,656],[362,628]],
+   [[503,640],[522,614],[632,558],[770,626],[770,716],[712,738],[690,722],[672,690],[606,690],[570,718],[503,690]],
+   [[594,460],[616,422],[725,372],[858,442],[752,494],[744,512],[720,488],[690,500],[656,532],[594,508]],
+   [[732,546],[752,492],[862,440],[1000,510],[1000,604],[894,656],[884,650],[884,596],[866,576],[826,580],[796,606],[732,582]]],
+  // Beside the arcade cabinet.
+  [[[168,338],[186,352],[122,412],[96,414],[98,400],[142,374],[158,350]]]
+ ],covers:[
+  // Benches, from behind and then the walls between them.
+  {base:[[387,632],[495,580],[632,648]],shapes:[[[386,545],[484,502],[484,390],[508,390],[508,502],[632,563],[632,648],[430,650],[387,632]]]},
+  {base:[[522,700],[632,645],[766,712]],shapes:[[[522,618],[632,562],[766,630],[766,712],[700,730],[560,714],[522,700]]]},
+  {base:[[618,512],[725,460],[862,527]],shapes:[[[617,425],[672,400],[674,310],[694,310],[694,392],[725,377],[862,446],[862,527],[650,526],[618,512]]]},
+  {base:[[752,580],[862,527],[993,592]],shapes:[[[752,498],[862,446],[993,514],[993,592],[886,647],[790,598],[752,580]]]},
+  {base:[[886,647],[993,593]],shapes:[[[886,565],[993,513],[993,593],[886,647]]]},
+  // Dispatch hub, elevator, screen and servers.
+  {base:[[925,345],[992,374],[1028,358]],shapes:[[[925,302],[985,270],[985,0],[1018,0],[1018,290],[1028,300],[1028,358],[992,374],[925,345]]]},
+  {base:[[1030,430],[1105,465],[1195,425]],shapes:[[[1030,275],[1100,237],[1195,280],[1195,425],[1105,465],[1030,430]]]},
+  {base:[[484,205],[640,285]],shapes:[[[484,92],[642,168],[642,264],[598,276],[526,248],[526,212],[484,190]]]},
+  {base:[[634,300],[656,310],[690,296]],shapes:[[[634,218],[660,206],[690,220],[690,296],[656,310],[634,300]]]},
+  {base:[[700,336],[722,330]],shapes:[[[700,165],[722,170],[722,330],[700,336]]]},
+  // Pallets, crates and shelves.
+  {base:[[365,302],[404,320],[430,306]],shapes:[[[372,264],[404,252],[430,264],[430,306],[404,320],[365,302]]]},
+  {base:[[405,280],[440,290],[462,278]],shapes:[[[405,246],[430,237],[462,250],[462,284],[430,290],[405,262]]]},
+  {base:[[417,326],[456,346],[497,322]],shapes:[[[426,298],[470,277],[497,290],[497,322],[456,346],[417,326]]]},
+  {base:[[468,352],[500,372],[556,346]],shapes:[[[476,316],[530,300],[550,312],[556,346],[500,372],[468,352]]]},
+  {base:[[217,500],[256,524],[300,500]],shapes:[[[213,408],[245,390],[276,404],[276,440],[296,462],[298,500],[256,524],[217,500]]]},
+  {base:[[155,544],[190,562],[237,536]],shapes:[[[166,492],[186,486],[204,498],[226,510],[237,536],[190,562],[155,544]]]},
+  {base:[[316,482],[338,492],[361,480]],shapes:[[[316,462],[324,446],[354,436],[361,462],[361,480],[338,492],[316,482]]]},
+  {base:[[125,598],[150,614],[187,592]],shapes:[[[125,572],[150,554],[187,572],[187,592],[150,614],[125,598]]]},
+  {base:[[0,545],[120,600],[155,582]],shapes:[[[0,396],[60,406],[136,434],[155,464],[155,582],[120,600],[0,545]]]},
+  {base:[[122,470],[218,490]],shapes:[[[122,430],[130,398],[170,386],[206,402],[220,484],[150,484],[122,450]]]},
+  {base:[[255,690],[372,742]],shapes:[[[255,632],[290,610],[348,632],[372,658],[372,742],[255,690]]]},
+  {base:[[180,734],[205,742],[230,730]],shapes:[[[180,626],[205,613],[230,626],[230,664],[212,740],[180,734]]]},
+  {base:[[212,740],[410,840]],shapes:[[[212,658],[400,750],[400,756],[212,756]]]},
+  {base:[[402,770],[492,770]],shapes:[[[402,720],[426,706],[426,698],[446,692],[466,700],[492,732],[492,756],[402,756]]]},
+  // Overhead tubes.
+  {base:[[0,999],[1344,999]],see:.3,shapes:[[[486,396],[494,374],[690,290],[985,140],[990,158],[702,304],[510,390],[510,400]],[[702,300],[716,300],[868,374],[888,392],[890,470],[868,470],[868,398],[700,316]]]}
+ ]}
+]
+const cell=6,cols=224,rows=126
+function inside(shape,x,y){
+ let odd=false
+ for(let i=0,j=shape.length-1;i<shape.length;j=i++){
+  const [a,b]=shape[i],[u,v]=shape[j]
+  if((b>y)!==(v>y)&&x<(u-a)*(y-b)/(v-b)+a)odd=!odd
  }
+ return odd
+}
+function walkable(x,y,level=floor){return ground[level].areas.some(([edge,...holes])=>inside(edge,x,y)&&!holes.some(h=>inside(h,x,y)))}
+// Every floor cell that can be reached from the stairs.
+const reach=ground.map((g,level)=>{
+ const open=new Uint8Array(cols*rows),[x,y]=aisles[level][level?0:12],queue=[Math.floor(x/cell)+Math.floor(y/cell)*cols]
+ // The outermost columns stay closed, so a step sideways never wraps to the other edge.
+ const free=k=>k%cols>0&&k%cols<cols-1&&walkable((k%cols+.5)*cell,(Math.floor(k/cols)+.5)*cell,level)
+ open[queue[0]]=1
+ for(const k of queue)for(const n of [k-1,k+1,k-cols,k+cols])if(n>=0&&n<open.length&&!open[n]&&free(n)){open[n]=1;queue.push(n)}
+ return open
+})
+// Nearest cell that can be reached, or the exact point when it already is one.
+function closest(a,b,level=floor){
+ const k=Math.floor(a/cell)+Math.floor(b/cell)*cols
+ if(a>=0&&a<1344&&b>=0&&b<756&&reach[level][k]&&walkable(a,b,level))return {x:a,y:b,k}
+ let best=Infinity,point
+ reach[level].forEach((ok,k)=>{
+  if(!ok)return
+  const x=(k%cols+.5)*cell,y=(Math.floor(k/cols)+.5)*cell,d=Math.hypot(a-x,b-y)
+  if(d<best){best=d;point={x,y,k}}
+ })
  return point
 }
+function clear([a,b],[x,y],level){
+ const n=Math.ceil(Math.hypot(x-a,y-b)/2)
+ for(let i=1;i<n;i++)if(!reach[level][Math.floor((a+(x-a)*i/n)/cell)+Math.floor((b+(y-b)*i/n)/cell)*cols])return false
+ return true
+}
 function walk(a,b,cb,actor=me){
- const level=actor.level??floor,start=closest(actor.x,actor.y,level),end=closest(a,b,level),nodes=aisles[level].concat([[start.x,start.y],[end.x,end.y]])
- const s=nodes.length-2,z=s+1,edges=links[level].split(' ').map(pair=>[...pair].map(v=>parseInt(v,36)))
- edges.push([s,start.i],[s,start.j],[z,end.i],[z,end.j])
- if(start.i===end.i&&start.j===end.j)edges.push([s,z])
- const dist=nodes.map(()=>Infinity),prev=[],pending=new Set(nodes.keys())
- dist[s]=0
- while(pending.size){
-  const u=[...pending].reduce((v,w)=>dist[v]<dist[w]?v:w)
-  pending.delete(u)
-  for(const edge of edges)if(edge.includes(u)){
-   const v=edge[0]===u?edge[1]:edge[0],d=dist[u]+Math.hypot(nodes[u][0]-nodes[v][0],nodes[u][1]-nodes[v][1])
-   if(d<dist[v]){dist[v]=d;prev[v]=u}
+ const level=actor.level??floor,start=closest(actor.x,actor.y,level),end=closest(a,b,level),open=reach[level]
+ // Search out from the destination. Straight steps cost 5 and diagonal steps 7.
+ const cost=new Int32Array(open.length).fill(1e9),next=new Int32Array(open.length).fill(-1),buckets=[[end.k]]
+ cost[end.k]=0
+ for(let d=0;d<buckets.length&&cost[start.k]>=d;d++)for(const k of buckets[d]||[]){
+  if(cost[k]!==d)continue
+  for(const [n,w] of [[k-1,5],[k+1,5],[k-cols,5],[k+cols,5],[k-cols-1,7],[k-cols+1,7],[k+cols-1,7],[k+cols+1,7]]){
+   if(!open[n]||d+w>=cost[n])continue
+   // A diagonal step needs both corners beside it to be floor.
+   if(w===7){const side=n%cols-k%cols;if(!open[k+side]||!open[n-side])continue}
+   cost[n]=d+w;next[n]=k;(buckets[d+w]??=[]).push(n)
   }
  }
- actor.path=[]
- for(let i=z;i!==undefined;i=prev[i])actor.path.unshift(nodes[i])
+ const route=[[start.x,start.y]]
+ for(let k=next[start.k];k>=0&&k!==end.k;k=next[k])route.push([(k%cols+.5)*cell,(Math.floor(k/cols)+.5)*cell])
+ route.push([end.x,end.y])
+ // Keep only the corners.
+ actor.path=[route[0]]
+ for(let i=0;i<route.length-1;){
+  let j=route.length-1
+  while(j>i+1&&!clear(route[i],route[j],level))j--
+  actor.path.push(route[j]);i=j
+ }
  if(actor===me)after=cb
 }
 function step(actor,speed){
@@ -143,7 +311,7 @@ function step(actor,speed){
 }
 function switchFloor(){
  floor=1-floor;hover=null;after=null
- Object.assign(me,{x:floor?1005:1081,y:floor?463:502,path:[]})
+ const [x,y]=aisles[floor][floor?0:12];Object.assign(me,{x,y,path:[]})
  $('#level').textContent=floor?'↑ Office':'↓ Workshop'
  msg.textContent=floor?'Workshop · click the cyan whiteboard beside the elevator':'Main floor · click a desk or the stairs'
 }
@@ -166,7 +334,7 @@ let world=hosted?null:JSON.parse(localStorage.zqClock||'null')||life.create()
 let lastVisit=JSON.parse(localStorage.zqVisit||'null'),summary=JSON.parse(localStorage.zqSummary||'null')
 const team=life.names.map((name,i)=>{
  const level=Math.floor(i/3),[x,y]=aisles[level][life.desks[i]]
- return Object.assign(i?{x,y,path:[]}:coder,{name,level,goal:life.desks[i],since:0,line:'',until:0})
+ return Object.assign(i?{x,y,path:[]}:coder,{name,level,home:level,goal:life.desks[i],since:0,line:'',until:0})
 })
 function checkpoint(now){
  if(!world)return
@@ -202,7 +370,7 @@ function roster(){
   h+='<h3>'+(f?'Workshop':'Main floor')+'</h3>'
   for(let i=f*3;i<f*3+3;i++){
    const actor=team[i],plan=world.plans[i]
-   const label=actor.returning?'Returning to desk':i===0&&state.busy?'On assignment':plan.key==='work'?'At the desk':life.actions[plan.key][0]
+   const label=actor.returning?'Returning to desk':onTask(i)?'On assignment':plan.key==='work'?'Finishing up':life.actions[plan.key][0]
    h+='<div class="staff"><b>'+actor.name+'</b><span>'+(actor.path.length?'Walking · ':'')+label+'</span></div>'
   }
  }
@@ -221,6 +389,14 @@ function acknowledge(a){
  say(a,'Got it! Back to work.',2400)
  a.reactUntil=t+580;a.returning=true;a.atDeskUntil=t+2600
 }
+// Someone with a tube to answer or a task to do sits in their cubicle until it is finished.
+function onTask(i){
+ if(i===0&&state.busy)return true
+ if(i<3)return line.status==='working'&&line.queue.includes(team[i].name)
+ return cards.some(a=>a.stage==='accept'&&(a.tube==='Claude'?5:a.tube==='Codex'?3:4)===i)
+}
+// The spot at the stairs on each floor.
+const stairs=[12,15]
 function animateStaff(i,speed){
  const a=team[i],p=world?.plans[i]||{node:life.desks[i],key:'desk',line:''}
  if(a.reactUntil>t){step(a,speed);return}
@@ -228,21 +404,29 @@ function animateStaff(i,speed){
   a.returning=false
  }
  const mode=i===0?activity():'Desk'
- let goal=p.node,key=p.key,line=p.line
- if((i===0&&(state.busy||mode==='Coffee'))||a.returning){
-  key='work';line=''
-  goal=a.returning?life.desks[i]:({Coffee:1,Archive:2,Git:13,Testing:14})[mode]??life.desks[i]
- }else if(key==='work'){key='desk';line=''}
+ let goal=p.node,key=p.key,line=p.line,level=p.floor??a.home
+ if(onTask(i)||a.returning||mode==='Coffee'){
+  key='work';line='';level=a.home
+  goal=mode==='Coffee'&&!a.returning?1:life.desks[i]
+ }else if(goal===life.desks[i]){key='idle';line='';level=a.home;goal=life.idle[i][0]}
  a.mode=mode
- if(a.goal!==goal||a.key!==key||a.phrase!==line){
-  a.goal=goal;a.key=key;a.phrase=line;a.since=0
+ const moved=a.goal!==goal||a.goalLevel!==level
+ if(a.seated&&moved){a.seated=0;if(art[(a.home?'Guest':a.name)+'Sit'])a.rise=t+250}
+ if(t<a.rise)return
+ if(moved||a.key!==key||a.phrase!==line){
+  a.goal=goal;a.goalLevel=level;a.key=key;a.phrase=line;a.since=0
   if(!a.returning)a.until=0
-  walk(...aisles[a.level][goal],null,a)
+  walk(...aisles[a.level][a.level===level?goal:stairs[a.level]],null,a)
  }
  step(a,speed)
+ if(!a.path.length&&a.level!==level){
+  a.level=level;[a.x,a.y]=aisles[level][stairs[level]]
+  walk(...aisles[level][goal],null,a)
+ }
  if(!a.path.length&&!a.since){
   a.since=t||1
-  if(a.returning)a.atDeskUntil=Math.max(t+1000,a.atDeskUntil)
+  if(goal===life.desks[i])a.seated=a.since
+  if(a.returning)a.atDeskUntil=Math.max(t+5000,a.atDeskUntil)
   if(key!=='chat'&&line&&a.until<t)say(a,line)
  }
 }
@@ -259,7 +443,7 @@ function speech(a,placed){
 }
 function paintStaff(a){
  const moving=a.path.length
- sprite(a,a.level?'Guest':a.name,bonk===a.name?10:0)
+ sprite(a,a.home?'Guest':a.name,bonk===a.name?10:0)
  if(moving)return
  if(a.key==='coffee'){r(a.x+17,a.y-40,12,13,white);r(a.x+18,a.y-39,10,3,'#603b26')}
  if(a.key==='hoops'){
@@ -271,7 +455,7 @@ function paintStaff(a){
 function staffFrame(speed){
  for(let i=0;i<team.length;i++)animateStaff(i,speed*.8)
  for(let f=0;f<2;f++){
-  const pair=team.filter(a=>a.level===f&&a.key==='chat'&&!a.path.length)
+  const pair=team.filter(a=>a.home===f&&a.level===f&&a.key==='chat'&&!a.path.length)
   if(pair.length!==2)continue
   const [a,b]=pair
   a.flip=false;b.flip=true
@@ -292,9 +476,9 @@ if(typeof window!=='undefined'){
 // Each station has a hit rectangle and an approach node.
 const zones=[
  [['Mail',410,205,48,73,1],['Codex',445,270,170,140,16],['Gemini',601,322,154,140,15],['Claude',745,391,223,146,17],
- ['Meeting',33,172,322,157,0],['Cafe',259,30,256,151,1],['Library',540,5,298,129,2],['Files',775,111,180,105,14],
+ ['Meeting',33,172,322,157,0],['Cafe',259,30,256,151,1],['Library',540,5,298,129,2],['Files',775,111,180,105,20],
  ['Testing',954,170,161,112,14],['Git',1118,228,208,149,13],['Reception',80,392,271,176,18],
- ['Michael Scott’s computer',455,598,135,112,4],['Zach',320,566,386,182,4],['Showroom',880,586,281,159,9],['Stairs',1092,471,107,120,12],['Elevator',1220,416,112,172,12]],
+ ['Michael Scott’s computer',455,598,135,112,4],['Zach',320,566,386,182,4],['Showroom',880,586,281,159,9],['Stairs',1092,471,107,120,12],['Elevator',1220,416,112,172,21]],
  [['Whiteboard',890,522,104,123,12],['Dispatch hub',926,247,103,129,1],['Elevator',1031,237,167,230,0],['Stairs',1220,295,104,155,15],
  ['Guest 1',390,501,184,130,5],['Guest 2',612,385,190,131,3],['Guest 3',781,465,112,128,11],['Spare workbench',555,594,210,134,9],
  ['Git',335,95,349,167,18],['Break area',40,181,264,220,17]]
@@ -310,7 +494,9 @@ function locate(e){
  const zone=zones[floor].find(([,a,b,w,h])=>x>=a&&x<a+w&&y>=b&&y<b+h)
  return {x,y,zone}
 }
-cv.onmousemove=e=>{hover=locate(e).zone;cv.style.cursor=hover?'pointer':'crosshair'}
+// Bare floor inside a room is for walking. Furniture opens the room's panel.
+function openFloor(x,y,n){return !['Stairs','Elevator'].includes(n)&&walkable(x,y)&&!ground[floor].covers.some(v=>!v.see&&y<baseline(v.base,x)&&v.shapes.some(shape=>inside(shape,x,y)))}
+cv.onmousemove=e=>{const at=locate(e);hover=openFloor(at.x,at.y,at.zone?.[0])?null:at.zone;cv.style.cursor=hover?'pointer':'crosshair'}
 cv.onmouseleave=()=>hover=null
 function hit(e,right){
  e.preventDefault();menu.hidden=true
@@ -320,10 +506,12 @@ function hit(e,right){
  }
  const n=right&&agentAt(a,b)||zone?.[0]
  if(n==='Whiteboard')return panel(n)
- const actions={'Walk here':()=>walk(a,b)}
- if(n)actions['Open '+n]=()=>walk(...aisles[floor][zones[floor].find(([name])=>name===n)[5]],()=>visit(n))
+ const actions={'Walk here':()=>walk(a,b)},bare=openFloor(a,b,n)
+ // Someone on a break may have their desk on the other floor. Then open it without walking there.
+ const spot=zones[floor].find(([name])=>name===n)?.[5]
+ if(n)actions['Open '+n]=()=>spot===undefined?visit(n):walk(...aisles[floor][spot],()=>visit(n))
 if(agents.includes(n))agentActions(n,actions)
-if(!right)return actions[n?'Open '+n:'Walk here']()
+if(!right)return actions[n&&!bare?'Open '+n:'Walk here']()
 menu.replaceChildren();for(let [k,v] of Object.entries(actions)){let el=document.createElement('button');el.textContent=k;el.onclick=()=>{menu.hidden=true;v()};menu.append(el)}
 menu.hidden=false
 if(hosted&&agents.includes(n))openDesk(n)
@@ -415,17 +603,8 @@ function draw(time){
  const speed=Math.min(10,Math.max(1,(time-previous)*.21));previous=time
  c.imageSmoothingEnabled=false
  const bg=art[floors[floor]]
- if(bg){
-  c.drawImage(bg,0,0)
-  // Cover the baked navigation guides using neighbouring floor texture.
-  if(floor){
-   c.drawImage(bg,949,403,55,34,966,443,76,45)
-   c.drawImage(bg,892,375,15,53,908,368,43,70);c.drawImage(bg,892,369,14,20,914,346,24,24)
-  }else{
-   c.drawImage(bg,390,386,45,64,437,411,46,81)
-   c.drawImage(bg,508,444,45,38,544,478,80,44)
-  }
- }else r(0,0,1344,756,'#201f1e')
+ if(bg)c.drawImage(bg,0,0)
+ else r(0,0,1344,756,'#201f1e')
  if(!floor){
   agents.forEach((name,i)=>{
    const k=prizes.indexOf(S.prizes[name]),[x,y]=prizePos[i]
@@ -435,13 +614,12 @@ function draw(time){
  }
  staffFrame(speed)
  const visible=team.filter(a=>a.level===floor).sort((a,b)=>a.y-b.y)
- for(const a of visible)paintStaff(a)
  if(me.path.length){
   const [x,y]=me.path.at(-1)
   c.beginPath();c.moveTo(x-26,y);c.lineTo(x,y-13);c.lineTo(x+26,y);c.lineTo(x,y+13);c.closePath();c.strokeStyle=ice;c.lineWidth=3;c.stroke()
  }
  step(me,speed)
- sprite(me,'Zach')
+ for(const a of [...visible,me].sort((a,b)=>a.y-b.y))a===me?sprite(me,'Zach'):paintStaff(a)
  if(parcel)drawTube()
  drawSignals()
  const placed=[];for(const a of visible)speech(a,placed)

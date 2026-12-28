@@ -48,10 +48,10 @@ jobAction(j.id,'approve');jobAction(j.id,'approve');assert.equal(S.wins.length,i
 assert.equal(JSON.parse(localStorage.zq).jobs[0].phase,'Approved')
 state.status='Coffee break';walk(80,108);let destination=me.path.at(-1)
 for(let i=0;i<300;i++)renderCoder()
-assert.equal(coder.y,330);assert.equal(me.path.at(-1),destination)
+assert.deepEqual([coder.x,coder.y],aisles[0][1]);assert.equal(me.path.at(-1),destination)
 state.busy=true;state.status='Working';state.log=['Run › git status']
 for(let i=0;i<650;i++)renderCoder()
-assert.equal(coder.x,987);assert.equal(coder.y,452)
+assert.deepEqual([coder.x,coder.y],aisles[0][life.desks[0]]);assert(coder.seated)
 for(const name of ['Board','Task','Showroom','Meeting','Assignment','Mail','Zach','Codex','Warehouse','Projects']){
  panel(name,j.id)
  for(const m of pop.innerHTML.matchAll(/on(?:click|change|input)="([^"]+)"/g))new Function(m[1])
@@ -215,7 +215,7 @@ for(let k=0;k<=360;k++){
  assert.equal(live.plans.length,6)
  for(const floor of [0,1]){
   const rows=live.plans.slice(floor*3,floor*3+3)
-  assert.equal(new Set(rows.map(r=>r.node)).size,3)
+  assert.equal(new Set(rows.map(r=>r.floor+'/'+r.node)).size,3)
  }
 }
 sim.advance(away,start+360*sim.interval)
@@ -248,9 +248,43 @@ office()(`
  assert(coder.line.includes('Back to work'))
  t+=600
  for(let n=0;n<700;n++)animateStaff(0,4)
- assert.equal(coder.goal,16);assert.equal(coder.path.length,0)
+ assert.equal(coder.goal,life.desks[0]);assert(coder.seated);assert.equal(coder.path.length,0)
  assert(state.busy)
 `)
+office()(`
+// Every named spot can be reached from the stairs, without leaving the floor on the way.
+for(let f=0;f<2;f++)for(const [x,y] of aisles[f]){
+ const a={level:f,x:aisles[f][stairs[f]][0],y:aisles[f][stairs[f]][1],path:[]}
+ walk(x,y,null,a);assert.deepEqual([...a.path.at(-1)],[x,y])
+ for(let last=[a.x,a.y];a.path.length;last=[a.x,a.y]){
+  step(a,4);const near=closest(a.x,a.y,f);assert(Math.hypot(near.x-a.x,near.y-a.y)<6,f+' '+a.x+' '+a.y);assert(Math.hypot(a.x-last[0],a.y-last[1])<4.01)
+ }
+}
+for(const g of ground)for(const v of g.covers)assert(v.base.length>1&&v.base.every((p,i)=>!i||p[0]>v.base[i-1][0]))
+// A room opens from its furniture and can be walked into from its bare floor.
+cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756})
+const tap=(x,y)=>{active='';cv.onclick({preventDefault(){},clientX:x,clientY:y});while(me.path.length)step(me,10)}
+for(const [x,y] of [[290,312],[400,176],[1040,262],[1168,378],[940,690],[438,652],[850,222]]){tap(x,y);assert.equal(active,'');assert.deepEqual([me.x,me.y],[x,y])}
+tap(330,90);assert.equal(active,'Cafe');assert.deepEqual([me.x,me.y],aisles[0][1])
+// The workshop crew takes the stairs to the break room and goes back afterwards.
+const guest=team[4],plan=(key,node,floor)=>{world={plans:[]};world.plans[4]={key,node,floor,line:''};for(let n=0;n<2500;n++)animateStaff(4,4)}
+plan('coffee',22,0);assert.equal(guest.level,0);assert.deepEqual([guest.x,guest.y],aisles[0][22])
+document.createElement=()=>({});menu.replaceChildren=()=>menu.items=[];menu.append=el=>menu.items.push(el);menu.prepend=()=>{};menu.style={}
+Object.assign(globalThis,{innerWidth:1344,innerHeight:756});active=''
+cv.oncontextmenu({preventDefault(){},clientX:guest.x,clientY:guest.y-40});menu.items.find(el=>el.textContent==='Open Guest 2').onclick();assert.equal(active,'Guest 2')
+plan('idle',life.idle[4][0],1);assert.equal(guest.level,1);assert.deepEqual([guest.x,guest.y],aisles[1][life.idle[4][0]])
+// Everyone sits in their cubicle while they have a tube or a task, and leaves when it is done.
+const settle=()=>{for(let n=0;n<900;n++){t+=16;for(let i=0;i<6;i++)animateStaff(i,4)}},seats=()=>team.filter(a=>a.seated).map(a=>a.name).join()
+settle();assert.equal(seats(),'')
+line={...line,status:'working',queue:['Gemini','Claude'],current:'Gemini'};settle();assert.equal(seats(),'Gemini,Claude')
+assert.deepEqual([team[1].x,team[1].y],aisles[0][life.desks[1]])
+line={...line,queue:['Claude'],current:'Claude'};settle();assert.equal(seats(),'Claude')
+line={...line,status:'idle',queue:[],current:''};state.busy=true;settle();assert.equal(seats(),'Codex')
+state.busy=false;cards.push({stage:'accept',tube:'Codex'});settle();assert.equal(seats(),'Guest 1')
+cards.at(-1).stage='result';settle();assert.equal(seats(),'')
+`)
+assert([3,4,5].every(i=>{const s=sim.create(start);for(let k=0;k<400;k++){sim.advance(s,start+k*sim.interval);if(s.plans[i].key==='coffee'&&s.plans[i].floor===0)return true}}))
+console.log('Passed: every room reachable, walks stay on the floor, room clicks, workshop coffee breaks upstairs and cubicle seats.')
 console.log('Passed: parallel floor routines, social memory, elapsed time, real work priority and welcome summary.')
 
 // Check every directional cell and all strip boundaries without a browser.
