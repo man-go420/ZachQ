@@ -25,6 +25,16 @@ For an existing HTTPS clone on main, stop the server, run `git pull --ff-only`, 
 4. **Launch in Windows Terminal** requests an interactive local session. The assistant receives the issue title and body and can read the worktree. Check which account and model are active and review proposed actions. The terminal shows actual execution progress. On other systems or if Windows Terminal is unavailable, copy the launch command and run it from the main checkout. The local assistant may use paid quota.
 5. Verify the work in its own folder. Report progress in the thread. Claude can provide a review checklist. Only after reviewing and committing your changes, publish a draft for Zach. No automatic merging.
 
+## Merge from Michael Scott's computer
+
+Click the computer on the big desk in the boss's glass office, or open **Zach** and choose **Merge pull requests**. It lists open pull requests with their test results and the latest five reviews and comments.
+
+- **Merge into main** asks you to confirm, then merges the exact version you were shown. It stays off for drafts, conflicts, failed, running or missing tests, and pull requests that do not target main. If Claude asked for changes, the confirmation says so.
+- **Mark ready** takes a pull request out of draft. It does not merge.
+- **Send message only** posts your words on the pull request, labelled as a message from Zach.
+
+Merges and messages also send an office tube to Claude and to the assistant who owns the branch. Codex tubes can be reviewed and sent to Codex from its desk. Claude and Gemini tubes are copied by hand. No AI starts on its own. After a merge, stop the server, run `git pull --ff-only` and start it again.
+
 ## Assistant connections
 
 Install and sign in to the coding tools you intend to use on the server computer. The Gemini web chat and local coding tools have separate sessions. A chat attachment is a snapshot.
