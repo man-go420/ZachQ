@@ -23,7 +23,7 @@ The original crew and mail boards are references only. The live office uses the 
 - build.webp from IMG_3567.webp
 - priority.webp from IMG_3568.webp
 - Zach.webp from IMG_3569.webp
-- Pam.webp drawn by Gemini on 2026-12-28 for issue 18. Claude removed the green background and aligned the 32 frames to the same 128 × 128 grid. Her walk is four poses played twice.
+- Pam.webp drawn by Gemini on 2026-12-28 for issue 18. Claude removed the green background and aligned the 32 frames to the same 128 × 128 grid. Her walk is four poses played twice. Gemini redrew this sheet and PamSit.webp the same day for issue 56, with a smaller head to match the other characters.
 
 Gemini also drew the sitting sheets on 2026-12-28 and Claude cut them out. They are optional and are named PamSit.webp, CodexSit.webp, GeminiSit.webp, ClaudeSit.webp and GuestSit.webp. Each is 512 × 128 with one row of four frames: half seated, then three frames of typing. The chair base centre is at (64,116). Without a sheet the character stands at the seat.
 
