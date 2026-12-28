@@ -29,6 +29,7 @@ node test.cjs
 
 Click the computer on the big desk in the boss's glass office, or open **Zach** and choose **Merge pull requests**. It lists open pull requests with their test results and the latest five reviews and comments.
 
+- It opens as a monitor with a terminal on it. Questions appear on that screen. Pressing Escape, closing it or choosing **Cancel** means no.
 - **Merge into main** asks you to confirm, then merges the exact version you were shown. It stays off for drafts, conflicts, failed, running or missing tests, and pull requests that do not target main. If Claude asked for changes, the confirmation says so.
 - **Mark ready** takes a pull request out of draft. It does not merge.
 - **Send message only** posts your words on the pull request, labelled as a message from Zach.

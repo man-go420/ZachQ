@@ -524,7 +524,7 @@ assert.equal(active,bossPC)
 panel('Zach');assert(pop.innerHTML.includes(bossPC))
 var sent=[],asked=[],answer=true,reply={done:true},failNote=false
 var pull={number:4,title:'<img> fix',sha:'a'.repeat(40),draft:false,agent:'codex',checks:'passed',blocked:'',changesRequested:true,notes:[{from:'Claude',body:'<b>no</b>',stale:true}]}
-confirm=text=>{asked.push(text);return answer}
+var askReal=askBoss;askBoss=async text=>{asked.push(text);return answer}
 gitCall=async d=>{sent.push(d);if(d.action==='pulls')return {pulls:[pull]};if(d.action==='pull-comment'&&failNote)throw Error('x');return reply}
 assert(!pullCard(pull).includes('<img>')&&!pullCard(pull).includes('<b>no'))
 assert(!pullCard(pull).includes('disabled'));assert(pullCard({...pull,blocked:'Tests failed.'}).includes('disabled'))
@@ -548,6 +548,15 @@ for(const m of pullCard({...pull,draft:true}).matchAll(/onclick="([^"]+)"/g))new
  bossOffice("assert.equal(sent.length,0);assert.equal(S.mail.length,0);failNote=true;$('#reply4').value='Fix it'")
  await bossOffice("bossAction('note',4)")
  bossOffice("assert.equal(S.mail.length,0);assert.equal($('#reply4').value,'Fix it');assert($('#bossNote').textContent.includes('may not have posted'))")
+ // The real question on the monitor: only its Yes button merges. Cancel, closing and leaving all mean no.
+ for(const [way,merges] of [["answerBoss(false)",0],["pop.onclose()",0],["{let kept=false;pop.oncancel({preventDefault(){kept=true}});assert(kept)}",0],["panel('Zach')",0],["answerBoss(true)",1]]){
+  bossOffice("askBoss=askReal;failNote=false;panel(bossPC);sent.length=0;$('#reply4').value=''")
+  const done=bossOffice("bossAction('merge',4)")
+  bossOffice("bossAction('merge',4);assert(!$('#bossAsk').hidden&&$('#bossScreen').inert);assert($('#bossAskText').textContent.includes('Merge into main?'));assert.equal(sent.length,0)")
+  bossOffice(way);await done
+  bossOffice("assert.equal(sent.filter(d=>d.action==='merge').length,"+merges+");assert($('#bossAsk').hidden&&!$('#bossScreen').inert);assert(!bossBusy);answerBoss(true)")
+ }
+ bossOffice("panel(bossPC);assert.equal(pop.className,'monitor');panel('Zach');assert.equal(pop.className,'')")
  console.log("Passed: Michael Scott's computer, confirmation, refused merges, team messages.")
 })().catch(e=>{console.error(e);process.exitCode=1})
 office()(`
