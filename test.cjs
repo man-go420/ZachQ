@@ -1,0 +1,265 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),crypto=require('node:crypto')
+const src=fs.readFileSync(__dirname+'/life.js','utf8')+';\n'+fs.readFileSync(__dirname+'/index.html','utf8').split('<script>')[1].split('</script>')[0]
+const noop=()=>{},ctx=new Proxy({createRadialGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]||noop})
+let files=new Map(),folder={name:'test',async *entries(){yield* files.entries()},async getFileHandle(name){
+ let item={kind:'file',getFile:async()=>({text:async()=>item.data,size:item.data.length}),createWritable:async()=>({write:s=>item.data=s,close:noop})}
+ files.set(name,item);return item}}
+function office(){
+ let elements={},document={querySelector:s=>elements[s]??={getContext:()=>ctx,showModal(){this.open=true},close(){this.open=false},value:''}}
+ const win=vm.createContext({document,Blob,navigator:{clipboard:{writeText:async text=>win.copied=text}},location:{},localStorage:{},requestAnimationFrame:noop,setInterval:noop,crypto,folder,assert,fetch(){throw Error('Unexpected execution')}})
+ const run=s=>vm.runInContext(s,win)
+ run(src)
+ run("depot=folder;draw(100)")
+ return run
+}
+async function test(){
+let boss=office(),guest=office()
+boss(`for(let [n,,,,,idx] of zones[0]){let [a,b]=aisles[0][idx];walk(a,b);let dest=me.path.at(-1);assert(Math.hypot(dest[0]-a,dest[1]-b)<10);[me.x,me.y]=dest;draw(300);panel(n)}
+officeAction(ownerId,'award','Codex','★');officeAction(ownerId,'milestone',null,'test')
+assert.equal(JSON.parse(localStorage.zq).prizes.Codex,'★')
+assert.throws(()=>officeAction('guest','award','Codex','♥'))
+$('#projectName').value='TerrainForge';$('#brief').value='<script>test';createCard()
+assert(!cardView().includes('<script>'))
+assert.throws(()=>checkCard({...current(),id:'<img>'}))
+`)
+guest("role='guest'")
+await boss('deliverCard()')
+await guest('scanDepot()');await guest('scanDepot()')
+guest("assert.equal(cards.length,1);openCard(cards[0].id);stageGuest();assert.equal(draft,'');advanceCard('accept');stageGuest();assert(draft.includes('TerrainForge'));assert.equal($('#dir').value,'')")
+await guest('deliverCard()');await boss('scanDepot()')
+boss("assert.equal(current().stage,'accept')")
+guest("$('#reply').value='Reviewed';advanceCard('result')")
+await guest('deliverCard()');await boss('scanDepot()')
+boss("assert.equal(current().reply,'Reviewed');advanceCard('close')")
+await boss('deliverCard()');await guest('scanDepot()')
+guest("assert.equal(current().stage,'close');assert.equal(players.size,1)")
+boss(`
+$('#project').value='ScapeZ';$('#title').value='Prayer';$('#briefText').value='Verify the altar';addJob()
+const j=jobs[0],initial=S.wins.length
+assert(board().includes('Prayer'))
+jobAction(j.id,'stage');assert.equal(staged,j.id);assert(draft.includes('altar'))
+for(const status of ['Stopped','Error','Coffee break','Complete']){
+ Object.assign(j,{phase:'Working',run:'r1'})
+ state={version:'test',busy:false,runId:'r1',status,log:['Codex › reviewed']}
+ reconcile();assert.equal(j.phase,status==='Complete'?'Review':'Paused')
+ assert.equal(S.wins.length,initial)
+}
+jobAction(j.id,'approve');jobAction(j.id,'approve');assert.equal(S.wins.length,initial+1)
+assert.equal(JSON.parse(localStorage.zq).jobs[0].phase,'Approved')
+state.status='Coffee break';walk(80,108);let destination=me.path.at(-1)
+for(let i=0;i<300;i++)renderCoder()
+assert.equal(coder.y,330);assert.equal(me.path.at(-1),destination)
+state.busy=true;state.status='Working';state.log=['Run › git status']
+for(let i=0;i<650;i++)renderCoder()
+assert.equal(coder.x,987);assert.equal(coder.y,452)
+for(const name of ['Board','Task','Showroom','Meeting','Assignment','Mail','Zach','Codex','Warehouse','Projects']){
+ panel(name,j.id)
+ for(const m of pop.innerHTML.matchAll(/on(?:click|change|input)="([^"]+)"/g))new Function(m[1])
+}
+`)
+console.log('Passed: board staging, stopped/error/limit handling, approvals, independent agent animation, event syntax.')
+boss(`
+for(const n of agents){
+ openTube(n);$('#idea').value='Hello '+n;post(n)
+ assert.equal(S.mail[0][0],n)
+ assert.equal(inboxCount(n),1)
+ assert(mailbox(n).includes('Hello '+n))
+ assert(!mailbox(n).includes('Hello Zach'))
+}
+parcel=null;pendingTubes.length=0
+for(const n of agents)deliverTube('Zach',n,'From CEO')
+for(const n of agents){assert.deepEqual(parcel.points.at(-1),stops[n]);t+=5000;drawTube()}
+assert.equal(parcel,null)
+stageTube(S.mail.findIndex(m=>m[0]==='Codex'))
+assert.equal(draft,'From CEO')
+state={version:'mock',runId:'turn',busy:false,status:'Complete',log:['Codex › test reply']}
+S.returnRun='turn';reconcile();reconcile()
+assert.equal(inboxCount('Zach'),1);assert.equal(S.mail[0][2],'Codex')
+assert.equal(JSON.parse(localStorage.zq).mail[0][1],'test reply')
+`)
+console.log('Passed: three desk inboxes, sequential tube routes, staging, one return per finished turn.')
+console.log('Passed: office routes, rewards, ownership, input handling, duplicate delivery, offer to approval.')
+for(const desk of ['Codex','Claude']){
+ files.clear()
+ const sender=office(),recipient=office()
+ sender(`assert(tubeView('Codex').includes('Guest ${desk}'))
+ $('#idea').value='Review <sample>';prepareGuestTube('${desk}')
+ assert.equal(current().tube,'${desk}');assert.throws(()=>checkCard({...current(),tube:'Gemini'}))`)
+ recipient("role='guest';assert(!tubeView('Codex').includes('Guest Codex'))")
+ await sender('deliverCard()')
+ await recipient('scanDepot()');await recipient('scanDepot()')
+ recipient(`assert.equal(S.mail.length,1);assert.equal(inboxCount('${desk}'),1)
+ assert.deepEqual(parcel.points.at(-1),stops['${desk}'])
+ assert(mailbox('${desk}').includes('Review dispatch'));assert(!mailbox('${desk}').includes('<sample>'))
+ openInbox();assert.equal(active,'Inbox');assert(previews().includes('Boss'));openCard(S.mail[0][4]);assert.equal(inboxCount('${desk}'),0);stageTube(0);stageGuest();assert.equal(draft,'')
+ advanceCard('accept');stageGuest()
+ assert.equal(draft,'${desk}'==='Claude'?'':'Review <sample>')`)
+ if(desk==='Claude'){
+  await recipient('copyForClaude()')
+  recipient("assert.equal(copied,'Review <sample>')")
+ }else recipient("assert($('#fresh').checked);assert(!$('#write').checked);assert.equal($('#dir').value,'')")
+ recipient("$('#reply').value='Reviewed';advanceCard('result')")
+ await recipient('deliverCard()')
+ await sender('scanDepot()');await sender('scanDepot()')
+ sender("assert.equal(inboxCount('Zach'),1);assert.equal(S.mail[0][1],'Reviewed');assert.equal(current().stage,'result')")
+}
+files.clear()
+const host=office(),visitor=office()
+host(`
+ jobs.push({id:'local-id',project:'ZachQ',title:'Lobby',phase:'Working',urgent:true,body:'SECRET',result:'SECRET'},{project:'SECRET',title:'hidden'})
+ cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756})
+ switchFloor();cv.onclick({preventDefault(){},clientX:940,clientY:580})
+ assert.equal(active,'Whiteboard')
+ $('#share0').checked=true;$('#boardNote').value='Help with <art>';previewBoard()
+ assert($('#boardPreview').innerHTML.includes('Lobby'))
+`)
+await host('publishBoard({})')
+const data=files.get('zq-whiteboard.json').data
+assert(!data.includes('SECRET')&&!data.includes('local-id'))
+visitor("role='guest';panel('Whiteboard');assert(!pop.innerHTML.includes('previewBoard'))")
+await visitor('scanDepot()')
+visitor(`
+ assert.equal(cards.length,0);assert.equal(jobs.length,0);assert.equal(S.mail.length,0)
+ assert(pop.innerHTML.includes('Help with &lt;art&gt;'));assert(pop.innerHTML.includes('Working'))
+ assert(!receiveSheet(S.guestSheet));assert(!receiveSheet({...S.guestSheet,time:1}))
+ assert.throws(()=>checkedSheet({...S.guestSheet,rows:[{phase:'invalid'}]}))
+ assert.equal(draft,'')
+`)
+const manual=office()
+manual("role='guest'")
+await manual("importCard({size:10,text:async()=>("+JSON.stringify(data)+")})")
+manual("assert.equal(active,'Whiteboard');assert.equal(S.guestSheet.rows.length,1)")
+host("$('#share0').checked=false;$('#boardNote').value='';previewBoard()")
+await host('publishBoard({})');await visitor('scanDepot()')
+visitor("assert(pop.innerHTML.includes('Board cleared.'))")
+console.log('Passed: whiteboard click, private field exclusion, guest preview, manual import, stale updates and clearing.')
+console.log('Passed: guest Codex and Claude, review, clipboard, duplicate scans, return tubes.')
+
+}
+test().catch(e=>{console.error(e);process.exitCode=1})
+office()(`
+assert.equal($('#tubeButton').className,'')
+for(const name of mailboxes)deliverTube('Suggestions',name,'Idea <test>')
+draw(800);openInbox()
+assert.equal(active,'Inbox');assert.equal($('#tubeButton').textContent,'Tubes · 4')
+assert.equal($('#tubeButton').className,'unread')
+assert(previews().includes('&lt;test&gt;'))
+cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756})
+for(const name of mailboxes){
+ const [x,y]=stops[name]
+ cv.onclick({preventDefault(){},clientX:x,clientY:y-10})
+ assert.equal(active,'Mail');assert(pop.innerHTML.includes(name+' inbox'))
+ markTube(S.mail.findIndex(m=>m[0]===name))
+}
+assert.equal($('#tubeButton').className,'');assert.equal(previews(),'')
+`)
+office()(`
+cv.getBoundingClientRect=()=>({left:0,top:0,width:672,height:378})
+function clickAt(x,y){
+ cv.onclick({preventDefault(){},clientX:x/2,clientY:y/2})
+ for(let i=0;i<500&&me.path.length;i++)step(me,10)
+ assert.equal(me.path.length,0)
+}
+clickAt(1150,530);assert.equal(floor,1)
+clickAt(940,574);assert.equal(active,'Whiteboard')
+clickAt(666,641);assert.equal(active,'Spare workbench')
+for(const [x,y,n] of [[480,565,1],[720,444,2],[833,511,3]]){
+ clickAt(x,y);assert.equal(active,'Guest '+n)
+}
+clickAt(1100,350);assert.equal(floor,0)
+assert.equal(prizes.length,15)
+equip('Claude',14);assert(!S.prizes.Claude)
+equip('Claude',0);assert.equal(S.prizes.Claude,prizes[0])
+for(let i=0;i<6;i++){
+ parcel=null;pendingTubes.length=0;deliverTube('Zach','Codex','test',null,i);assert.equal(parcel.type,i)
+}
+for(let n of ['Mail','Award','Guest 1','Dispatch hub','Zach']){
+ panel(n,'Codex');for(let m of pop.innerHTML.matchAll(/onclick="([^"]+)"/g))new Function(m[1])
+}
+`)
+console.log('Passed: scaled travel, stairs, elevator, three guest areas, spare bench, awards and capsule types.')
+const sim=require('./life.js')
+const start=new Date(2026,0,1,8).getTime()
+const live=sim.create(start),away=sim.create(start)
+for(let k=0;k<=360;k++){
+ sim.advance(live,start+k*sim.interval)
+ assert.equal(live.plans.length,6)
+ for(const floor of [0,1]){
+  const rows=live.plans.slice(floor*3,floor*3+3)
+  assert.equal(new Set(rows.map(r=>r.node)).size,3)
+ }
+}
+sim.advance(away,start+360*sim.interval)
+assert.deepEqual(live,away)
+assert.equal(Object.keys(live.pairs).length,6)
+assert(Object.values(live.pairs).every(p=>p.visits>3&&p.wins&&p.joke))
+assert.equal(sim.advance(away,start+360*sim.interval),false)
+for(let k=361;k<400;k++){
+ sim.advance(away,start+k*sim.interval,true)
+ assert.equal(away.plans[0].key,'work')
+}
+office()(`
+ const base=Date.now()
+ heartbeat(base)
+ document.hidden=true;heartbeat(base+3600000)
+ document.hidden=false;heartbeat(base+3600001)
+ assert(summary.unread&&summary.minutes===60&&summary.chats>0)
+ panel('Studio');assert(pop.innerHTML.includes('Welcome back'));assert(!summary.unread)
+ const count=world.chats;heartbeat(base+3600002);assert.equal(world.chats,count)
+ for(let f=0;f<2;f++){
+  floor=f
+  for(let i=0;i<6;i++){
+   const a=team[i]
+   walk(...aisles[a.level][life.desks[i]],null,a)
+   assert.deepEqual(a.path.at(-1),aisles[a.level][life.desks[i]])
+  }
+ }
+ state={busy:true,status:'Working',version:'mock',log:[]}
+ t=10000;acknowledge(coder)
+ assert(coder.line.includes('Back to work'))
+ t+=600
+ for(let n=0;n<700;n++)animateStaff(0,4)
+ assert.equal(coder.goal,16);assert.equal(coder.path.length,0)
+ assert(state.busy)
+`)
+console.log('Passed: parallel floor routines, social memory, elapsed time, real work priority and welcome summary.')
+
+// Check every directional cell and all strip boundaries without a browser.
+office()(`
+{
+ const old=c.drawImage,seen=new Set()
+ c.drawImage=(sheet,x,y,w,h)=>{
+   assert(x>=0&&y>=0&&x+w<=sheet.width&&y+h<=sheet.height)
+   seen.add([sheet.name,x,y].join('/'))
+ }
+ for(const name of crew){
+  art[name]={name,width:1024,height:512}
+  for(const [dx,dy] of [[1,1],[-1,1],[-1,-1],[1,-1]]){
+   const actor={x:0,y:0,path:[[dx*300,dy*300]]}
+   for(let i=0;i<8;i++){step(actor,13);sprite(actor,name)}
+  }
+ }
+ assert.equal(seen.size,160)
+ for(const [i,name] of capsules.entries()){
+  const large=[0,4,5].includes(i)
+  art[name]={name,width:large?1449:512,height:large?182:64}
+  parcel=null;routeTube(stops.Zach,stops.Claude,i)
+  for(let f=0;f<8;f++){t=parcel.t+65*f;drawTube()}
+ }
+ assert.equal(seen.size,208)
+ c.drawImage=old
+}
+`)
+console.log('Passed: 160 walk cells and 48 in-transit capsule frames.')
+office()(`
+panel('GitHub')
+assert(pop.innerHTML.includes('man-go420/ZachQ'))
+for(const id of ['gemini','claude','codex','future-1']){
+ $('#assignment').select=()=>{};$('#worker').value=id;$('#ticket').value='42';handoffPrompt()
+ assert($('#assignment').value.includes('ai/'+id+'/42'))
+}
+`)
+require('./team.cjs').board(async(bin,args)=>{
+ assert.equal(bin,'gh');assert(args.includes('man-go420/ZachQ'))
+ return {stdout:JSON.stringify([{number:1,title:args[0]}])}
+}).then(b=>{assert.equal(b.issues[0].title,'issue');assert.equal(b.pulls[0].title,'pr')})

@@ -1,0 +1,9 @@
+.zq*
+.env*
+*.log
+*.pem
+*.key
+node_modules/
+ZachQ-Office*.html
+*.zip
+.DS_Store

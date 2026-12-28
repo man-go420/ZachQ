@@ -1,0 +1,87 @@
+const http=require('http'),fs=require('fs'),path=require('path'),{spawn,execFileSync}=require('child_process'),win=process.platform==='win32',key=require('crypto').randomUUID()
+let runId='',offset=0
+let exe='codex',prefix=[],version='',job,log=[],status='Idle',thread='',last='',project='',url='http://127.0.0.1:47823'
+try{
+if(win){
+let files=execFileSync('where.exe',['codex'],{encoding:'utf8'}).trim().split(/\r?\n/)
+exe=files.find(x=>/\.exe$/i.test(x))
+if(!exe){let shim=files.find(x=>/\.cmd$/i.test(x));prefix=[path.join(path.dirname(shim),'node_modules/@openai/codex/bin/codex.js')];exe=process.execPath}
+}
+version=execFileSync(exe,[...prefix,'--version'],{encoding:'utf8'}).trim()
+}catch{console.log('Codex CLI unavailable. Office only.')}
+const sim=require('./life.js')
+const clockFile=path.join(__dirname,'.zq-life.json')
+let officeClock=sim.create(),clockWarning=''
+try{
+ const old=JSON.parse(fs.readFileSync(clockFile,'utf8'))
+ if(Number.isSafeInteger(old.tick)&&old.tick>=0&&old.pairs&&Array.isArray(old.events)&&old.plans?.length===6)officeClock=old
+}catch(e){if(e.code!=='ENOENT')console.warn('Starting new office routines.')}
+function updateClock(){
+ if(!sim.advance(officeClock,Date.now(),!!job))return
+ try{
+  fs.writeFileSync(clockFile+'.tmp',JSON.stringify(officeClock))
+  fs.renameSync(clockFile+'.tmp',clockFile)
+  clockWarning=''
+ }catch{clockWarning='Office simulation is in memory only. Check folder write access.'}
+}
+updateClock()
+setInterval(updateClock,1000).unref()
+function note(s){if(s){log.push(String(s).slice(-5000));if(log.length>70){log.shift();offset=Math.max(0,offset-1)}}}
+function task(d){
+if(job||!version||!d.prompt?.trim())throw Error('Check connection, prompt and active job.')
+const dir=fs.realpathSync(d.dir)
+if(!path.isAbsolute(d.dir)||!fs.statSync(dir).isDirectory()||dir===path.parse(dir).root)throw Error('Select a project subfolder.')
+if(d.model&&!/^[\w.-]+$/.test(d.model))throw Error('Invalid model ID')
+let mode=d.write?'workspace-write':'read-only'
+if(project!==dir||last!==mode||d.fresh){thread='';log=[]}
+project=dir;last=mode
+let args=[...prefix,'exec','--json','--skip-git-repo-check','--sandbox',mode]
+if(d.model)args.push('-m',d.model)
+if(['low','medium','high','xhigh'].includes(d.effort))args.push('-c','model_reasoning_effort="'+d.effort+'"')
+if(thread)args.push('resume',thread)
+args.push('-')
+runId=require('crypto').randomUUID();offset=log.length
+note('Zach › '+d.prompt);status='Working'
+let p=job=spawn(exe,args,{cwd:dir,windowsHide:true,detached:!win}),buf='',err='',limit=false,failed=false
+function line(l){try{let e=JSON.parse(l),i=e.item||{}
+if(e.type==='thread.started')thread=e.thread_id
+if(i.type==='reasoning')return
+if(i.type==='agent_message'&&e.type==='item.completed')note('Codex › '+i.text)
+if(i.command&&e.type==='item.started')note('Run › '+i.command)
+if(i.changes)note('Files › '+i.changes.map(c=>c.path).join(', '))
+if(i.type==='web_search')note('Search › '+i.query)
+if(e.type==='turn.failed'||e.type==='error'){let m=e.error?.message||e.message;note(m);failed=e.type==='turn.failed';limit||=/usage limit|quota|rate limit/i.test(m)}
+}catch{}}
+p.stdout.setEncoding('utf8').on('data',s=>{let lines=(buf+s).split('\n');buf=lines.pop();lines.forEach(line)})
+p.stderr.on('data',s=>err=(err+s).slice(-1200));p.on('error',e=>note(e.message))
+p.stdin.on('error',()=>{});p.stdin.end(d.prompt)
+p.on('close',code=>{line(buf);job=null;if(status==='Stopping'){status='Stopped';thread='';return}
+if(code||failed){note(err);status=limit||/usage limit|quota|rate limit/i.test(err)?'Coffee break':'Error';thread=''}else status='Complete'})
+}
+function stop(){if(!job)return
+if(win)execFileSync('taskkill.exe',['/PID',String(job.pid),'/T','/F'])
+else process.kill(-job.pid,'SIGTERM')
+status='Stopping'}
+http.createServer(async(req,res)=>{
+res.setHeader('Cache-Control','no-store')
+if('http://'+req.headers.host!==url){res.writeHead(403);return res.end()}
+if(req.url==='/life.js'&&req.method==='GET'){
+ res.setHeader('Content-Type','application/javascript')
+ return res.end(fs.readFileSync(path.join(__dirname,'life.js')))
+}
+if(req.method==='GET'&&/^\/assets\/((office|warehouse|awards|Zach|Codex|Gemini|Claude|Guest|code|research|plans|urgent|build|priority)\.webp|poses\.js)$/.test(req.url)){
+ const file=path.join(__dirname,req.url)
+ try{const meta=fs.lstatSync(file);if(!meta.isFile()||meta.size>4000000)throw Error()
+ const bytes=fs.readFileSync(file);res.setHeader('Content-Type',req.url.endsWith('.js')?'application/javascript':'image/webp');res.setHeader('X-Content-Type-Options','nosniff');return res.end(bytes)}
+ catch{res.writeHead(404);return res.end()}
+}
+if(req.url==='/'&&req.method==='GET'){res.setHeader('Content-Type','text/html; charset=utf-8');res.setHeader('X-Frame-Options','DENY');return res.end(fs.readFileSync(path.join(__dirname,'index.html'),'utf8').replace('LOCAL_TOKEN',key))}
+if(req.headers['x-office']!==key||req.method!=='POST'||req.headers.origin!==url){res.writeHead(403);return res.end()}
+try{let raw='';req.setEncoding('utf8');for await(let s of req){raw+=s;if(raw.length>50000)throw Error('Prompt too long')}
+let d=JSON.parse(raw)
+if(req.url==='/github'){try{return res.end(JSON.stringify(await require('./team.cjs').board()))}catch{res.writeHead(503);return res.end('GitHub unavailable')}}
+if(req.url==='/run')task(d)
+if(req.url==='/stop')stop()
+updateClock();res.end(JSON.stringify({officeClock,clockWarning,runId,offset,version,status,log,busy:!!job,project}))}catch(e){res.writeHead(400);res.end(e.message)}
+}).listen(47823,'127.0.0.1',()=>{console.log(url,version);if(win)spawn('explorer.exe',[url])})
+process.on('SIGINT',()=>{try{stop()}finally{process.exit()}})

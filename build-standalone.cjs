@@ -1,0 +1,10 @@
+// Bundle a private, offline-only copy for devices without Node or Codex.
+const fs=require('node:fs'),path=require('node:path')
+const read=(file,format='utf8')=>fs.readFileSync(path.join(__dirname,file),format)
+const art=Object.fromEntries(['office', 'warehouse', 'awards', 'Zach', 'Codex', 'Gemini', 'Claude', 'Guest', 'code', 'research', 'plans', 'urgent', 'build', 'priority'].map(key=>[key,'data:image/webp;base64,'+read('assets/'+key+'.webp','base64')]))
+const html=read('index.html').replace('<script src="life.js"></script>',()=>'<script>window.standaloneOffice=true;\n'+read('life.js')+'</script>')
+ .replace('<!-- embedded art -->',()=>'<script>window.zqImages='+JSON.stringify(art)+'</script>')
+ .replaceAll('assets/awards.webp',art.awards)
+ .replace('Start the local server with Codex CLI installed.','Offline edition · use the full package for local Codex tasks.')
+ .replace('Codex offline','Offline edition')
+fs.writeFileSync(process.argv[2]||'ZachQ-Office.html',html)

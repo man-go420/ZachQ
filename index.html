@@ -1,0 +1,926 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>ZachQ • Night shift</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090f19;color:#e1edda;font:15px monospace}main{max-width:1320px;margin:auto;padding:2vw}header,footer,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{margin-bottom:16px}strong{font:bold 32px monospace;letter-spacing:-2px;color:#c2ff82}b{color:#ff7099}small,footer{color:#a1b9be}button,input,select,textarea{font:inherit;color:inherit;background:#182b38;border:1px solid #3d5360;padding:10px;border-radius:4px;max-width:100%}button{cursor:pointer}button:hover,.go{background:#bbf685;color:#10232a}button:disabled{opacity:.45;cursor:default}.end{margin-left:auto}canvas{width:100%;image-rendering:pixelated;cursor:crosshair;display:block;touch-action:manipulation;border:2px solid #35505d}footer{margin:12px 0}dialog,#menu{color:inherit;background:#101d2a;border:2px solid #64e8dc;box-shadow:6px 6px #050a10;padding:18px;width:min(520px,94vw);max-height:90dvh;overflow:auto}dialog::backdrop{background:#05081690}#menu{position:fixed;width:205px;padding:6px}#menu button{width:100%;text-align:left}h2{color:#bcf788;margin:4px 0 20px}textarea,input:not([type=checkbox]),pre,video,img{width:100%}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#08131e;padding:12px;max-height:210px;overflow:auto;color:#9de8dc}dialog>*{margin-bottom:10px}label{display:block}#msg{color:#ffca81}p{line-height:1.5}summary{cursor:pointer}
+.ticket{width:100%;text-align:left;margin:3px 0;overflow-wrap:anywhere}#error{color:#ff998e}dialog{overflow-wrap:anywhere}button:focus-visible{outline:2px solid #65eded}h3{color:#72e2da}.progress{background:#314158;height:8px}.progress div{height:100%;background:#bcf788}article{border-top:1px solid #4b6871;padding:12px 0}article nav{margin-top:8px}#gallery{overflow-wrap:anywhere}
+#tubeButton::before{content:"";display:inline-block;width:12px;height:7px;border:solid currentColor;border-width:2px 5px;border-radius:4px;margin-right:8px;transform:rotate(-24deg)}
+#tubeButton.unread{background:#ffca81;color:#101626;border-color:#ffca81}
+@media(prefers-reduced-motion:no-preference){#tubeButton.unread{animation:signal 1.8s ease-in-out infinite alternate}@keyframes signal{to{box-shadow:0 0 13px #ffca8199;background:#bbfa85}}}
+.prizes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.prizes button{font-size:12px;padding:5px}.prizes span{display:block;margin:auto;width:78px;height:78px;background:url(assets/awards.webp) center/500% 300%;image-rendering:pixelated}
+body{background:#171717;color:#f3e6d2}main{max-width:1430px;padding:1.3vw}header{gap:7px;margin-bottom:10px}header button{padding:8px 11px}strong{color:#ffb9da}canvas{border:1px solid #634d3a}dialog,#menu{border-color:#c89762}#level{color:#65eded}#level:hover{color:#171717}
+
+.caps{display:flex;gap:3px}.caps button{flex:1;aspect-ratio:1.3;min-width:0;padding:0;background-size:800% auto;background-repeat:no-repeat;background-position:left center;image-rendering:pixelated}.caps button[aria-pressed=true]{outline:2px solid #ffca81}.caps button:hover{border-color:#65eded}
+.staff{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #354351}.staff b{color:#a6e6da}
+dialog a{color:#65eded} #assignment{width:100%}</style>
+<main><header><strong>Zach<b>Q</b></strong> <small>LIVING OFFICE</small><span class=end id=live>Local office</span><button onclick="panel('Board')">Board</button><button onclick="panel('Showroom')">Showroom</button><button onclick="panel('GitHub')">GitHub</button><button id=studio onclick="panel('Studio')">Studio</button><button id=level onclick="switchFloor()">↓ Workshop</button><button id=cargo onclick="panel('Warehouse')">Warehouse</button><button id="tubeButton" aria-live="polite" onclick="openInbox()">✉ Tubes</button><button onclick="panel('Projects')">★ Milestones</button><button onclick="panel('Zach')">Zach</button></header>
+<canvas width=1344 height=756></canvas><footer><span id=msg>Click to walk · Right-click for actions · Tap a desk to talk</span><button class=end onclick="panel('Codex')">Open terminal ↗</button></footer></main>
+<dialog id=pop></dialog><div id=menu hidden></div>
+<script src="life.js"></script>
+<!-- embedded art -->
+<script>
+const $=s=>document.querySelector(s),cv=$('canvas'),pop=$('#pop'),menu=$('#menu'),msg=$('#msg'),green='#bbfa85',pink='#ff7198',ice='#65eded',gold='#ffbd63',ink='#101626',white='#fff0ca'
+let c=cv.getContext('2d');let S=JSON.parse(localStorage.zq||'null')||{hair:'#251c22',skin:'#eaa58b',beard:true,shirt:'#f06b67',mail:[],wins:[],prizes:{},dir:'',effort:'medium',model:''}
+// Local transport only. A future guest worker needs no player or browser session.
+const ownerId='zach'
+const players=new Map([[ownerId,{x:265,y:181,path:[]}]])
+const me=players.get(ownerId)
+const workers=new Map([['Codex',{owner:ownerId,room:'Bullpen',adapter:api}]])
+const warehouse=new Map()
+function registerGuest(id,owner,adapter){
+ if(!id||!owner||owner===ownerId||workers.has(id)||typeof adapter!=='function')throw Error('Invalid guest')
+ const worker={owner,room:'Warehouse',adapter}
+ workers.set(id,worker);warehouse.set(id,worker)
+ return ()=>{if(workers.get(id)===worker){workers.delete(id);warehouse.delete(id)}}
+}
+function offerTask(id,summary){
+ const worker=warehouse.get(id)
+ if(!worker||typeof summary!=='string'||!summary.trim())throw Error('Guest unavailable or empty offer')
+ return worker.adapter({type:'offer',summary:summary.trim()})
+}
+const office={mail:S.mail,wins:S.wins,prizes:S.prizes}
+function save(){localStorage.zq=JSON.stringify({...S,...office})}
+function officeAction(actor,kind,target,value){
+ if(actor!==ownerId)throw Error('Owner only')
+ switch(kind){
+ case 'award':if(!agents.includes(target))throw Error('Unknown desk');office.prizes[target]=value;break
+ case 'mail':office.mail.unshift([target,value]);break
+ case 'milestone':office.wins.unshift(value);break
+ default:throw Error('Unknown action')
+ }
+ save()
+}
+function localTask(action,payload){return workers.get('Codex').adapter(action,payload)}
+
+function esc(v){return String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')}
+let state={log:[],status:'Offline'},after=null,bonk='',parcel=null,active='',clip=[],draft='',t=0
+const agents=['Codex','Gemini','Claude'],colors=[green,ice,gold]
+function r(a,b,w,h,k){c.fillStyle=k;c.fillRect(Math.round(a),Math.round(b),w,h)}
+function text(s,a,b,k=white,z=8){c.fillStyle=k;c.textAlign='center';c.font='bold '+z+'px monospace';c.fillText(s,Math.round(a),Math.round(b))}
+const art={},capsules=['code','research','plans','urgent','build','priority']
+let floor=0,hover=null,previous=0
+const floors=['office','warehouse']
+const crew=['Zach','Gemini','Codex','Claude','Guest']
+const prizes=['Golden coffee mug','Brass capsule','Off-road buggy','Golden floppy','Green CRT','Rubber duck debugger','Cyan crystal','Vacuum-tube lamp','Cactus','Arcade cabinet','Bug-squasher shield','Brass stapler','Lightning badge','Code books','Keyboard crown']
+const prizePos=[[538,338],[698,404],[853,475]]
+function awards(name){
+ return `<p>${name} · One new collectible per milestone. ${Math.min(15,1+S.wins.length)} / 15 available.</p><div class="prizes">`+
+ prizes.map((label,i)=>`<button ${i>S.wins.length?'disabled':''} onclick="equip('${name}',${i})"><span style="background-position:${i%5*25}% ${Math.floor(i/5)*50}%"></span>${i>S.wins.length?'🔒 ':''}${label}</button>`).join('')+`</div><button onclick="equip('${name}',-1)">Clear desk</button>`
+}
+function equip(name,i){
+ if(i>S.wins.length||i>=15)return
+ officeAction(ownerId,'award',name,i<0?'':prizes[i]);pop.close()
+}
+if(typeof Image!=='undefined')for(const key of ['office','warehouse','awards',...crew,...capsules]){
+ const img=new Image()
+ img.onload=()=>{art[key]=img}
+ img.src=window.zqImages?.[key]||'assets/'+key+'.webp'
+}
+// The supplied rows face down-right, down-left, up-left and up-right.
+function sprite(actor,name,lift=0){
+ const sheet=art[name]
+ if(!sheet)return
+ const moving=actor.path.length>0
+ const row=moving&&actor.back?(actor.flip?2:3):(actor.flip?1:0)
+ const col=moving?Math.floor((actor.distance||0)/13)%8:0
+ c.drawImage(sheet,col*128,row*128,128,128,Math.round(actor.x)-44,Math.round(actor.y)-84-lift,88,88)
+}
+function paintCapsule(type,elapsed){
+ const img=art[capsules[type]]
+ if(!img)return
+ const frame=Math.floor(elapsed/65)%8
+ const edge=i=>Math.round(i*img.width/8)
+ const angle=type===1||type===3?Math.PI/7:0
+ c.rotate(angle)
+ c.drawImage(img,edge(frame),0,edge(frame+1)-edge(frame),img.height,-21,-21,42,42)
+}
+const coder={x:525,y:433,path:[],mode:'Desk'}
+Object.assign(me,{x:460,y:485})
+// Walkable aisle centerlines, in original reference pixels.
+const aisles=[
+ [[290,370],[385,330],[445,295],[406,418],[460,485],[520,445],[580,492],[666,527],[742,583],[831,604],[918,564],[1009,518],[1081,502],[987,452],[877,400],[697,488],[525,433],[840,577],[370,496]],
+ [[1005,463],[907,417],[768,342],[653,350],[525,416],[425,482],[336,551],[247,601],[447,686],[575,597],[690,552],[810,620],[925,646],[1035,595],[1120,523],[1220,490],[342,392],[219,360],[545,299]]
+]
+const links=['01 12 13 34 45 56 67 78 89 9a ab bc bd de 7f 5g 9h 4i','01 12 23 34 45 56 67 68 89 9a ab bc cd de e0 ef 5g gh 3i 4g']
+function closest(a,b,level=floor){
+ let best=Infinity,point
+ for(const pair of links[level].split(' ')){
+  const [i,j]=[...pair].map(v=>parseInt(v,36)),[[x,y],[u,v]]=[aisles[level][i],aisles[level][j]]
+  const dx=u-x,dy=v-y,f=Math.max(0,Math.min(1,((a-x)*dx+(b-y)*dy)/(dx*dx+dy*dy)))
+  const X=x+f*dx,Y=y+f*dy,d=Math.hypot(a-X,b-Y)
+  if(d<best){best=d;point={x:X,y:Y,i,j}}
+ }
+ return point
+}
+function walk(a,b,cb,actor=me){
+ const level=actor.level??floor,start=closest(actor.x,actor.y,level),end=closest(a,b,level),nodes=aisles[level].concat([[start.x,start.y],[end.x,end.y]])
+ const s=nodes.length-2,z=s+1,edges=links[level].split(' ').map(pair=>[...pair].map(v=>parseInt(v,36)))
+ edges.push([s,start.i],[s,start.j],[z,end.i],[z,end.j])
+ if(start.i===end.i&&start.j===end.j)edges.push([s,z])
+ const dist=nodes.map(()=>Infinity),prev=[],pending=new Set(nodes.keys())
+ dist[s]=0
+ while(pending.size){
+  const u=[...pending].reduce((v,w)=>dist[v]<dist[w]?v:w)
+  pending.delete(u)
+  for(const edge of edges)if(edge.includes(u)){
+   const v=edge[0]===u?edge[1]:edge[0],d=dist[u]+Math.hypot(nodes[u][0]-nodes[v][0],nodes[u][1]-nodes[v][1])
+   if(d<dist[v]){dist[v]=d;prev[v]=u}
+  }
+ }
+ actor.path=[]
+ for(let i=z;i!==undefined;i=prev[i])actor.path.unshift(nodes[i])
+ if(actor===me)after=cb
+}
+function step(actor,speed){
+ if(!actor.path.length)return
+ const [x,y]=actor.path[0],dx=x-actor.x,dy=y-actor.y,d=Math.hypot(dx,dy)
+ if(d>0){
+  if(Math.abs(dx)>.04*d)actor.flip=dx<0
+  actor.back=dy<-.05*d
+  actor.distance=(actor.distance||0)+Math.min(d,speed)
+ }
+ if(d<=speed){actor.x=x;actor.y=y;actor.path.shift()
+  if(actor===me&&!actor.path.length&&after){const fn=after;after=null;fn()}
+ }else{actor.x+=speed*dx/d;actor.y+=speed*dy/d}
+}
+function switchFloor(){
+ floor=1-floor;hover=null;after=null
+ Object.assign(me,{x:floor?1005:1081,y:floor?463:502,path:[]})
+ $('#level').textContent=floor?'↑ Office':'↓ Workshop'
+ msg.textContent=floor?'Workshop · click the cyan whiteboard beside the elevator':'Main floor · click a desk or the stairs'
+}
+function activity(){
+ if(!state.version)return 'Offline'
+ if(state.status==='Coffee break')return 'Coffee'
+ if(!state.busy)return 'Desk'
+ const last=state.log.at(-1)||''
+ if(last.startsWith('Search ›'))return 'Archive'
+ if(last.startsWith('Run ›')){
+ if(/\bgit\s/i.test(last))return 'Git'
+ if(/\b(cat|head|tail|more|less|type|Get-Content|rg|grep)\b/i.test(last))return 'Archive'
+ if(/\b(test|pytest|build|jest|vitest)\b/i.test(last))return 'Testing'
+ }
+ return 'Working'
+}
+const life=LivingOffice,hosted=location.protocol==='http:'&&!windowPreview()
+function windowPreview(){return typeof window!=='undefined'&&window.standaloneOffice===true}
+let world=hosted?null:JSON.parse(localStorage.zqClock||'null')||life.create()
+let lastVisit=JSON.parse(localStorage.zqVisit||'null'),summary=JSON.parse(localStorage.zqSummary||'null')
+const team=life.names.map((name,i)=>{
+ const level=Math.floor(i/3),[x,y]=aisles[level][life.desks[i]]
+ return Object.assign(i?{x,y,path:[]}:coder,{name,level,goal:life.desks[i],since:0,line:'',until:0})
+})
+function checkpoint(now){
+ if(!world)return
+ lastVisit={now,breaks:world.breaks,chats:world.chats,practice:world.practice}
+ localStorage.zqVisit=JSON.stringify(lastVisit)
+}
+function heartbeat(now=Date.now()){
+ if(!hosted&&life.advance(world,now))localStorage.zqClock=JSON.stringify(world)
+ if(!world||document.hidden)return
+ if(lastVisit&&now-lastVisit.now>=60000){
+  const delta=k=>Math.max(0,world[k]-lastVisit[k])
+  summary={minutes:Math.floor((now-lastVisit.now)/60000),breaks:delta('breaks'),chats:delta('chats'),practice:delta('practice'),
+   events:world.events.filter(e=>e.at>lastVisit.now).slice(0,4),unread:true}
+  localStorage.zqSummary=JSON.stringify(summary)
+  msg.textContent='Welcome back · open Studio for the highlights'
+ }
+ if(!lastVisit||now-lastVisit.now>=5000)checkpoint(now)
+ const button=$('#studio')
+ button.textContent=summary?.unread?'★ Welcome back':'Studio · '+new Date(now).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
+ button.className=summary?.unread?'go':''
+ if(active==='Studio'&&pop.open&&$('#roster'))$('#roster').innerHTML=roster()
+}
+function recap(){
+ if(!summary)return ''
+ return `<article><h3>Welcome back · ${summary.minutes} min away</h3><p>${summary.breaks} breaks and visits · ${summary.chats} conversations · ${summary.practice} practice sessions</p>
+ ${summary.minutes>10080?'<small>Activity covers the latest seven days.</small>':''}
+ ${summary.events.map(e=>'<p>'+esc(e.text)+'</p>').join('')}</article>`
+}
+function roster(){
+ if(!world)return '<p>Waiting for studio clock…</p>'
+ let h=state.clockWarning?'<p>'+esc(state.clockWarning)+'</p>':''
+ for(let f=0;f<2;f++){
+  h+='<h3>'+(f?'Workshop':'Main floor')+'</h3>'
+  for(let i=f*3;i<f*3+3;i++){
+   const actor=team[i],plan=world.plans[i]
+   const label=actor.returning?'Returning to desk':i===0&&state.busy?'On assignment':plan.key==='work'?'At the desk':life.actions[plan.key][0]
+   h+='<div class="staff"><b>'+actor.name+'</b><span>'+(actor.path.length?'Walking · ':'')+label+'</span></div>'
+  }
+ }
+ h+='<h3>Shared memories</h3>'
+ const pairs=Object.values(world.pairs)
+ if(!pairs.length)h+='<p>First introductions are still ahead.</p>'
+ for(const p of pairs)h+='<article><p>'+life.names[p.a]+' + '+life.names[p.b]+' · '+(p.visits>=3?'Friends':p.visits>=2?'Getting closer':'Acquaintances')+'</p><small>'+p.visits+' conversations · '+esc(p.joke)+(p.wins?' · friendly rivals, '+p.wins+' rematches':'')+'</small></article>'
+ return h
+}
+function studio(){
+ if(summary){summary.unread=false;localStorage.zqSummary=JSON.stringify(summary)}
+ return recap()+'<div id="roster">'+roster()+'</div><p>Simulated routines only. No AI credits used.</p>'
+}
+function say(a,line,ms=4100){a.line=line;a.until=t+ms}
+function acknowledge(a){
+ say(a,'Got it! Back to work.',2400)
+ a.reactUntil=t+580;a.returning=true;a.atDeskUntil=t+2600
+}
+function animateStaff(i,speed){
+ const a=team[i],p=world?.plans[i]||{node:life.desks[i],key:'desk',line:''}
+ if(a.reactUntil>t){step(a,speed);return}
+ if(a.returning&&a.goal===life.desks[i]&&!a.path.length&&t>=a.atDeskUntil){
+  a.returning=false
+ }
+ const mode=i===0?activity():'Desk'
+ let goal=p.node,key=p.key,line=p.line
+ if((i===0&&(state.busy||mode==='Coffee'))||a.returning){
+  key='work';line=''
+  goal=a.returning?life.desks[i]:({Coffee:1,Archive:2,Git:13,Testing:14})[mode]??life.desks[i]
+ }else if(key==='work'){key='desk';line=''}
+ a.mode=mode
+ if(a.goal!==goal||a.key!==key||a.phrase!==line){
+  a.goal=goal;a.key=key;a.phrase=line;a.since=0
+  if(!a.returning)a.until=0
+  walk(...aisles[a.level][goal],null,a)
+ }
+ step(a,speed)
+ if(!a.path.length&&!a.since){
+  a.since=t||1
+  if(a.returning)a.atDeskUntil=Math.max(t+1000,a.atDeskUntil)
+  if(key!=='chat'&&line&&a.until<t)say(a,line)
+ }
+}
+function renderCoder(speed=3){animateStaff(0,speed)}
+function speech(a,placed){
+ if(a.until<=t||!a.line)return
+ const w=a.line.length*9+24,x=Math.round(Math.max(w/2+4,Math.min(1340-w/2,a.x)))
+ let y=Math.round(a.y)-115
+ while(placed.some(b=>Math.abs(b.x-x)<(w+b.w)/2+5&&Math.abs(b.y-y)<40))y-=41
+ placed.push({x,y,w})
+ r(x-w/2,y,w,30,ink);r(x-w/2+3,y+3,w-6,24,'#fff1ce')
+ r(x-6,y+30,12,5,ink);r(x-3,y+28,6,5,'#fff1ce')
+ text(a.line,x,y+20,ink,14)
+}
+function paintStaff(a){
+ const moving=a.path.length
+ sprite(a,a.level?'Guest':a.name,bonk===a.name?10:0)
+ if(moving)return
+ if(a.key==='coffee'){r(a.x+17,a.y-40,12,13,white);r(a.x+18,a.y-39,10,3,'#603b26')}
+ if(a.key==='hoops'){
+  const f=((t-a.since)%2500)/2500
+  const u=Math.min(1,f*1.55),x=a.x-16+(242-a.x+16)*u,y=a.y-58+(223-a.y+58)*u-400*u*(1-u)
+  if(u<1){r(x-8,y-8,16,16,ink);r(x-6,y-6,12,12,'#ee8839');r(x-1,y-6,2,12,ink)}
+ }
+}
+function staffFrame(speed){
+ for(let i=0;i<team.length;i++)animateStaff(i,speed*.8)
+ for(let f=0;f<2;f++){
+  const pair=team.filter(a=>a.level===f&&a.key==='chat'&&!a.path.length)
+  if(pair.length!==2)continue
+  const [a,b]=pair
+  a.flip=false;b.flip=true
+  const elapsed=t-Math.max(a.since,b.since)
+  if(elapsed<4100)say(a,a.phrase,100)
+  else if(elapsed<8300)say(b,b.phrase,100)
+ }
+}
+setInterval(()=>heartbeat(),1000)
+if(typeof window!=='undefined'){
+ window.addEventListener('pagehide',()=>{if(!document.hidden)checkpoint(Date.now())})
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)checkpoint(Date.now())
+  else if(hosted)api('state')
+  else heartbeat()
+ })
+}
+// Each station has a hit rectangle and an approach node.
+const zones=[
+ [['Mail',410,205,48,73,1],['Codex',445,270,170,140,16],['Gemini',601,322,154,140,15],['Claude',745,391,223,146,17],
+ ['Meeting',33,172,322,157,0],['Cafe',259,30,256,151,1],['Library',540,5,298,129,2],['Files',775,111,180,105,14],
+ ['Testing',954,170,161,112,14],['Git',1118,228,208,149,13],['Reception',80,392,271,176,18],
+ ['Zach',320,566,386,182,4],['Showroom',880,586,281,159,9],['Stairs',1092,471,107,120,12],['Elevator',1220,416,112,172,12]],
+ [['Whiteboard',890,522,104,123,12],['Dispatch hub',926,247,103,129,1],['Elevator',1031,237,167,230,0],['Stairs',1220,295,104,155,15],
+ ['Guest 1',390,501,184,130,5],['Guest 2',612,385,190,131,3],['Guest 3',781,465,112,128,11],['Spare workbench',555,594,210,134,9],
+ ['Git',335,95,349,167,18],['Break area',40,181,264,220,17]]
+]
+function visit(n){
+ if(['Stairs','Elevator'].includes(n))return switchFloor()
+ if(n==='Dispatch hub')return panel('Dispatch hub')
+ if(n==='Mail')return openTube('Codex','Suggestions')
+ panel(n)
+}
+function locate(e){
+ const box=cv.getBoundingClientRect(),x=(e.clientX-box.left)*1344/box.width,y=(e.clientY-box.top)*756/box.height
+ const zone=zones[floor].find(([,a,b,w,h])=>x>=a&&x<a+w&&y>=b&&y<b+h)
+ return {x,y,zone}
+}
+cv.onmousemove=e=>{hover=locate(e).zone;cv.style.cursor=hover?'pointer':'crosshair'}
+cv.onmouseleave=()=>hover=null
+function hit(e,right){
+ e.preventDefault();menu.hidden=true
+ const {x:a,y:b,zone}=locate(e)
+ if(!right)for(const [name,[x,y]] of signals()){
+  if(Math.abs(a-x)<24&&Math.abs(b-y+10)<22)return openTube(name)
+ }
+ const n=zone?.[0]
+ if(n==='Whiteboard')return panel(n)
+ const actions={'Walk here':()=>walk(a,b)}
+ if(n)actions['Open '+n]=()=>walk(...aisles[floor][zone[5]],()=>visit(n))
+if(agents.includes(n)){actions['Send tube to '+n]=()=>openTube(n);actions['Award trophy']=()=>panel('Award',n);actions['Bonk']=()=>{bonk=n;msg.textContent='HR has been notified. HR is a fern.';setTimeout(()=>bonk='',1100)}}
+if(n==='Codex'){actions['Elbow · effort ↑']=()=>{S.effort='high';save();panel('Codex')};if(state.busy)actions['Fire · stop task']=()=>localTask('stop')}
+if(!right)return actions[n?'Open '+n:'Walk here']()
+menu.replaceChildren();for(let [k,v] of Object.entries(actions)){let el=document.createElement('button');el.textContent=k;el.onclick=()=>{menu.hidden=true;v()};menu.append(el)}
+menu.hidden=false;menu.style.left=Math.min(innerWidth-210,e.clientX)+'px';menu.style.top=Math.max(0,Math.min(innerHeight-menu.offsetHeight,e.clientY))+'px'}
+function draw(time){
+ t=time
+ const speed=Math.min(10,Math.max(1,(time-previous)*.21));previous=time
+ c.imageSmoothingEnabled=false
+ const bg=art[floors[floor]]
+ if(bg){
+  c.drawImage(bg,0,0)
+  // Cover the baked navigation guides using neighbouring floor texture.
+  if(floor){
+   c.drawImage(bg,949,403,55,34,966,443,76,45)
+   c.drawImage(bg,892,375,15,53,908,368,43,70);c.drawImage(bg,892,369,14,20,914,346,24,24)
+  }else{
+   c.drawImage(bg,390,386,45,64,437,411,46,81)
+   c.drawImage(bg,508,444,45,38,544,478,80,44)
+  }
+ }else r(0,0,1344,756,'#201f1e')
+ if(!floor){
+  agents.forEach((name,i)=>{
+   const k=prizes.indexOf(S.prizes[name]),[x,y]=prizePos[i]
+   if(k>=0&&art.awards)c.drawImage(art.awards,54+k%5*257,41+Math.floor(k/5)*234,206,205,x-19,y-36,38,38)
+   else if(S.prizes[name])text('★',x,y,gold,22)
+  })
+ }
+ staffFrame(speed)
+ const visible=team.filter(a=>a.level===floor).sort((a,b)=>a.y-b.y)
+ for(const a of visible)paintStaff(a)
+ if(me.path.length){
+  const [x,y]=me.path.at(-1)
+  c.beginPath();c.moveTo(x-26,y);c.lineTo(x,y-13);c.lineTo(x+26,y);c.lineTo(x,y+13);c.closePath();c.strokeStyle=ice;c.lineWidth=3;c.stroke()
+ }
+ step(me,speed)
+ sprite(me,'Zach')
+ if(parcel)drawTube()
+ drawSignals()
+ const placed=[];for(const a of visible)speech(a,placed)
+ if(hover){
+  const [name,x,y,w]=hover,a=x+w/2,b=Math.max(28,y-4),width=name.length*10+28
+  r(a-width/2,b-24,width,26,ink);r(a-width/2,b,width,2,ice);text(name,a,b-6,ice,16)
+ }
+ requestAnimationFrame(draw)
+}
+requestAnimationFrame(draw)
+cv.onclick=e=>hit(e,false);cv.oncontextmenu=e=>hit(e,true)
+document.onkeydown=e=>{if(e.key==='Escape')menu.hidden=true}
+const btn=(n,l=n)=>'<button onclick="panel(\''+n+'\')">'+l+'</button>'
+const options=(arr,v)=>arr.map(s=>'<option '+(s===v?'selected':'')+'>'+s+'</option>').join('')
+// Warehouse exchange. Task cards and reviewed whiteboard snapshots.
+const guestDesks=['Codex','Claude']
+const stages={offer:'Offered',accept:'Accepted',decline:'Declined',result:'For review',close:'Closed'}
+const transitions={offer:['accept','decline'],accept:['result'],result:['close'],decline:[],close:[]}
+let depot=null,role=S.role==='guest'?'guest':'boss',scanBusy=false,selectedCard='',lastScan=''
+const cards=S.cards??=[]
+function checkCard(v){
+ if(!v||typeof v.id!=='string'||!/^[a-f0-9-]{36}$/.test(v.id)||typeof v.stage!=='string'||!Object.hasOwn(stages,v.stage))throw Error('Unknown warehouse card')
+ let out={id:v.id,stage:v.stage}
+ if(Object.hasOwn(v,'tube')){
+  if(!guestDesks.includes(v.tube))throw Error('Unknown guest desk')
+  out.tube=v.tube
+ }
+ for(const k of ['project','summary','reply']){
+  if(typeof v[k]!=='string'||v[k].length>(k==='project'?90:6000))throw Error('Invalid card text')
+  out[k]=v[k].trim()
+ }
+ if(!out.project||!out.summary||v.stage==='result'&&!out.reply)throw Error('Fill in the project and message.')
+ return out
+}
+function receive(v){
+ const card=checkCard(v),i=cards.findIndex(x=>x.id===card.id),old=cards[i]
+ if(!old){if(card.stage!=='offer'||role!=='guest')return false;cards.unshift(card)}
+ else{
+  if(card.tube!==old.tube||card.project!==old.project||card.summary!==old.summary)return false
+  if(role==='boss'&&!['accept','decline','result'].includes(card.stage)||role==='guest'&&card.stage!=='close')return false
+  if(!transitions[old.stage].includes(card.stage)&&!(old.stage==='offer'&&card.stage==='result'))return false
+  cards[i]=card
+ }
+ if(card.tube){
+  if(card.stage==='offer')deliverTube('Warehouse',card.tube,card.summary,card.id)
+  if(card.stage==='result')deliverTube('Warehouse','Zach',card.reply,card.id)
+ }
+ save();notifyWarehouse();sync();return true
+}
+function notifyWarehouse(){
+ let count=cards.filter(a=>role==='boss'?a.stage==='result':a.stage==='offer').length
+ $('#cargo').textContent='Warehouse'+(count?' · '+count:'')
+ if(active==='Warehouse'&&pop.open&&$('#queue'))$('#queue').innerHTML=queueView()
+}
+function queueView(){return cards.map(a=>'<button class="ticket" onclick="openCard(\''+a.id+'\')"><b>'+stages[a.stage]+'</b> · '+esc(a.project)+'<br>'+esc(a.summary.slice(0,65))+'</button>').join('')||'<p>No dispatches yet.</p>'}
+// Only the reviewed public fields go into the shared snapshot.
+const boardFile='zq-whiteboard.json'
+let previewSheet=null
+function checkedSheet(v){
+ if(v?.kind!=='zq-board-1'||!Number.isSafeInteger(v.time)||v.time<=0||v.time>Date.now()+86400000||
+    typeof v.note!=='string'||v.note.length>2000||!Array.isArray(v.rows)||v.rows.length>100)throw Error('Invalid whiteboard or date.')
+ const rows=v.rows.map(row=>{
+  const {project,title,phase,urgent}=row
+  if(typeof project!=='string'||!project.trim()||project.length>80||typeof title!=='string'||!title.trim()||title.length>100||
+     !['Queued','Working','Review','Paused','Approved'].includes(phase)||typeof urgent!=='boolean')throw Error('Invalid board entry.')
+  return {project,title,phase,urgent}
+ })
+ return {kind:v.kind,time:v.time,note:v.note,rows}
+}
+function receiveSheet(v){
+ if(role!=='guest')return false
+ const sheet=checkedSheet(v)
+ if(sheet.time<=(S.guestSheet?.time||0))return false
+ S.guestSheet=sheet;save()
+ if(active==='Whiteboard'&&pop.open)panel('Whiteboard')
+ msg.textContent='New project update · click the Warehouse whiteboard'
+ return true
+}
+function sheetView(sheet){
+ if(!sheet)return '<p>No update yet. Link the shared folder or import a whiteboard file in Warehouse.</p>'
+ return '<small>Snapshot · '+new Date(sheet.time).toLocaleString()+'</small>'+
+ (sheet.note?'<pre>'+esc(sheet.note)+'</pre>':'')+
+ [...new Set(sheet.rows.map(row=>row.project))].map(project=>{
+  const rows=sheet.rows.filter(row=>row.project===project),done=rows.filter(row=>row.phase==='Approved').length
+  return `<article><h3>${esc(project)}</h3><small>${done} of ${rows.length} shared tasks approved</small>
+  <div class="progress"><div style="width:${100*done/rows.length}%"></div></div>
+  ${rows.map(row=>`<p><b>${row.urgent?'★ ':''}${row.phase}</b> · ${esc(row.title)}</p>`).join('')}</article>`
+ }).join('')+(!sheet.rows.length&&!sheet.note?'<p>Board cleared.</p>':'')
+}
+function whiteboard(){
+ const back=btn('Warehouse','Warehouse')
+ if(role==='guest')return '<p>Project updates · browse without joining or accepting work.</p>'+sheetView(S.guestSheet)+back
+ return `<p>Choose what Jake can see. Each update replaces the shared board. Leave everything blank to clear it.</p>
+ <textarea id="boardNote" oninput="resetPreview()" rows=3 maxlength=2000 placeholder="What’s happening? Where would help be useful?">${esc(S.lastSheet?.note||'')}</textarea>
+ ${jobs.map((j,i)=>`<label style="display:block"><input type="checkbox" onchange="resetPreview()" id="share${i}" ${S.sharedIds?.includes(j.id)?'checked':''}> ${esc(j.project)} · ${esc(j.title)} (${j.phase})</label>`).join('')}
+ <nav><button class="go" onclick="previewBoard()">Preview update</button>${back}</nav>
+ <div id="boardPreview"></div>${S.lastSheet?'<details><summary>Last exported snapshot</summary>'+sheetView(S.lastSheet)+'</details>':''}`
+}
+function resetPreview(){
+ previewSheet=null;$('#boardPreview').innerHTML=''
+}
+function previewBoard(){
+ if(role!=='boss')return
+ try{
+  const selected=jobs.filter((j,i)=>$('#share'+i).checked)
+  const sheet=checkedSheet({kind:'zq-board-1',time:Math.max(Date.now(),(S.lastSheet?.time||0)+1),note:$('#boardNote').value.trim(),rows:selected})
+  previewSheet={sheet,ids:selected.map(j=>j.id)}
+  $('#boardPreview').innerHTML='<h3>Guest preview</h3>'+sheetView(sheet)+'<button class="go" onclick="publishBoard(this)">'+(depot?'Publish this preview':'Download this preview')+'</button>'
+ }catch(e){warehouseError(e)}
+}
+async function publishBoard(button){
+ if(role!=='boss'||!previewSheet||button.disabled)return
+ const snapshot=previewSheet,folder=depot
+ button.disabled=true
+ try{
+  await exportJSON(boardFile,snapshot.sheet,folder)
+  S.lastSheet=snapshot.sheet;S.sharedIds=snapshot.ids;save()
+  msg.textContent=button.textContent=folder?'Published to shared folder':'Send the downloaded file to Jake'
+ }catch(e){button.disabled=false;warehouseError(e)}
+}
+function depotView(){
+ return btn('Whiteboard','Project whiteboard')+'<nav><button onclick="switchRole()">'+(role==='boss'?'Boss · switch to guest':'Guest · switch to boss')+'</button><button onclick="pairFolder()">'+(depot?'Disconnect folder':'Link shared folder')+'</button></nav><p>'+esc(depot?'Linked to '+depot.name+' · checking every 5 seconds':'Manual exchange · send .json cards or link a dedicated synced folder in Edge or Chrome.')+'</p><small>Only exchange cards with someone you trust. Shared files do not authenticate the sender.</small><label>Import card or whiteboard<input type=file accept=".json" onchange="importCard(this.files[0])"></label>'+(role==='boss'?'<input id="projectName" maxlength=90 placeholder="Project name"><textarea id="brief" rows=3 maxlength=6000 placeholder="Assignment for guest"></textarea><button class=go onclick="createCard()">Create dispatch</button>':'<p>Accept a brief before staging it. No task runs automatically.</p>')+'<div id="queue">'+queueView()+'</div>'
+}
+function switchRole(){role=role==='boss'?'guest':'boss';S.role=role;save();depot=null;panel('Warehouse');notifyWarehouse()}
+function warehouseError(e){if($('#error'))$('#error').textContent=e.message;msg.textContent=e.message}
+async function importCard(file){
+ try{if(!file||file.size>64000)throw Error('Select a small JSON card.')
+ const v=JSON.parse(await file.text())
+ if(v?.kind==='zq-board-1'){
+  if(!receiveSheet(v))throw Error('Switch to guest mode or choose a newer update.')
+  return panel('Whiteboard')
+ }
+ if(!receive(v))throw Error('Already received, unmatched or wrong role.')
+ panel('Warehouse')}catch(e){warehouseError(e)}
+}
+async function pairFolder(){
+ try{if(depot)depot=null
+ else{if(!window.showDirectoryPicker)throw Error('Use manual JSON exchange or open the local server in Edge or Chrome.')
+ depot=await window.showDirectoryPicker({mode:'readwrite'})}
+ panel('Warehouse');scanDepot()}catch(e){warehouseError(e)}
+}
+async function scanDepot(){
+ if(!depot||scanBusy)return
+ scanBusy=true
+ let folder=depot
+ try{for await(let [name,handle] of folder.entries()){
+ if(name===boardFile&&role==='guest'&&handle.kind==='file'){
+  try{
+   const f=await handle.getFile()
+   if(f.size<=64000){
+    const sheet=JSON.parse(await f.text())
+    if(folder===depot)receiveSheet(sheet)
+   }
+  }catch{}
+  continue
+ }
+ if(!/^zq-[a-f0-9-]{36}-(offer|accept|decline|result|close)\.json$/.test(name)||handle.kind!=='file')continue
+ let f=await handle.getFile()
+ if(f.size>64000)continue
+ try{let v=JSON.parse(await f.text());if(folder===depot&&name===cardName(v)&&receive(v)){msg.textContent='Warehouse delivery · '+v.project;if(!v.tube||!['offer','result'].includes(v.stage))routeTube(stops.Warehouse,stops.Zach)}}catch{}
+ }}catch(e){if(depot===folder){depot=null;warehouseError(e)}}finally{scanBusy=false}
+}
+setInterval(scanDepot,5000)
+function cardName(v){return 'zq-'+v.id+'-'+v.stage+'.json'}
+function current(){return cards.find(c=>c.id===selectedCard)}
+function openCard(id){
+ selectedCard=id
+ const capsule=S.mail.find(m=>m[4]===id)
+ if(capsule&&!capsule[3]){capsule[3]=true;save()}
+ panel('Dispatch')
+}
+function cardView(){
+ let v=current(),actions=transitions[v.stage].filter(k=>role==='boss'?k==='close':k!=='close')
+ let own=role==='boss'?['offer','close'].includes(v.stage):['accept','result','decline'].includes(v.stage)
+ return '<h3>'+esc(v.project)+' · '+stages[v.stage]+'</h3><pre>'+esc(v.summary)+'</pre>'+(v.reply?'<pre>'+esc(v.reply)+'</pre>':'')+
+ (actions.includes('result')?(v.tube==='Claude'?'<button onclick="copyForClaude()">Copy for Claude</button>':'<button onclick="stageGuest()">Stage for my Codex</button>')+'<p>Review your reply before sharing. Include a pull request link if applicable.</p><textarea rows=5 maxlength=6000 id="reply" placeholder="Reviewed result or notes"></textarea>':'')+
+ '<nav>'+actions.map(k=>'<button onclick="advanceCard(\''+k+'\')">'+({accept:'Accept',decline:'Decline',result:'Save reply',close:'Approve & close'})[k]+'</button>').join('')+
+ (own?'<button class=go onclick="deliverCard()">'+(depot?'Send to folder':'Download card')+'</button>':'')+btn('Warehouse','Return')+'</nav><p id="delivery"></p>'
+}
+async function copyForClaude(){
+ const v=current()
+ if(role!=='guest'||v.stage!=='accept'||v.tube!=='Claude')return
+ try{await navigator.clipboard.writeText(v.summary);msg.textContent='Copied · paste into Claude'}
+ catch{warehouseError(Error('Select the brief above and copy it into Claude.'))}
+}
+function stageGuest(){
+ let v=current()
+ if(role!=='guest'||v.stage!=='accept'||v.tube==='Claude')return
+ draft=v.tube?v.summary:v.project+'\n'+v.summary;panel('Codex');$('#fresh').checked=true;$('#dir').value='';$('#write').checked=false
+}
+function createCard(){
+ try{let a=checkCard({id:crypto.randomUUID(),project:$('#projectName').value,summary:$('#brief').value,reply:'',stage:'offer'})
+ cards.unshift(a);save();notifyWarehouse();openCard(a.id)}catch(e){warehouseError(e)}
+}
+function advanceCard(k){
+ let a=current()
+ if(!transitions[a.stage].includes(k)||(role==='boss')!==(k==='close'))return
+ try{let next=checkCard({...a,stage:k,reply:k==='result'?$('#reply').value:a.reply})
+ Object.assign(a,next)
+ if(k==='accept')acknowledge(team[a.tube==='Claude'?5:a.tube==='Codex'?3:4])
+ save();notifyWarehouse();openCard(a.id)}catch(e){warehouseError(e)}
+}
+async function exportJSON(name,value,folder){
+ const data=JSON.stringify(value)
+ if(new Blob([data]).size>64000)throw Error('Select fewer tasks to fit the exchange file.')
+ if(folder){let f=await folder.getFileHandle(name,{create:true}),w=await f.createWritable();await w.write(data);await w.close()}
+ else{let a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+}
+async function deliverCard(){
+ try{let v=checkCard(current()),name=cardName(v),folder=depot
+ await exportJSON(name,v,folder)
+ if($('#delivery'))$('#delivery').textContent=folder?'Saved to shared folder.':'Send the downloaded card to the other person.'
+ if(v.tube&&v.stage==='result')routeTube(stops[v.tube],stops.Warehouse)
+ else if(role==='boss')routeTube(v.tube?stops[v.tube]:stops.Zach,stops.Warehouse)
+ else routeTube(stops.Warehouse,stops.Zach)
+ }catch(e){warehouseError(e)}
+}
+const rail={
+ Zach:[[650,683],[650,631],[835,716],[924,756],[1290,756],[1319,384],[1319,250],[827,4],[659,4],[543,59],[692,142],[594,193]],
+ Suggestions:[[431,233],[431,150],[543,59],[692,142],[594,193]],
+ Codex:[[491,310],[491,253],[594,193]],
+ Gemini:[[636,372],[636,316],[716,275],[594,193]],
+ Claude:[[780,445],[780,389],[850,347],[716,275],[594,193]],
+ Warehouse:[[1214,576],[1214,452],[1319,384],[1319,250],[827,4],[659,4],[543,59],[692,142],[594,193]]
+}
+function routeTube(from,to,type){
+ const name=p=>Object.keys(stops).find(n=>stops[n]===p)||'Suggestions'
+ const a=name(from),b=name(to),left=rail[a],right=rail[b]
+ let i=left.length-1,j=right.length-1
+ while(i&&j&&String(left[i-1])===String(right[j-1])){i--;j--}
+ const points=[...left.slice(0,i+1),...right.slice(0,j).reverse()]
+ const desk=a==='Warehouse'?b:a
+ const end=desk==='Claude'?[[877,400],[877,485]]:desk==='Gemini'?[[683,416]]:[[496,394],[496,520]]
+ const lower=[[1002,305],[1002,151],[683,304],...end]
+ const next={points,lower:a==='Warehouse'?lower:lower.reverse(),cross:[a,b].includes('Warehouse'),type:type??({Codex:0,Gemini:1,Claude:2,Warehouse:4}[b]??5)}
+ if(parcel)pendingTubes.push(next);else parcel={t,...next}
+}
+function drawTube(){
+ const points=floor&&parcel.cross?parcel.lower:parcel.points
+ let d=(t-parcel.t)*.86
+ for(let i=1;i<points.length;i++){
+  const [a,b]=points[i-1],[x,y]=points[i],len=Math.hypot(x-a,y-b)
+  if(d<len){
+   if(!floor||parcel.cross){
+    c.save();c.translate(a+(x-a)*d/len,b+(y-b)*d/len);c.rotate(Math.atan2(y-b,x-a))
+    paintCapsule(parcel.type,t-parcel.t);c.restore()
+   }
+   return
+  }
+  d-=len
+ }
+ parcel=pendingTubes.length?{t,...pendingTubes.shift()}:null
+}
+notifyWarehouse()
+// Local task board. A completed process still needs a human review.
+const jobs=S.jobs??=[]
+let staged='',filter='All projects',mediaURLs=[],viewSerial=0
+const projectNames=()=>[...new Set(['ZachQ','TerrainForge','ScapeZ','PlateThru','RuneLite',...jobs.map(j=>j.project)])]
+function projectOptions(all=true){
+ return [...(all?['All projects']:[]),...projectNames()].map(v=>'<option '+(filter===v?'selected':'')+'>'+esc(v)+'</option>').join('')
+}
+function board(){
+ const list=jobs.filter(j=>filter==='All projects'||j.project===filter)
+ const done=list.filter(j=>j.phase==='Approved').length
+ return `<nav><select onchange="filter=this.value;panel('Board')">${projectOptions()}</select>
+ <button class="go" onclick="newBrief()">+ Assignment</button></nav>
+ <div class="progress"><div style="width:${100*done/(list.length||1)}%"></div></div>
+ <small>${done} of ${list.length} assignments approved</small>
+ ${list.length?'':'<p>Start an assignment here or turn an idea from the mail room into one.</p>'}
+ ${['Working','Review','Paused','Queued','Approved'].map(phase=>{
+ let lines=list.filter(j=>j.phase===phase).sort((a,b)=>Number(b.urgent)-Number(a.urgent))
+ return lines.length?'<h3>'+phase+'</h3>'+lines.map(j=>`<button class="ticket" onclick="showJob('${j.id}')"><b>${j.urgent?'! ':''}${esc(j.project)}</b> · ${esc(j.title)}</button>`).join(''):''
+ }).join('')}`
+}
+function newBrief(body=''){
+ panel('Assignment')
+ $('#briefText').value=body
+}
+function addJob(){
+ const project=($('#other').value.trim()||$('#project').value),title=$('#title').value.trim(),body=$('#briefText').value.trim()
+ if(!title||!body||!project||project==='All projects')return warehouseError(Error('Enter a project, title and instructions.'))
+ jobs.unshift({id:crypto.randomUUID(),project,title,body,phase:'Queued',urgent:$('#urgent').checked})
+ filter=project;save();panel('Board')
+}
+function showJob(id){panel('Task',id)}
+function jobView(id){
+ const j=jobs.find(j=>j.id===id)
+ if(!j)return board()
+ const action=(label,op)=>`<button onclick="jobAction('${id}','${op}')">${label}</button>`
+ return `<small>${esc(j.project)} / ${j.phase}</small><h3>${esc(j.title)}</h3><pre>${esc(j.body)}</pre>
+ ${j.result?'<pre>'+esc(j.result)+'</pre>':''}<nav>
+ ${j.phase==='Review'?action('Approve milestone','approve')+action('Needs changes','reopen'):
+ j.phase==='Working'?btn('Codex','Check terminal'):j.phase==='Approved'?btn('Projects','Give award'):
+ action('Stage at Codex','stage')+action('Prepare dispatch','guest')+action('Ready for review','review')+action(j.urgent?'Normal priority':'High priority','priority')}
+ ${btn('Board','Board')}</nav>`
+}
+function jobAction(id,op){
+ const j=jobs.find(j=>j.id===id)
+ if(!j||['Working','Approved'].includes(j.phase))return
+ if(op==='stage'){draft=j.title+'\n'+j.body;panel('Codex',id);$('#fresh').checked=true;return}
+ if(op==='guest'){panel('Warehouse');if(role==='boss'){$('#projectName').value=j.project;$('#brief').value=j.title+'\n'+j.body}else warehouseError(Error('Switch to boss mode to dispatch.'));return}
+ if(op==='priority')j.urgent=!j.urgent
+ if(op==='review')j.phase='Review'
+ if(op==='reopen')j.phase='Queued'
+ if(op==='approve'&&j.phase==='Review'){
+ j.phase='Approved';officeAction(ownerId,'milestone',null,j.project+' · '+j.title);routeTube(stops.Suggestions,stops.Zach)
+ }
+ save();showJob(id)
+}
+function reconcile(){
+ checkReturn()
+ if(!state.version)return
+ for(let j of jobs){
+ if(j.phase!=='Working')continue
+ if(j.run!==state.runId){j.phase='Paused';j.result='Lost contact with this session. Check the terminal before retrying.'}
+ else if(state.busy)continue
+ else{
+ j.phase=state.status==='Complete'?'Review':'Paused'
+ j.result=state.status+' · '+(state.log.slice(state.offset||0).filter(x=>x.startsWith('Codex › ')).at(-1)||state.log.at(-1)||'Check terminal').slice(-3000)
+ }
+ save()
+ if(pop.open&&active==='Board')panel('Board')
+ if(pop.open&&active==='Task'&&$('#taskId')?.value===j.id)showJob(j.id)
+ }
+}
+function releaseMedia(){viewSerial++;for(let u of mediaURLs)URL.revokeObjectURL(u);mediaURLs=[]}
+function galleryDB(){
+ return new Promise((resolve,reject)=>{
+ const request=indexedDB.open('ZachQ-Showroom',1)
+ request.onupgradeneeded=()=>request.result.createObjectStore('clips',{keyPath:'id'})
+ request.onerror=()=>reject(request.error)
+ request.onsuccess=()=>resolve(request.result)
+ })
+}
+async function galleryOp(mode,data){
+ const db=await galleryDB()
+ try{return await new Promise((resolve,reject)=>{
+ let tx=db.transaction('clips',mode==='getAll'?'readonly':'readwrite'),store=tx.objectStore('clips')
+ let q=mode==='getAll'?store.getAll():store[mode](data)
+ tx.oncomplete=()=>resolve(q.result)
+ tx.onabort=()=>reject(tx.error||Error('Gallery transaction failed'))
+ })}finally{db.close()}
+}
+async function storeClips(files){
+ try{
+ const project=$('#album').value
+ for(const f of files){
+ if(!/^(image\/(png|jpeg|webp|gif)|video\/(mp4|webm|ogg))$/.test(f.type)||f.size>104857600)throw Error('Use a supported image or video up to 100 MiB.')
+ await galleryOp('put',{id:crypto.randomUUID(),file:f,project,date:Date.now()})
+ }
+ if(active==='Showroom'&&pop.open){filter=project;panel('Showroom')}
+ }catch(e){warehouseError(e)}
+}
+async function removeClip(id){
+ if(!confirm('Remove this copy from ZachQ? The original file stays on your computer.'))return
+ try{await galleryOp('delete',id);panel('Showroom')}catch(e){warehouseError(e)}
+}
+async function showMedia(){
+ const serial=viewSerial
+ try{
+ let rows=await galleryOp('getAll')
+ if(serial!==viewSerial)return
+ $('#gallery').innerHTML=rows.filter(v=>filter==='All projects'||v.project===filter).sort((a,b)=>b.date-a.date).map(v=>{
+ const u=URL.createObjectURL(v.file);mediaURLs.push(u)
+ return `<article><p>${esc(v.project)} · ${esc(v.file.name)}</p>${v.file.type.startsWith('video/')?`<video controls preload="metadata" src="${u}"></video>`:`<img loading="lazy" alt="Project screenshot" src="${u}">`}
+ <nav><button onclick="newBrief(this.dataset.note)" data-note="Review ${esc(v.file.name)} in the ${esc(v.project)} showroom. ">Log issue</button>
+ <button onclick="removeClip('${v.id}')">Remove</button></nav></article>`
+ }).join('')||'<p>Nothing filed in this view yet.</p>'
+ }catch(e){if(serial===viewSerial)warehouseError(Error('Browser storage unavailable. Use the launcher and allow site storage.'))}
+}
+pop.onclose=releaseMedia
+
+const stops=Object.fromEntries(Object.entries(rail).map(([key,line])=>[key,line[0]]))
+const mailboxes=['Zach',...agents],pendingTubes=[]
+let tubeDraft='',tubeSource='Zach'
+function inboxCount(name){return S.mail.filter(([to,,,seen])=>to===name&&!seen).length}
+function signals(){
+ return mailboxes.filter(inboxCount).map(n=>[n,floor?({Codex:[496,520],Claude:[877,482],Gemini:[682,417],Zach:[961,302]})[n]:stops[n]])
+}
+function drawSignals(){
+ for(const [name,[x,y]] of signals()){
+  const count=inboxCount(name)
+  c.save();c.translate(x,y);c.scale(1.5,1.5);c.translate(-x,-y)
+  r(x-16,y-17,32,14,ink)
+  r(x-14,y-13,13,6,ice);r(x-12,y-12,9,2,white)
+  for(const dx of [-15,-3])r(x+dx,y-14,3,8,gold)
+  text(count>99?'99+':String(count),x+8,y-7,gold,8);c.restore()
+ }
+}
+function openInbox(){
+ if(S.mail.some(m=>!m[3]))panel('Inbox')
+ else openTube('Codex')
+}
+function previews(){
+ return S.mail.map(([to,body,from='Zach',seen,id],i)=>seen?'':`<button class="ticket" onclick="${id?'openCard(S.mail['+i+'][4])':"openTube('"+to+"')"}"><b>${id?(to==='Zach'?'Guest '+cards.find(a=>a.id===id)?.tube:'Boss'):esc(from)} → ${to}</b><br>${esc(body.slice(0,95))}${body.length>95?'…':''}</button>`).join('')
+}
+function openTube(name,source='Zach'){
+ tubeSource=source;panel('Mail',name)
+}
+function mailbox(name){
+ const items=S.mail.map(([to,body,from='Zach',seen,cardId],i)=>to!==name?'':`<article>
+ <p>${seen?'':'● '}${cardId?(name==='Zach'?'Guest '+cards.find(a=>a.id===cardId)?.tube:'Boss'):esc(from)} → ${name}</p><pre>${esc(body)}</pre>
+ <nav>${cardId?`<button onclick="openCard(S.mail[${i}][4])">Review dispatch</button>`:name==='Codex'?`<button onclick="stageTube(${i})">Review & send to Codex</button>`:''}
+ <button onclick="copyTube(${i})">Copy</button>
+ <button onclick="newBrief(S.mail[${i}][1])">Make task</button>
+ ${seen?'':`<button onclick="markTube(${i})">Mark read</button>`}</nav>
+ </article>`).join('')
+ return items||'<p>No capsules at this station.</p>'
+}
+function prepareGuestTube(desk){
+ if(role!=='boss'||!guestDesks.includes(desk))return
+ try{
+  const card=checkCard({id:crypto.randomUUID(),stage:'offer',tube:desk,project:'Guest '+desk+' · tube',summary:$('#idea').value,reply:''})
+  cards.unshift(card);save();notifyWarehouse();tubeDraft='';openCard(card.id)
+ }catch(e){warehouseError(e)}
+}
+function pickCapsule(value){
+ $('#capsule').value=value
+ document.querySelectorAll('.caps button').forEach((button,i)=>button.setAttribute('aria-pressed',String(i)===value))
+}
+function tubeView(name){
+ return `<nav>${mailboxes.map(n=>`<button class="${n===name?'go':''}" onclick="switchBox('${n}')">${n} · ${inboxCount(n)}</button>`).join('')}</nav>
+ <small>${tubeSource==='Zach'?'CEO office':'Suggestion box'} → ${name} · ${name==='Codex'?'Stage locally, then approve at terminal':name==='Zach'?'Personal inbox':'Offline · local inbox and manual copy'}</small>
+ <textarea id="idea" rows=3 maxlength=6000 placeholder="Message for ${name}…" oninput="tubeDraft=this.value">${esc(tubeDraft)}</textarea>
+ <div class="caps">${['Code','Research','Plans','Urgent bug','Warehouse build','Boss priority'].map((v,i)=>`<button title="${v}" aria-label="${v}" aria-pressed="false" style="background-image:url(${art[capsules[i]]?.src||'assets/'+capsules[i]+'.webp'})" onclick="pickCapsule('${i}')"></button>`).join('')}</div>
+ <label>Capsule <select id="capsule" onchange="pickCapsule(this.value)"><option value="">Desk color</option>${['Code','Research','Plans','Urgent bug','Warehouse build','Boss priority'].map((v,i)=>`<option value="${i}">${v}</option>`).join('')}</select></label>
+ <button class=go onclick="post('${name}')">Launch to ${name}</button>
+ ${role==='boss'?`<p>Send this message to a guest via Warehouse · review before sharing</p>
+ <nav>${guestDesks.map(d=>`<button onclick="prepareGuestTube('${d}')">Guest ${d} →</button>`).join('')}</nav>`:''}
+ <h3>${name} inbox</h3><div id="mailList" data-box="${name}">${mailbox(name)}</div>`
+}
+function switchBox(n){tubeDraft=$('#idea').value;panel('Mail',n)}
+function markTube(i){S.mail[i][3]=true;save();switchBox(S.mail[i][0])}
+async function copyTube(i){
+ const m=S.mail[i]
+ try{await navigator.clipboard.writeText(m[1]);msg.textContent='Copied capsule';m[3]=true;save();sync();if(active==='Mail'&&pop.open)switchBox($('#mailList').dataset.box)}
+ catch{warehouseError(Error('Select the message and copy it manually.'))}
+}
+function deliverTube(from,to,body,cardId,type){
+ if(!Object.hasOwn(stops,from)||!mailboxes.includes(to)||!body.trim())return false
+ S.mail.unshift([to,body,from,false,cardId]);save()
+ if(agents.includes(to)&&!(to==='Codex'&&state.busy)){
+  const a=team[agents.indexOf(to)]
+  acknowledge(a);say(a,'Tube delivery!',2200)
+ }
+ sync()
+ if(active==='Inbox'&&pop.open)$('#previews').innerHTML=previews()
+ const list=$('#mailList')
+ if(active==='Mail'&&pop.open&&list?.dataset)list.innerHTML=mailbox(list.dataset.box)
+ if(from===to)from='Suggestions'
+ routeTube(stops[from],stops[to],type)
+ msg.textContent='Capsule delivered to '+to+' · local inbox'
+ return true
+}
+function post(name){
+ const body=$('#idea').value.trim()
+ if(!deliverTube(tubeSource,name,body,null,$('#capsule').value===''?undefined:Number($('#capsule').value)))return warehouseError(Error('Enter your message.'))
+ tubeDraft='';pop.close()
+}
+function stageTube(i){
+ if(S.mail[i][0]!=='Codex'||S.mail[i][4])return
+ draft=S.mail[i][1];S.mail[i][3]=true;save();panel('Codex','tube')
+}
+function checkReturn(){
+ if(!S.returnRun||!state.version||state.busy)return
+ if(S.returnRun===state.runId&&state.status==='Complete'){
+ const reply=state.log.slice(state.offset||0).filter(l=>l.startsWith('Codex › ')).at(-1)
+ if(reply)deliverTube('Codex','Zach',reply.slice('Codex › '.length))
+ }
+ S.returnRun='';save()
+}
+
+const officeKey='LOCAL_TOKEN'
+const gitHubURL='https://github.com/man-go420/ZachQ'
+function gitHubDesk(){
+ return `<nav><a href="${gitHubURL}" target="_blank" rel="noopener">man-go420/ZachQ ↗</a><a href="${gitHubURL}/issues/new" target="_blank" rel="noopener">New issue ↗</a></nav>
+ <p>Prepare a handoff</p>
+ <label>Assistant <input id="worker" list="workers" value="gemini" maxlength="31"></label>
+ <datalist id="workers"><option value="gemini"><option value="claude"><option value="codex"></datalist>
+ <label>Issue number <input id="ticket" type="number" min="1" placeholder="1"></label>
+ <button class="go" onclick="handoffPrompt()">Prepare assignment</button>
+ <textarea id="assignment" readonly rows="5" hidden onclick="this.select()"></textarea>
+ <small>Copy to your coding assistant. This does not start a task or grant access.</small>
+ <hr><button onclick="readGitHub()">Refresh GitHub</button><div id="ghStatus" aria-live="polite"></div>`
+}
+function handoffPrompt(){
+ const agent=$('#worker').value.trim().toLowerCase(),id=$('#ticket').value
+ const field=$('#assignment');field.hidden=false
+ field.value=/^[a-z][a-z0-9-]{0,30}$/.test(agent)&&/^[1-9][0-9]{0,8}$/.test(id)?
+  'Read AGENTS.md in '+gitHubURL+'. Work on issue #'+id+' as '+agent+' in an isolated branch ai/'+agent+'/'+id+' from main. Check for existing work first. Run node test.cjs, open a pull request referencing the issue and leave merging to Zach. If you lack access, describe what you need.':'Enter an assistant name using letters, numbers or hyphens and a positive issue number.'
+ field.select()
+}
+async function readGitHub(){
+ const el=$('#ghStatus')
+ if(!hosted){el.textContent='Run Start.cmd with GitHub CLI signed in for live results.';return}
+ el.textContent='Checking GitHub…'
+ try{
+  const res=await fetch('/github',{method:'POST',headers:{'X-Office':officeKey},body:'{}'})
+  if(!res.ok)throw Error()
+  const data=await res.json()
+  const links=(list,kind)=>list.filter(x=>Number.isSafeInteger(x.number)).map(x=>`<p><a target="_blank" rel="noopener" href="${gitHubURL}/${kind}/${x.number}">#${x.number} ${esc(x.title)}</a> ${esc(x.headRefName||'')}</p>`).join('')||'<p>None open</p>'
+  el.innerHTML='<h3>Open issues</h3>'+links(data.issues,'issues')+'<h3>Pull requests</h3>'+links(data.pulls,'pull')
+ }catch{el.textContent='Check GitHub CLI sign-in and ZachQ access, then refresh.'}
+}
+function panel(n,target='Codex'){
+releaseMedia()
+staged=n==='Codex'&&jobs.some(j=>j.id===target)?target:''
+active=n;let h=''
+if(n==='GitHub')h=gitHubDesk()
+else if(n==='Studio')h=studio()
+else if(n==='Inbox')h=`<nav><button class="go" onclick="openTube('Codex')">New tube</button>${mailboxes.map(n=>`<button onclick="openTube('${n}')">${n}</button>`).join('')}</nav><h3>Unread tubes</h3><div id="previews">${previews()}</div>`
+else if(n==='Board'||n==='Meeting')h=board()
+else if(n==='Assignment')h=`<label>Project <select id="project">${projectOptions(false)}</select></label><input id="other" maxlength=80 placeholder="Or enter a new project"><input id="title" maxlength=100 placeholder="Short title"><textarea id="briefText" rows=6 maxlength=5700 placeholder="What should the agent do?"></textarea><label><input type="checkbox" id="urgent"> High priority</label><button class="go" onclick="addJob()">Queue assignment</button>`
+else if(n==='Task')h='<input type=hidden id=taskId value="'+esc(target)+'">'+jobView(target)
+else if(n==='Codex')h=(staged?'<p>Assignment · '+esc(jobs.find(j=>j.id===staged).title)+'</p>':'')+'<div id="connection"></div><pre id="stream"></pre><label>Windows project folder<input id="dir" placeholder="C:\\Projects\\ScapeZ" value="'+esc(S.dir)+'"></label><textarea id="ask" rows="4" placeholder="Give Codex a task or follow up…" oninput="draft=this.value">'+esc(draft)+'</textarea><label>Effort on next turn <select id="eff">'+options(['low','medium','high','xhigh'],S.effort)+'</select></label><input id="model" placeholder="Optional CLI model ID · blank uses default" value="'+esc(S.model)+'"><label><input type=checkbox id="write"> Allow project edits this turn</label><label><input type=checkbox id="fresh"> Start fresh (automatic on permission changes)</label><nav><button class="go" id="run" onclick="send()">Send to Codex</button><button id="fire" onclick="localTask(\'stop\')">Fire · stop task</button></nav><small>Uses local CLI access and usage. Stopping keeps edits already made.</small>'
+else if(n==='Zach')h=`<p>Zach Salinas · Studio boss</p>${btn('Codex','Use terminal')}<button onclick="openTube('Zach')">Office tube</button>${btn('Projects','Milestones')}`
+else if(n==='Award')h=awards(target)
+else if(n.startsWith('Guest '))h='<p>Contractor station · review shared work or prepare a dispatch.</p>'+btn('Whiteboard')+btn('Warehouse')+btn('Mail','Tubes')
+else if(n==='Dispatch hub')h='<button onclick="openInbox()">Tube inbox</button>'+btn('Mail','Write a tube')+btn('Warehouse','Exchange with guest')
+else if(n==='Spare workbench')h='<p>Unassigned · available for a future station.</p>'
+else if(n==='Files')h=btn('Projects','View milestones')+btn('Board')
+else if(n==='Testing')h=btn('Board','Review work')+btn('Showroom','Log an issue')
+else if(n==='Break area')h='<p>Off the clock. The forklift is still on probation.</p>'+btn('Whiteboard')
+else if(n==='Mail')h=tubeView(target)
+else if(n==='Projects'||n==='Library')h='<p>Record a verified mod milestone. Unlock stars at 1, 2 and 3 completed milestones.</p><input id="win" placeholder="ScapeZ · First boss tested"><button onclick="if($(\'#win\').value.trim()){officeAction(ownerId,\'milestone\',null,$(\'#win\').value);panel(\'Projects\')}">Record win</button>'+S.wins.map(w=>'<p>★ '+esc(w)+'</p>').join('')+agents.map(a=>'<button onclick="panel(\'Award\',\''+a+'\')">Reward '+a+'</button>').join('')
+else if(n==='Showroom')h=`<label>View <select onchange="filter=this.value;panel('Showroom')">${projectOptions()}</select></label><label>Save to <select id="album">${projectOptions(false)}</select></label><input type=file multiple accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/ogg" onchange="storeClips(this.files)"><small>Local browser storage · 100 MiB per file · keep originals</small><div id="gallery"></div>`
+else if(n==='Git')h='<p>Review local repository changes through Codex.</p><button onclick="draft=\'Summarize git status and the current diff. Do not modify anything.\';panel(\'Codex\')">Prepare Git review</button>'
+else if(n==='Reception')h='<p>Click open floor to walk. Click a workstation to approach it. Right-click a teammate to send mail, award a trophy or bonk them. Elbow selects high effort for the next Codex turn.</p>'+btn('Codex')
+else if(n==='Whiteboard'){previewSheet=null;h=whiteboard()}
+else if(n==='Warehouse')h=depotView()
+else if(n==='Dispatch')h=cardView()
+else if(n==='Cafe')h='<p>Codex visits after a reported usage limit. Retry manually once access returns.</p>'+btn('Codex')
+else h=`<p>Offline · messages stay in this desk’s inbox.</p><button onclick="openTube('${n}')">Tubes · ${inboxCount(n)} unread</button>`
+if(n==='Codex')h=`<button onclick="openTube('Codex')">Codex tubes · ${inboxCount('Codex')}</button>`+h+`<label><input type=checkbox id="returnReply" ${target==='tube'?'checked':''}> Tube final reply to my office</label>`
+pop.innerHTML='<button style="float:right" onclick="pop.close()">×</button><h2>'+n+'</h2>'+h+'<div id="error"></div>';pop.showModal();sync()
+if(n==='Showroom'&&typeof window!=='undefined')showMedia()
+const row=crew.indexOf(n.startsWith('Guest ')?'Guest':n)
+if(row>=0&&art[crew[row]]){
+ const face=document.createElement('canvas');face.width=128;face.height=128;face.style='float:left;width:76px;margin:0 12px 10px 0'
+ face.getContext('2d').drawImage(art[crew[row]],0,0,128,128,0,0,128,128)
+ pop.prepend(face)
+}
+}
+function sync(){const unread=S.mail.filter(m=>!m[3]).length;$('#tubeButton').className=unread?'unread':'';$('#tubeButton').textContent='Tubes'+(unread?' · '+unread:'');let s=state.version?'Codex · '+state.status:'Codex offline';$('#live').textContent=s
+if($('#stream')){$('#connection').textContent=state.version?s+' / '+state.version:'Start the local server with Codex CLI installed.';let el=$('#stream'),v=state.log.join('\n\n')||'Awaiting instructions';if(el.textContent!==v){el.textContent=v;el.scrollTop=el.scrollHeight}$('#run').disabled=!state.version||state.busy;$('#fire').disabled=!state.busy}}
+async function api(k,d={}){try{let res=await fetch('/'+k,{method:'POST',headers:{'X-Office':officeKey},body:JSON.stringify(d)});if(!res.ok)throw Error(await res.text());state=await res.json()
+ if(state.officeClock&&(!world||state.officeClock.tick>=world.tick)){world=state.officeClock;heartbeat()}
+ if(k==='run')acknowledge(coder)
+ if(k==='state')reconcile();sync();return true}catch(e){if(k==='state'){state.version='';sync()}else if($('#error'))$('#error').textContent=e.message}}
+async function send(){
+ const a=$('#ask'),prompt=a.value,id=staged,returnReply=$('#returnReply').checked
+ S.dir=$('#dir').value.trim();S.model=$('#model').value.trim();S.effort=$('#eff').value;save()
+ $('#run').disabled=true
+ const ok=await localTask('run',{dir:S.dir,model:S.model,effort:S.effort,prompt,write:$('#write').checked,fresh:$('#fresh').checked})
+ if(ok){
+ if(returnReply){S.returnRun=state.runId;save()}
+ const j=jobs.find(j=>j.id===id)
+ if(j){Object.assign(j,{phase:'Working',run:state.runId,result:''});save()}
+ if(a===$('#ask')){staged='';a.value=draft='';$('#fresh').checked=false;$('#write').checked=false;$('#error').textContent=''}
+ }
+ sync()
+}
+if(!hosted)heartbeat()
+if(hosted){api('state');setInterval(()=>api('state'),900)}else sync()
+</script>

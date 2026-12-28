@@ -1,0 +1,40 @@
+ZachQ • optional art requests
+Send one request per chat. Use the original attachments indicated. Start with Zach. Check the output before requesting the other characters.
+
+1 / WALK CYCLE — attach IMG_3555.webp only
+
+Create ONE transparent PNG sprite sheet named zach-walk.png. Use only row 01 Zach from the supplied character reference. Draw the same friendly adult with dark curly hair, light mustache and stubble, brown jacket, white shirt, blue jeans, brown shoes and white coffee mug. Match the reference's chunky 3/4 pixel-art silhouette, skin tone, proportions, outline thickness and hard shadow clusters. Keep the mug upright in his right hand throughout. No steam or liquid effects.
+
+Canvas exactly 1024 pixels wide by 512 pixels tall. Transparent alpha background. 8 columns by 4 rows, 32 cells total. Every cell is exactly 128 x 128 pixels. First cell starts at the top left (0,0). No outer margins, cell gaps, grid lines, labels, backgrounds, shadows on the ground, checkerboard pattern or text. No video, GIF, collage, portrait, scenery, lens effects, gradients, blur or antialiasing.
+
+Each row is ONE seamless eight-frame walk loop. Use screen directions. Row 1 faces down-right, toward viewer and screen right. Row 2 faces down-left. Row 3 faces up-left, showing his back. Row 4 faces up-right, showing his back. Keep his facing direction unchanged within each row. In every cell the ground anchor is (64,116) measured from that cell's top left. Height from soles to hair is 100 pixels at contact. Animate walking in place. Keep hips horizontally centered. No sideways drift or zoom. Keep all pixels at least 6 pixels from every cell edge.
+
+Columns left to right, using the character's own left and right:
+1 left heel contact, right foot trailing
+2 weight settles on left, knees bent, hips lower 2 pixels
+3 right foot passes left ankle, lifted
+4 right knee leads, left heel rises, hips up 2 pixels
+5 right heel contact, left foot trailing
+6 weight settles on right, knees bent, hips lower 2 pixels
+7 left foot passes right ankle, lifted
+8 left knee leads, right heel rises, hips up 2 pixels
+Swing arms opposite legs with restrained motion of the mug arm. Frame 8 must lead straight into frame 1. Do not duplicate frame 1 at the end. Check that every one of the 32 cells contains one complete character, has real transparency and consistent scale, and that there are exactly 8 unique poses in each row. Return one PNG only.
+
+2 / OTHER CHARACTERS — optional, one at a time after Zach is checked
+Reuse prompt 1. Replace its entire first paragraph beginning "Create ONE" with ONE of the following paragraphs per request. Replace the mug-arm instruction with "Keep the carried prop stable." Keep all other geometry and timing unchanged.
+
+Create ONE transparent PNG sprite sheet named gemini-walk.png. Use only row 02 Gemini in the attached reference. Preserve the cyan visor, purple hair, cyan and violet cartographer coat, four-point crest and holo-map tablet. Match the original hard-edged pixel art, scale, face and palette.
+
+Create ONE transparent PNG sprite sheet named codex-walk.png. Use only row 03 Codex in the attached reference. Preserve the green CRT goggles, olive vest, tool belt, wrenches and mini terminal. Match the original hard-edged pixel art, scale, face and palette.
+
+Create ONE transparent PNG sprite sheet named claude-walk.png. Use only row 04 Claude in the attached reference. Preserve round brass glasses, warm tweed cardigan, glowing tube pin and planning notebook. Match the original hard-edged pixel art, scale, face and palette.
+
+Create ONE transparent PNG sprite sheet named guest-walk.png. Use only row 05 Guest AI in the attached reference. Preserve the yellow hard hat with magenta CRT antenna, work apron and patch cables. Match the original hard-edged pixel art, scale, face and palette.
+
+3 / OFFICE CLEAN PLATE — attach IMG_3551.webp only
+
+Edit the attached 1344 x 756 image in place. Origin (0,0) is top left. Remove only the walking brown-jacketed boss and his shadow inside x=437–484 y=409–491, and the cyan floor diamond and its glow inside x=544–623 y=477–522. Fill those silhouettes with the surrounding muted olive carpet, matching the exact local texture and lighting. Keep every other pixel unchanged, including every other person, desk, trophy area, tube, doorway, wall, sign, stair, elevator and screen. Do not redraw the room or change the camera, palette, edges, lighting or crop. No new labels, characters, decorations or markers. Compare the result against the input at the corners and the three AI desk positions. Return a single 1344 x 756 lossless PNG called office-clean.png.
+
+4 / WORKSHOP CLEAN PLATE — attach IMG_3553.webp only
+
+Edit the attached 1344 x 756 image in place. Origin (0,0) is top left. Remove only the walking brown-jacketed boss and his shadow inside x=906–954 y=346–438 and the cyan floor diamond and glow inside x=965–1042 y=443–490. Reconstruct the exposed concrete and the small edge of the brass machine behind the boss. Preserve the east-facing cyan whiteboard, all four desks, elevator, stairs, brass dispatch machine, basketball scene, forklift, people elsewhere, hidden props, workstations, cables and lighting. Do not add or remove other objects. Keep all pixels outside those two regions unchanged. Keep the exact camera, scale, colors and crop. Check that the whiteboard and elevator line up with the original. Return a single 1344 x 756 lossless PNG called warehouse-clean.png.
