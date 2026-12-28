@@ -122,6 +122,8 @@ function sprite(actor,name,lift=0){
  const sheet=swing?art[name+'Moves']:sitting||art[name]
  if(!sheet)return
  const moving=actor.path.length>0
+ const chair=!swing&&seatedIn(actor)
+ if(chair)return paintBehind(actor,sheet,0,chair.back?(chair.flip?2:3):(chair.flip?1:0),88,lift,seatedPose(chair))
  const row=swing?swing.row:sitting?0:moving&&actor.back?(actor.flip?2:3):(actor.flip?1:0)
  const col=swing?swing.col:sitting?(rising||t-actor.seated<250?0:1+Math.floor((t-actor.seated)/240)%3):moving?Math.floor((actor.distance||0)/13)%8:0
  paintBehind(actor,sheet,col,row,88,lift)
@@ -154,14 +156,21 @@ function paintRoom(){
  // The canvas height is a whole number, so it can differ from the layout by half a pixel.
  c.drawImage(resized[key]?.map||img,0,0,1344,cv.height?cv.height/zoom:756)
 }
+// Any standing frame can sit: the legs are folded up below the hips and pushed forward, off the front of the seat.
+// Each part is a slice of the frame (top, height) and where it lands (left, top, height).
+function seatedPose({flip,back}){
+ const ahead=flip?-6:6
+ return back?[[88,34,ahead,61,17],[0,88,0,6,60]]:[[0,88,0,4,60],[88,34,ahead,62,17]]
+}
 // Paint one 128 pixel frame at the given size. The feet are 6 pixels above the bottom of the frame.
-function paintBehind(actor,sheet,col,row,size,lift=0){
- const x=snap(actor.x-size/2),y=snap(actor.y-Math.round(size*122/128)-lift),from=[col*128,row*128,128,128]
+function paintBehind(actor,sheet,col,row,size,lift=0,parts=[[0,128,0,0,size]]){
+ const x=snap(actor.x-size/2),y=snap(actor.y-Math.round(size*122/128)-lift)
+ const paint=(to,x,y)=>{for(const [top,tall,left,down,high] of parts)to.drawImage(sheet,col*128,row*128+top,128,tall,x+left,y+down,size,high)}
  const covers=stage?hiding(actor):[]
- if(!covers.length)return c.drawImage(sheet,...from,x,y,size,size)
+ if(!covers.length)return paint(c,x,y)
  // Rub out whatever stands behind a wall, desk or pane of glass.
  stage.setTransform(1,0,0,1,0,0);stage.globalCompositeOperation='source-over';stage.globalAlpha=1
- stage.clearRect(0,0,stage.canvas.width,stage.canvas.height);stage.setTransform(zoom,0,0,zoom,0,0);stage.imageSmoothingQuality='high';stage.drawImage(sheet,...from,0,0,size,size)
+ stage.clearRect(0,0,stage.canvas.width,stage.canvas.height);stage.setTransform(zoom,0,0,zoom,0,0);stage.imageSmoothingQuality='high';paint(stage,0,0)
  stage.translate(-x,-y);stage.globalCompositeOperation='destination-out'
  for(const v of covers){
   stage.globalAlpha=1-(v.see||0)
@@ -172,8 +181,8 @@ function paintBehind(actor,sheet,col,row,size,lift=0){
 const stage=typeof document.createElement==='function'?Object.assign(document.createElement('canvas'),{width:112,height:112}).getContext('2d'):null
 // Walls, furniture and shut doors that stand in front of someone.
 function hiding(actor){
- const level=actor.level??floor
- return [...ground[level].covers,...level?[]:doors.filter(d=>d.open<.3)].filter(v=>actor.y<baseline(v.base,actor.x)&&!(v.lift&&ride&&(actor===me||actor.aboard)))
+ const level=actor.level??floor,chair=seatedIn(actor)
+ return [...chair?.shapes?[chair]:[],...ground[level].covers,...level?[]:doors.filter(d=>d.open<.3)].filter(v=>v===chair||actor.y<baseline(v.base,actor.x)&&!(v.lift&&ride&&(actor===me||actor.aboard)))
 }
 // Height of a base line at x. The end segments run on past their ends.
 function baseline(base,x){
@@ -382,7 +391,7 @@ function startRide(name){
  const way=ways[name],calm=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches
  if(calm||way.art.some(key=>!art[key]))return switchFloor()
  menu.hidden=true;hover=null;after=null;me.move?.land?.();me.move=null
- ride={way,step:'in',at:t,to:1-floor,cats:rollCats()};me.path=way.ends[floor].path.map(p=>[...p])
+ ride={way,step:'in',at:t,to:1-floor,cats:rollCats()};me.path=way.ends[floor].path.map(p=>[...p]);me.chair=null
  msg.textContent='Going '+(ride.to?'down':'up')+' · click to skip'
 }
 // Zach may be anywhere on the way. Put him on open floor on the other side.
@@ -392,7 +401,7 @@ function endRide(){
  ride=null;hover=null;after=null
  if(floor!==to)switchFloor()
  const {x,y}=closest(...way.ends[to].path[0],to)
- Object.assign(me,{x,y,path:[]})
+ Object.assign(me,{x,y,path:[],chair:null})
  if(joined)pets.forEach((cat,i)=>{boardCat(cat,to,x,y);cat.aboard=false;cat.next=0;sendCat(cat,x+(i?44:-44),y+14,'floor')})
 }
 function boardCat(cat,level,x,y){
@@ -558,7 +567,8 @@ function clear([a,b],[x,y],level){
 function walk(a,b,cb,actor=me){
  // The spot was picked on the floor the ride is leaving, so only end the ride.
  if(ride&&actor===me)return endRide()
- const level=actor.level??floor,start=closest(actor.x,actor.y,level),end=closest(a,b,level),open=reach[level]
+ const level=actor.level??floor,[x,y]=seatedIn(actor)?.by||[actor.x,actor.y],start=closest(x,y,level),end=closest(a,b,level),open=reach[level]
+ actor.chair=null
  // Search out from the destination. Straight steps cost 5 and diagonal steps 7.
  const cost=new Int32Array(open.length).fill(1e9),next=new Int32Array(open.length).fill(-1),buckets=[[end.k]]
  cost[end.k]=0
@@ -583,6 +593,67 @@ function walk(a,b,cb,actor=me){
  }
  if(actor===me)after=cb
 }
+// Chairs painted into the rooms. The point is where the feet would be, 20 pixels below the seat.
+// "by" is the floor to come from when the closest floor is across a table. "shapes" is what stands in front of whoever sits there.
+// A chair with an owner is that person's own seat.
+const chairs=[
+ // Meeting room: behind the table, at its ends, and in front of it.
+ {x:118,y:305},{x:150,y:288,by:[99,315]},{x:182,y:273},{x:240,y:271,flip:true},
+ {x:189,y:340,flip:true,back:true,shapes:[[[176,308],[203,300],[202,324],[183,330]]]},
+ {x:222,y:322,flip:true,back:true,shapes:[[[213,290],[236,282],[234,306],[215,313]]]},
+ {x:241,y:310,flip:true,back:true,shapes:[[[235,283],[250,277],[250,298],[238,302]]]},
+ {x:112,y:338,back:true,shapes:[[[92,297],[102,297],[102,325],[92,325]]]},
+ // Library.
+ {x:693,y:132},{x:726,y:117,by:[681,147]},
+ {x:742,y:168,flip:true,back:true,shapes:[[[737,133],[751,126],[752,158],[737,160]]]},
+ {x:774,y:153,flip:true,back:true,shapes:[[[768,118],[780,113],[780,145],[768,150]]]},
+ // Testing stool and GitHub room.
+ {x:1073,y:276,back:true},
+ {x:1170,y:382,flip:true,back:true,shapes:[[[1172,345],[1190,333],[1190,350],[1183,362],[1175,360]]]},
+ {x:1246,y:388,back:true,shapes:[[[1224,336],[1243,345],[1243,362],[1232,367],[1227,352]]]},
+ // Reception, behind a rail.
+ {x:95,y:566,see:.35,shapes:[[[66,537],[140,575],[140,600],[66,600]]]},{x:129,y:548},{x:164,y:531},
+ // Boss office.
+ {x:546,y:666,flip:true,by:[600,672]},
+ {x:451,y:713,back:true,shapes:[[[420,660],[444,669],[446,715],[440,715],[440,698],[422,690]]]},
+ {x:502,y:738,back:true,shapes:[[[471,688],[492,695],[496,741],[488,741],[488,724],[472,716]]]},
+ // Desks and the front desk.
+ {x:568,y:384,flip:true,owner:0},{x:708,y:456,flip:true,owner:1},{x:861,y:526,flip:true,owner:2},{x:274,y:512,flip:true,owner:'Pam'},
+ {x:503,y:638,level:1,back:true,owner:3,shapes:[[[481,595],[501,599],[504,612],[494,618],[486,612]]]},
+ {x:863,y:600,level:1,back:true,owner:5,shapes:[[[841,546],[861,552],[862,566],[850,570],[842,562]]]}
+].map(v=>({level:0,flip:false,back:false,label:'Sit here',lift:0,...v}))
+const seatedIn=a=>!a.path?.length&&a.chair||null
+// An owner has the chair from the moment they head for it.
+function ownerBack({owner}){
+ if(owner===undefined)return false
+ return owner==='Pam'?pam.goal===pamSeat:team[owner].goal===life.desks[owner]
+}
+const freeChair=(v,actor)=>!ownerBack(v)&&![me,...team,pam].some(a=>a!==actor&&a.chair===v)
+function sitIn(actor,v,cb){
+ if(ride&&actor===me)return endRide()
+ walk(...v.by||[v.x,v.y],cb,actor)
+ actor.path.push([v.x,v.y]);actor.chair=v
+}
+function chairAt(x,y){
+ return chairs.filter(v=>v.level===floor&&Math.abs(x-v.x)<15&&y>v.y-48&&y<v.y-4&&freeChair(v,me)&&me.chair!==v)
+  .sort((a,b)=>Math.hypot(x-a.x,y-a.y+22)-Math.hypot(x-b.x,y-b.y+22))[0]
+}
+function takeSeat(v){
+ if(ride)return endRide()
+ // Someone may have taken it while the menu was open.
+ if(!freeChair(v,me))return void(msg.textContent='Someone just took that chair.')
+ msg.textContent='Taking a seat. Click the floor to get up.'
+ sitIn(me,v)
+}
+// What people do sitting down, when a chair nobody owns is free close by.
+const sitDown=['reading','planning','games','practice']
+function goTo(a,node,key){
+ const [x,y]=aisles[a.level][node],far=v=>Math.hypot(v.x-x,v.y-y)
+ const near=sitDown.includes(key)?chairs.filter(v=>v.level===a.level&&v.owner===undefined&&far(v)<130&&freeChair(v,a)):[]
+ if(near.includes(a.chair))return
+ if(!near.length)return walk(x,y,null,a)
+ sitIn(a,near.sort((v,w)=>far(v)-far(w))[0])
+}
 function step(actor,speed){
  if(!actor.path.length)return
  const [x,y]=actor.path[0],dx=x-actor.x,dy=y-actor.y,d=Math.hypot(dx,dy)
@@ -598,7 +669,7 @@ function step(actor,speed){
 function switchFloor(){
  if(ride)return endRide()
  floor=1-floor;hover=null;after=null
- const [x,y]=aisles[floor][floor?0:12];Object.assign(me,{x,y,path:[]})
+ const [x,y]=aisles[floor][floor?0:12];Object.assign(me,{x,y,path:[],chair:null})
  $('#level').textContent=floor?'↑ Office':'↓ Workshop'
  msg.textContent=floor?'Workshop · click the cyan whiteboard beside the elevator':'Main floor · click a desk or the stairs'
 }
@@ -742,12 +813,12 @@ function animateStaff(i,speed){
  if(moved||a.key!==key||a.phrase!==line){
   a.goal=goal;a.goalLevel=level;a.key=key;a.phrase=line;a.since=0
   if(!a.returning)a.until=0
-  walk(...aisles[a.level][a.level===level?goal:stairs[a.level]],null,a)
+  a.level===level?goTo(a,goal,key):walk(...aisles[a.level][stairs[a.level]],null,a)
  }
  step(a,speed)
  if(!a.path.length&&a.level!==level){
   a.level=level;[a.x,a.y]=aisles[level][stairs[level]]
-  walk(...aisles[level][goal],null,a)
+  goTo(a,goal,key)
  }
  if(!a.path.length&&!a.since){
   a.since=t||1
@@ -790,6 +861,8 @@ function paintStaff(a){
  }
 }
 function staffFrame(speed){
+ // Zach gives a chair back when its owner comes for it.
+ if(me.chair&&ownerBack(me.chair)){msg.textContent='You give '+(me.chair.owner==='Pam'?'Pam':team[me.chair.owner].name)+' the chair back.';walk(...aisles[floor][me.chair.owner==='Pam'?18:life.idle[me.chair.owner][0]])}
  for(let i=0;i<team.length;i++)animateStaff(i,speed*.8)
  for(let f=0;f<2;f++){
   const pair=team.filter(a=>a.home===f&&a.level===f&&a.key==='chat'&&!a.path.length)
@@ -830,7 +903,7 @@ function locate(e){
 }
 // Bare floor inside a room is for walking. Furniture opens the room's panel.
 function openFloor(x,y,n){return !['Stairs','Elevator'].includes(n)&&walkable(x,y)&&!ground[floor].covers.some(v=>!v.see&&y<baseline(v.base,x)&&v.shapes.some(shape=>inside(shape,x,y)))}
-cv.onmousemove=e=>{if(ride){hover=null;return}const at=locate(e),cat=catAt(at.x,at.y);hover=cat||(openFloor(at.x,at.y,at.zone?.[0])?null:at.zone);cv.style.cursor=hover?'pointer':'crosshair'}
+cv.onmousemove=e=>{if(ride){hover=null;return}const at=locate(e),cat=catAt(at.x,at.y);const seat=cat?null:chairAt(at.x,at.y);hover=cat||(seat&&(seat.owner===undefined||openFloor(at.x,at.y,at.zone?.[0]))?seat:null)||(openFloor(at.x,at.y,at.zone?.[0])?null:at.zone);cv.style.cursor=hover?'pointer':'crosshair'}
 cv.onmouseleave=()=>hover=null
 function hit(e,right){
  e.preventDefault();menu.hidden=true
@@ -845,6 +918,12 @@ function hit(e,right){
  const actions=cat?catActions(cat):{'Walk here':()=>walk(a,b)},bare=openFloor(a,b,n)
  // Someone on a break may have their desk on the other floor. Then open it without walking there.
  const spot=zones[floor].find(([name])=>name===n)?.[5]
+ // Where someone's own chair overlaps their desk, a click still opens the desk. Sitting there is in the right-click menu.
+ const seat=cat?undefined:chairAt(a,b)
+ if(seat){
+  if(!right&&(seat.owner===undefined||bare))return takeSeat(seat)
+  actions['Sit here']=()=>takeSeat(seat)
+ }
  if(n)actions['Open '+n]=()=>spot===undefined?visit(n):walk(...aisles[floor][spot],()=>visit(n))
 if(agents.includes(n))actions['Send tube to '+n]=()=>openTube(n)
 if([...agents,...guestNames].includes(n))agentActions(n,actions)

@@ -722,6 +722,57 @@ office()(`{
  c.drawImage=draw
 }`)
 console.log('Passed: the canvas matches the screen and keeps its coordinates.')
+// Every painted chair can be sat in, by one person at a time.
+office()(`{
+ cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756});cv.style={}
+ const click=v=>cv.onclick({preventDefault(){},clientX:v.x,clientY:v.y-22}),rest=()=>{for(let i=0;i<900&&me.path.length;i++)step(me,4);assert(!me.path.length)}
+ const own=chairs.filter(v=>v.owner!==undefined),free=chairs.filter(v=>v.owner===undefined)
+ assert.equal(chairs.length,27);assert.equal(own.length,6)
+ for(const a of [...team,pam]){a.chair=null;a.goal=-1}
+ for(const v of chairs){
+  floor=v.level;[me.x,me.y]=aisles[floor][floor?0:12];me.path=[];me.chair=null
+  if(v.owner===undefined){
+   cv.onmousemove({clientX:v.x,clientY:v.y-22});assert.equal(hover?.label,'Sit here')
+   click(v)
+  }else takeSeat(v)
+  assert.equal(me.chair,v);assert.equal(seatedIn(me),null)
+  const [x,y]=me.path.at(-2);assert(Math.hypot(x-v.x,y-v.y)<60&&reach[v.level][closest(x,y,v.level).k],'Too far from the floor: '+[v.x,v.y])
+  rest();assert.equal(seatedIn(me),v);assert.deepEqual([me.x,me.y],[v.x,v.y])
+  // Zach has it, so nobody else gets it and a second click does nothing new.
+  assert(!freeChair(v,team[1])&&chairAt(v.x,v.y-22)!==v)
+  walk(...aisles[floor][floor?0:12]);assert.equal(me.chair,null);assert.deepEqual(me.path[0],[x,y]);rest()
+  team[1].chair=v;assert(!freeChair(v,me)&&chairAt(v.x,v.y-22)!==v);team[1].chair=null
+ }
+ // The boss's computer still opens beside his chair, and a desk still opens where a chair overlaps it.
+ floor=0;assert.equal(chairAt(488,625),undefined)
+ for(const v of own){floor=v.level;me.path=[];me.chair=null;pop.open=false;const {zone}=locate({clientX:v.x,clientY:v.y-22}),bare=openFloor(v.x,v.y-22,zone?.[0])
+  click(v);assert(bare?me.chair===v&&!pop.open:!me.chair,'A click on the chair of '+v.owner)}
+ floor=0;me.path=[];me.chair=null
+ menu.style={};innerWidth=1344;innerHeight=900;menu.replaceChildren=()=>{};const made=[];menu.append=el=>made.push(el);document.createElement=()=>({})
+ const desk=chairs.find(v=>v.owner===0);cv.oncontextmenu({preventDefault(){},clientX:desk.x,clientY:desk.y-22})
+ made.find(el=>el.textContent==='Sit here').onclick();rest();assert.equal(seatedIn(me),desk)
+ {const v=free.find(v=>!v.level);team[1].chair=v;takeSeat(v);assert(me.chair===desk&&msg.textContent.includes('took'));team[1].chair=null}
+ // Codex wants the chair back.
+ staffFrame(0);assert.equal(me.chair,desk)
+ line={...line,status:'working',messages:[{id:1,from:'Zach',to:'Codex',text:'Hi'}],queue:['Codex'],current:'Codex'};t+=1000;staffFrame(0);staffFrame(0)
+ assert.equal(me.chair,null);assert(me.path.length&&!freeChair(desk,me));rest();assert(Math.hypot(me.x-desk.x,me.y-desk.y)>30)
+}`)
+office()(`{
+ // Assistants read, plan, play and practice sitting down, each in their own chair, and leave it for a tube.
+ const go=(n=900)=>{for(let k=0;k<n;k++){t+=50;for(let i=0;i<3;i++)animateStaff(i,4)}}
+ state.version='1';state.busy=false;state.status='Ready';world??={plans:[]}
+ for(const [key,node] of [['reading',2],['planning',3],['games',0]]){
+  for(let i=0;i<3;i++){Object.assign(team[i],{held:0,reactUntil:0,returning:false});world.plans[i]={node,key,floor:0,line:'Hm.'}}
+  go();const taken=team.slice(0,3).map(seatedIn);assert(taken.every(Boolean)&&new Set(taken).size===3,key)
+  for(let i=0;i<3;i++)world.plans[i]={...world.plans[i],line:'Another line.'}
+  animateStaff(0,4);assert.equal(seatedIn(team[0]),taken[0])
+ }
+ Object.assign(world.plans[1],{key:'practice',node:14});go();assert.equal(seatedIn(team[1]),chairs.find(v=>v.x===1073))
+ Object.assign(world.plans[2],{key:'coffee',node:1});go();assert.equal(team[2].chair,null)
+ line={...line,status:'working',messages:[{id:1,from:'Zach',to:'Gemini',text:'Hi'}],queue:['Gemini'],current:'Gemini'};go()
+ assert(!team[1].chair&&team[1].seated)
+}`)
+console.log('Passed: every chair can be sat in and left again, one person each, own chairs go back to their owners, and assistants use them.')
 // The cats visit both floors and the tree, stay on walkable floor, and never join the staff.
 office()(`{
  const seen=cats.map(()=>new Set()),far=cats.map(()=>0),naps=new Set(),perched=new Set(),beds=new Set()
