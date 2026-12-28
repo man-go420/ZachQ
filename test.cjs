@@ -287,6 +287,49 @@ assert([3,4,5].every(i=>{const s=sim.create(start);for(let k=0;k<400;k++){sim.ad
 console.log('Passed: every room reachable, walks stay on the floor, room clicks, workshop coffee breaks upstairs and cubicle seats.')
 console.log('Passed: parallel floor routines, social memory, elapsed time, real work priority and welcome summary.')
 
+// Banter repeats only real facts, takes turns, and gives way to real news.
+office({protocol:'http:'})(`
+{
+ api=pollLine=()=>{};fetch=()=>{throw Error('Banter must not call the server')}
+ const heard=[],mail=S.mail.length
+ const run=ms=>{for(const end=t+ms;t<end;){
+  t+=50;staffFrame(3);pamFrame(3);banterFrame()
+  for(let f=0;f<2;f++){
+   const on=[...team,pam].filter(a=>a.level===f&&a.until>t)
+   assert(on.length<2,on.map(a=>a.name+': '+a.line).join(' | '))
+   for(const a of on){if(a.heard!==a.line+a.until)heard.push(a.name+': '+a.line);a.heard=a.line+a.until}
+  }
+ }}
+ const all=()=>heard.join('\\n')
+ // With nothing to report, people only joke.
+ run(240000);assert.equal(workFacts().length,0);assert(heard.length>10&&!/#|"[A-Z].*" is/.test(all()))
+ pamBoard={at:Date.now(),note:'',issues:[{number:12,title:'[codex] Review the screen'},{number:28,title:'[claude] Pick speed'}],pulls:[
+  {number:29,title:'[claude] Pick speed',agent:'claude',blocked:'Still a draft. Mark it ready first.'},{number:30,title:'Loose',agent:'',blocked:''}]}
+ cards.push({id:'c',project:'TerrainForge',stage:'accept',tube:'Codex'})
+ assert.equal(workFacts().map(x=>x.key.split(':')[0]).join(),'pull,brief,list')
+ heard.length=0;run(400000)
+ assert(all().includes('Claude: I have #29 open. "Pick speed".')&&all().includes('Codex: #12 is on my list')&&all().includes('Guest 1: I took the brief for "TerrainForge"')&&!heard.some(x=>x.includes('#30')&&!x.startsWith('Pam')))
+ assert(all().includes('Pam: Hi Claude.')&&all().includes('Pam: Writing that down.'))
+ assert(heard.some(x=>Object.values(quips).flat().some(q=>x.endsWith(q))))
+ // A fact that stops being true ends its bubble at once. Old GitHub news is not repeated.
+ for(let i=0;i<9999&&!talks[0]?.lines[talks[0].at-1]?.key;i++)run(50)
+ const now=talks[0].lines[talks[0].at-1];assert(now.a.until>t)
+ pamBoard.at=0;run(50);assert(!talks[0]&&now.a.until<=t);assert.equal(workFacts().map(x=>x.kind).join(),'brief')
+ works={jobs:[{name:'Gemini',id:40,title:'Paint the door',phase:'working'},{name:'Codex',id:41,title:'Old',phase:'done'}]}
+ assert.equal(workFacts().map(x=>x.a.name+x.says[0]).join('|').split('|')[0],'GeminiWorking on "Paint the door".');assert.equal(workFacts().length,2);works={jobs:[]}
+ // A tube is mentioned only while the server is reachable, and its delivery interrupts a conversation.
+ line={...line,status:'working',queue:['Gemini'],current:'Gemini',messages:[{id:1,from:'Zach',to:'Gemini',text:'private words'}]}
+ assert(workFacts()[0].says[0]==='Answering a tube from Zach.'&&!JSON.stringify(workFacts().map(x=>x.says)).includes('private'))
+ line.lost=true;assert.equal(workFacts().length,1);line={...line,lost:false,status:'idle',queue:[]}
+ for(let i=0;i<9999&&!(talks[0]?.at&&talks[0].people.some(a=>a!==pam));i++)run(50)
+ const a=talks[0].people.find(a=>a!==pam);say(a,'Tube delivery!',2200);banterFrame()
+ assert(!talks[0]&&a.line==='Tube delivery!'&&a.until>t)
+ assert.equal(S.mail.length,mail)
+ assert.deepEqual([...wrapLine('one two three',8)],['one two','three']);assert.equal(wrapLine('x'.repeat(50)).length,1)
+}
+`)
+console.log('Passed: banter from real facts only, one talk at a time per floor, interruptions and no server calls.')
+
 // Check every directional cell and all strip boundaries without a browser.
 office()(`
 {
@@ -390,10 +433,11 @@ for(const m of pullCard({...pull,draft:true}).matchAll(/onclick="([^"]+)"/g))new
  bossOffice("assert.equal(sent.length,0);assert(asked[0].includes('WARNING'));assert.equal(S.mail.length,0)")
  await bossOffice("answer=true;reply={done:false,reason:'Tests failed.'};bossAction('merge',4)")
  bossOffice("assert.equal($('#bossNote').textContent,'Tests failed.');assert.equal(S.mail.length,0);assert(!sent.some(d=>d.action==='pull-comment'))")
+ bossOffice("pamBoard.pulls=[pull,{...pull,number:5}]")
  await bossOffice("reply={done:true};sent.length=0;$('#reply4').value='Nice work';bossAction('merge',4)")
  bossOffice(`
   assert.deepEqual(sent.map(d=>d.action),['merge','pull-comment','pulls'])
-  assert.equal(sent[0].sha,pull.sha);assert(sent[1].body.includes('Message from Zach'))
+  assert.equal(sent[0].sha,pull.sha);assert(sent[1].body.includes('Message from Zach'));assert.equal(pamBoard.pulls.map(p=>p.number).join(),'5')
   assert.equal(S.mail.map(m=>m[0]).sort().join(),'Claude,Codex');assert(S.mail[0][1].includes('Nice work'))
   sent.length=0;S.mail.length=0
  `)
