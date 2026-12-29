@@ -103,7 +103,7 @@ if(req.url==='/dialogue.js'&&req.method==='GET'){
  try{return res.end(fs.readFileSync(path.join(__dirname,'dialogue.js')))}
  catch{res.writeHead(404);return res.end()}
 }
-if(req.method==='GET'&&/^\/assets\/((office|warehouse|doors|awards|Zach(Moves|Big)?|(Codex|Gemini|Claude|Guest[123]?|Pam|DeepSeek)(Sit)?|Elevator(Shaft|Car|Gate)|Stairwell|Cat(Tree|(Black|Tabby)(Big)?)|CoffeeMaker|Screens|code|research|plans|urgent|build|priority)\.webp|poses\.js)$/.test(req.url)){
+if(req.method==='GET'&&/^\/assets\/((office|warehouse|doors|awards|Zach(Moves|Big|Breaks)?|(Codex|Gemini|Claude|Guest[123]?|Pam|DeepSeek)(Sit)?|Elevator(Shaft|Car|Gate)|Stairwell|Cat(Tree|(Black|Tabby)(Big)?)|CoffeeMaker|Screens|code|research|plans|urgent|build|priority)\.webp|poses\.js)$/.test(req.url)){
  const file=path.join(__dirname,req.url)
  try{const meta=fs.lstatSync(file);if(!meta.isFile()||meta.size>4000000)throw Error()
  const bytes=fs.readFileSync(file);res.setHeader('Content-Type',req.url.endsWith('.js')?'application/javascript':'image/webp');res.setHeader('X-Content-Type-Options','nosniff');return res.end(bytes)}

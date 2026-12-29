@@ -623,7 +623,10 @@ office({protocol:'http:'})(`
  for(let i=0;i<999&&!loud().length;i++)run(50)
  assert(loud().length);pamBoard.pulls.pop();run(50);assert.equal(loud().length,0);assert.equal(run(40000).length,0)
  // Old GitHub news and guests keep quiet, and Pam still gets home.
- pamBoard.pulls.push(pull(47));run(40000);assert(nextYell);now+=200000;banterFrame();assert.equal(nextYell,0)
+ pamBoard.pulls.push(pull(47));run(40000)
+ // The yelling lets a conversation finish first.
+ for(let i=0;i<600&&!nextYell;i++)run(50)
+ assert(nextYell);now+=200000;banterFrame();assert.equal(nextYell,0)
  role='guest';assert.equal(run(40000).length,0);role='boss'
  let home=false;run(35000);for(let i=0;i<400;i++){run(500);home||=pam.turn%5===1&&!!pam.seated}assert(home)
  assert.equal(S.mail.length,mail)

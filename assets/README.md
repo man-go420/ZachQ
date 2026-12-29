@@ -29,6 +29,8 @@ Gemini also drew the sitting sheets on 2026-12-28 and Claude cut them out. They 
 
 ZachMoves.webp is Zach's kick, slap, bonk and elbow, one row each, drawn by Gemini on 2026-12-28 for issue 37. Claude removed the green background and aligned the frames to the 128 × 128 grid. Columns 1 to 4 face down-right: wind up, swing, contact, recover. Columns 5 to 8 are the same frames mirrored. Without it the moves still work, but Zach only stands there.
 
+ZachBreaks.webp is what Zach does while standing still, drawn by Gemini on 2026-12-29. Claude removed the green background and aligned the frames to the 128 × 128 grid. Rows are playing a handheld, tapping a foot with arms crossed, a level-up cheer, and the handheld coming out of the jacket (reach, pull out, hold at the side, empty hands). Columns 1 to 4 face down-right and columns 5 to 8 are the same frames mirrored.
+
 Guest1.webp, Guest2.webp and Guest3.webp are the three workshop guests, drawn by Gemini on 2026-12-28. Each is a normal 8 × 4 walk sheet with its own sitting sheet, such as Guest1Sit.webp. Claude cut them out, mirrored them for the opposite directions and repeated four poses to fill eight frames. A guest without a sheet wears Guest.webp.
 
 Gemini drew the cats and their tree on 2026-12-28 for issue 32, and Claude cut them out. CatBlack.webp and CatTabby.webp are 512 × 640 with 128 × 128 frames. Four rows of four walking frames run southeast, southwest, northwest, northeast, and the left-facing rows are mirrored. The last row is two sitting and two napping frames. Feet are at y 122. CatTree.webp is one 128 × 128 frame with the front corner of its base at (64,122).
