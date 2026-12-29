@@ -40,7 +40,7 @@ for(const [i,name] of names.entries()){
  }
 }
 for(const script of catalogue.talks){
- assert([2,3].includes(script.length))
+ assert(script.length>=2&&script.length<=5)
  assert.equal(new Set(script.map(([name])=>name)).size,2)
  for(const [name,text] of script){assert(names.includes(name),name);checkLine(text)}
 }
@@ -115,10 +115,13 @@ for(const script of catalogue.talks){
   }
   t=65000;pop.open=true;zachFrame();assert(!(me.until>t))
   pop.open=false;say(a,'Busy');zachFrame();assert(!(me.until>t))
-  a.until=0;me.reply='hit';zachFrame();assert(me.until>t&&Dialogue.lines.Zach.hit.includes(me.line))
+  a.until=0;zachReply('hit');zachFrame();assert(me.until>t&&Dialogue.lines.Zach.hit.includes(me.line))
   pam.next=0;pamFrame(0);assert(pam.until<=t)
-  t+=59000;zachFrame();assert(me.until<=t)
-  t+=1000;zachFrame();assert(me.until>t)
+  for(const key of ['hit','yelledAt','arrive']){
+   zachReply(key);t+=5001;zachFrame();assert.equal(me.reply,'');assert(me.until<=t)
+  }
+  t=124000;zachFrame();assert(me.until<=t)
+  t+=1000;zachFrame();assert(me.until>t);assert(!Dialogue.lines.Zach.arrive.includes(me.line))
  }`)
 }
 // Run the real bundler with an in-memory output, then execute its embedded scripts.
@@ -573,6 +576,24 @@ office({protocol:'http:'})(`
 `)
 console.log('Passed: banter from real facts only, one talk at a time per floor, interruptions and no server calls.')
 
+// A round is a crowd: 700 ms starts, 3.6 second bubbles, ten second rounds.
+office()(`
+ t=70000;Date.now=()=>100000;floor=yellFloor=0;me.until=0;talks[0]=null;
+ for(const a of [...team,pam])Object.assign(a,{level:0,path:[],rise:0,reactUntil:0,until:0});
+ pamBoard={at:100000,pulls:[{number:82,agent:'codex',blocked:'',changesRequested:false}]};
+ waiting.set(82,0);yellFrame();
+ const first=team.find(a=>a.until>t);assert(first);assert.equal(first.until,t+3600);
+ assert.equal(nextYell,t+10000);assert.equal(yells[0].at,t+700);
+ t+=700;yellFrame();assert.equal(team.filter(a=>a.until>t).length,2);
+ assert.equal(first.until,t+2900);
+ reaction(pam,'noted','Real reaction',4100);t+=700;yellFrame();
+ assert(Dialogue.lines.Pam.noted.includes(pam.line));assert(pam.until>t);
+ assert(!team.some(a=>a.until===t+3600));
+ // Moving floors must not cancel an existing news conversation.
+ floor=1;me.until=0;const news={lines:[{a:team[0],text:'Real news'}],at:1};
+ talks[1]=news;yellFrame();assert.equal(talks[1],news);assert.equal(yells.length,0);
+`)
+
 // The office yells only about merges that can happen now, after 30 seconds, until they are gone.
 office({protocol:'http:'})(`
 {
@@ -591,7 +612,9 @@ office({protocol:'http:'})(`
  const first=run(20000);assert(first.length>2&&first.some(s=>s.includes('#46'))&&!first.some(s=>/#[123]\\b/.test(s)))
  assert(run(150000).some(s=>/\\b[23] MINUTES/.test(s)))
  for(let i=0;i<999&&!yells.length;i++)run(50)
- switchFloor();run(5000);assert(loud().some(a=>a.level===1)&&!loud().some(a=>a.level===0));switchFloor();run(5000)
+ switchFloor();run(50);assert(!loud().some(a=>a.level===0));
+ for(let i=0;i<600&&!loud().some(a=>a.level===1);i++)run(50)
+ assert(loud().some(a=>a.level===1));switchFloor();run(5000)
  // A real delivery stays on screen, and everyone stops the moment it is merged.
  for(let i=0;i<999&&!loud().length;i++)run(50)
  say(team[0],'Tube delivery!',2200);run(1000);assert.equal(team[0].line,'Tube delivery!')

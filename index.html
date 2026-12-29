@@ -675,7 +675,7 @@ function step(actor,speed){
 }
 function switchFloor(){
  if(ride)return endRide()
- floor=1-floor;hover=null;after=null;me.until=0;me.reply='arrive'
+ floor=1-floor;hover=null;after=null;me.until=0;zachReply('arrive')
  const [x,y]=aisles[floor][floor?0:12];Object.assign(me,{x,y,path:[],chair:null})
  $('#level').textContent=floor?'↑ Office':'↓ Workshop'
  msg.textContent=floor?'Workshop · click the cyan whiteboard beside the elevator':'Main floor · click a desk or the stairs'
@@ -752,7 +752,7 @@ function studio(){
 function say(a,line,ms=4100){
  if(!line)return
  const f=a===me?floor:a.level
- for(const b of [...team,pam])if(b.level===f&&b!==a&&b.until>t)b.until=0
+ for(const b of [...team,pam])if(b.level===f&&b!==a&&b.until>t&&!(a.loud===line&&b.loud===b.line))b.until=0
  if(f===floor&&a!==me)me.until=0
  a.line=line;a.until=t+ms
 }
@@ -763,7 +763,7 @@ function reaction(a,key,fallback,ms){
  talks[a.level]=null
  say(a,text,ms)
  a.priority=a.until
- if(key==='bonk'||key==='slap')me.reply='hit'
+ if(key==='bonk'||key==='slap')zachReply('hit')
 }
 function acknowledge(a){
  say(a,'Got it! Back to work.',2400)
@@ -2914,7 +2914,9 @@ function exchange(pair){
  const key=pairKey(pair.map(speaker)),script=drawLine('talk.'+key,scripts.get(key))
  return script?script.map(([name,text])=>({a:pair.find(a=>speaker(a)===name),text})):[]
 }
+function zachReply(key){me.reply=key;me.replyAt=t}
 function zachFrame(){
+ if(me.reply&&t-me.replyAt>5000)me.reply=''
  if(!zachFree()){me.until=0;return}
  if(t<(me.nextLine??6000)||!hushed(floor))return
  const tv=!floor&&tvs.some(b=>distance(b,me)<135)
@@ -3031,30 +3033,26 @@ function yellFrame(){
  // The yelling follows Zach to the other floor.
  if(floor!==yellFloor){
   for(const a of team)if(a.loud===a.line)a.until=0
-  const current=talks[floor]
-  if(current){
-   const last=current.lines[current.at-1]
-   if(last&&last.a.line===last.text)last.a.until=0
-   talks[floor]=null
-  }
   yellFloor=floor;yells=[];nextYell=t
  }
  if(t>=nextYell){
   if(!hushed(floor))return talks[floor]?-1:floor
   const p=late[yellTurn%late.length],owner=p.agent
   const crowd=team.filter(a=>standing(a,floor)).sort((a,b)=>(b.name.toLowerCase()===owner)-(a.name.toLowerCase()===owner))
-  yells=crowd.map((a,i)=>({a,at:t+i*2900,number:p.number}))
-  yellTurn++;nextYell=t+(crowd.length?crowd.length*2900+4500:1000)
+  yells=crowd.map((a,i)=>({a,at:t+i*700,number:p.number}))
+  yellTurn++;nextYell=t+10000
  }
  while(yells[0]?.at<=t){
   const {a,number}=yells.shift()
-  if(!standing(a,floor)||!hushed(floor)||!late.some(p=>p.number===number))continue
+  if(!standing(a,floor)||talks[floor]||me.until>t||
+   [...team,pam].some(b=>b.level===floor&&b.until>t&&b.loud!==b.line)||
+   !late.some(p=>p.number===number))continue
   const m=Math.floor((Date.now()-waiting.get(number))/60000)
   const text=dialogueLine(a,m<2?'yell':'yellLate',{n:'#'+number,m})
   if(!text)continue
   if(!a.seated)a.flip=me.x<a.x
-  a.loud=text;say(a,text,2700)
-  if(!yells.length&&!me.reply)me.reply='yelledAt'
+  a.loud=text;say(a,text,3600)
+  if(!yells.length&&!me.reply)zachReply('yelledAt')
  }
  return floor
 }
