@@ -42,6 +42,8 @@ const ended=d=>until(()=>d.work.handle({action:'view'}).jobs.every(j=>['done','f
  }
  assert(command('Claude','x',[])[1].includes('--restricted'));assert.equal(command('Codex','x',['codex'])[1].at(-1),'-')
  assert.deepEqual(command('Gemini','Do it',[])[1].slice(-2),['-p','Do it'])
+ assert(prompt('Gemini',1,'Go').includes('Never run terminal commands, not even to list or search files: they are refused here and end your work. Use only your file reading, searching and editing tools.'))
+ assert(!prompt('Codex',1,'Go').includes('Never run terminal commands'))
  for(const u of ['"','\\','\\"'])assert(prompt('Claude',1,u.repeat(3500/u.length)).replace(/(\\*)"/g,'$1$1\\"').length<32000)
 
  // One tube becomes an issue, a commit on its own branch and a draft pull request. Private files stay out.
@@ -55,9 +57,31 @@ const ended=d=>until(()=>d.work.handle({action:'view'}).jobs.every(j=>['done','f
  assert(ok.comment().some(x=>x.includes('I added a cat.')&&x.endsWith(';) Gemini')))
  assert(!ok.calls.some(c=>/merge|ready/.test(c)))
 
- // No changes means no pull request. A change to the automatic tests is held back.
- const none=desk(()=>'I need artwork.');none.work.handle({action:'start',to:'Claude',text:'Draw'});await ended(none)
- assert(!none.calls.includes('publish'));assert.match(none.work.handle({action:'view'}).events[0].text,/need artwork[^]*no files changed/)
+ // Exit zero alone is not a success. Exercise both plain text and Codex's JSON stream.
+ const denied='private: no output produced — a tool required the "command" permission that headless mode cannot prompt for, so it was auto-denied.'
+ for(const to of ['Claude','Gemini','Codex']){
+  async function trial(answer,stderr,edit,phase,message){
+   const d=desk(null,{execute:(bin,args,cwd,input,hooks)=>{
+    if(edit)fs.writeFileSync(path.join(cwd,'old.txt'),'new')
+    const output=input?JSON.stringify({type:'item.completed',item:{type:'agent_message',text:answer}}):answer
+    return launch(process.execPath,['-e',`process.stdin.resume();process.stdout.write(${JSON.stringify(output)});process.stderr.write(${JSON.stringify(stderr)})`],cwd,input,hooks)
+   }})
+   d.work.handle({action:'start',to,text:'Draw'});await ended(d)
+   const {jobs,events}=d.work.handle({action:'view'})
+   assert.equal(jobs[0].phase,phase);assert.equal(d.calls.includes('publish'),edit)
+   assert.match(events[0].text,message);assert.doesNotMatch(events[0].text,/I finished/)
+   assert.doesNotMatch(fs.readFileSync(d.file,'utf8'),/private|auto-denied/)
+   if(edit){
+    assert.match(d.comment().join(' '),/No summary came back/)
+    assert.doesNotMatch(d.comment().join(' '),/private|auto-denied/)
+   }
+  }
+  await trial('',denied,false,'failed',/no files changed[^]*terminal command[^]*refused/)
+  await trial('  ','',false,'failed',/No answer came back and no files changed/)
+  await trial('',denied,true,'done',/No summary came back[^]*draft pull request #77/)
+  await trial('I need artwork.','private warning',false,'done',/need artwork[^]*no files changed/)
+ }
+ // A change to the automatic tests is held back.
  const ci=desk(cwd=>{fs.mkdirSync(path.join(cwd,'.github'));fs.writeFileSync(path.join(cwd,'.github','x.yml'),'x');return 'Done'})
  ci.work.handle({action:'start',to:'Codex',text:'Tests'});await ended(ci);v=ci.work.handle({action:'view'})
  assert.equal(v.jobs[0].phase,'failed');assert.match(v.events[0].text,/\.github/);assert(!ci.calls.includes('publish')&&!ci.calls.includes('git commit'))

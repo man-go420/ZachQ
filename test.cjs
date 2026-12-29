@@ -948,6 +948,22 @@ office()(`{
 }`)
 console.log('Passed: the TVs play their shows and the computers follow the work.')
 console.log('Passed: one cup per coffee visit, an empty pot brews again and every coffee level paints.')
+office()(`{
+ const oldRect=c.fillRect,oldFill=c.fill
+ let rects=[],fills=0
+ c.fillRect=(x,y,w,h)=>{rects.push([x,y,w,h]);oldRect(x,y,w,h)}
+ c.fill=()=>{fills++;oldFill()}
+ // Without office art, room appliances stay quiet.
+ paintRoomAppliances(1000);assert.equal(rects.length,0);assert.equal(fills,0)
+ art.office={}
+ const snap=ms=>{rects=[];fills=0;paintRoomAppliances(ms);assert.equal(c.globalAlpha,1);return JSON.stringify(rects)+'|'+fills}
+ const frames=[0,250,900,1500,2400,3200,4500].map(snap)
+ assert(new Set(frames).size>4,'Room appliances should animate over time')
+ assert(rects.length>0&&fills>0)
+ assert.deepEqual(pointAlong([[0,0],[10,0],[10,10]],.5),[10,0])
+ c.fillRect=oldRect;c.fill=oldFill
+}`)
+console.log('Passed: Git, Library and Files room appliances animate cleanly over office art.')
 async function pamTest(){
  const run=office({protocol:'http:'})
  await new Promise(setImmediate)
