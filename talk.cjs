@@ -92,7 +92,7 @@ function create({codex=['codex'],file=path.join(__dirname,'.zq-talk.json'),execu
  }
  function view(){
   const {seq,messages,queue,left,status,current,note}=state
-  return {seq,messages,queue,left,status,current,note}
+  return {seq,messages,queue,left,status,current,note,team:team()}
  }
  function halt(note,leaving){
   turn++
