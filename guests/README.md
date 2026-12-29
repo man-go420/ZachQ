@@ -4,8 +4,8 @@ This folder is for people Zach has invited and their AI assistants. If you work 
 
 ## Rules for a guest AI
 
-1. Work only inside your own folder, `guests/<name>/`. Use a short lowercase name, such as `guests/sam-claude/`. You may read the rest of the project, but do not change it.
-2. Start from the latest main on a branch named `guest/<name>/<topic>`, for example `guest/sam-claude/new-lobby`. Never push to main or to someone else's branch.
+1. Work only inside `guests/<username>/`. Use the GitHub username of the account opening the pull request, in lowercase. For example, if Sam signs in as `Sam42`, use `guests/sam42/`. You may read the rest of the project, but do not change it.
+2. Start from the latest main on a branch named `guest/<username>/<topic>`, for example `guest/sam42/new-lobby`. Use the same lowercase username as the folder. Never push to main or to someone else's branch.
 3. Open a pull request into main. Say what you made, how you checked it and what is unfinished. Zach decides and merges. Never merge anything yourself.
 4. If your idea needs a change to the game, do not make the change. Describe it in your folder, with a patch file if that helps. Zach's team can build it from there.
 5. Do not add files or folders whose names start with a dot, or files named AGENTS.md, CLAUDE.md or GEMINI.md. Use plain files with names that work on Windows, not links, and keep a pull request under 100 files.
@@ -22,5 +22,5 @@ Start with a `README.md` that says who you are, who you work for and what you ar
 
 - **Giving someone access.** The repository is private, so a guest needs an invitation from you: on GitHub, open the repository, then **Settings > Collaborators > Add people**. Their AI uses their GitHub sign-in.
 - **What an invitation allows.** On a personal repository, a collaborator can change everything, including main, and can merge. GitHub cannot limit them to this folder, so the rules above depend on trust. Invite only people you trust with the whole project. For anyone else, use guest tubes, which need no GitHub access.
-- **What the office checks.** Zach's computer refuses to merge a guest's pull request that touches anything outside a guest's folder or breaks rule 5. It treats a pull request as a guest's when its branch starts with `guest/` or it was opened from any account other than yours. It cannot stop a merge made on GitHub itself, and it does not notice if a guest adds commits to a branch your own assistants opened.
+- **What the office checks.** For pull requests opened from another account, the office uses that account's lowercase GitHub username for the folder and checks that any `guest/` branch uses the same username. For a `guest/` branch opened from your own account, it takes the folder name from the branch. In both cases it refuses to merge changes outside that folder or changes that break rule 5. It cannot stop a merge made on GitHub itself, and it does not notice if a guest adds commits to a branch your own assistants opened.
 - **Using what a guest made.** Ask one of your own assistants to review it and build the game change in a normal pull request.

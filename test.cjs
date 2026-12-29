@@ -560,17 +560,22 @@ for(let i=0;i<500&&me.path.length;i++)step(me,10)
 assert.equal(active,bossPC)
 panel('Zach');assert(pop.innerHTML.includes(bossPC))
 var sent=[],asked=[],answer=true,reply={done:true},failNote=false
-var pull={number:4,title:'<img> fix',sha:'a'.repeat(40),draft:false,agent:'codex',checks:'passed',blocked:'',changesRequested:true,notes:[{from:'Claude',body:'<b>no</b>',stale:true}]}
+var pull={number:4,title:'<img> fix',sha:'a'.repeat(40),baseSha:'d'.repeat(40),draft:false,agent:'codex',checks:'passed',blocked:'',changesRequested:true,notes:[{from:'Claude',body:'<b>no</b>',stale:true}]}
 var askReal=askBoss;askBoss=async text=>{asked.push(text);return answer}
 gitCall=async d=>{sent.push(d);if(d.action==='pulls')return {pulls:[pull]};if(d.action==='pull-comment'&&failNote)throw Error('x');return reply}
 assert(!pullCard(pull).includes('<img>')&&!pullCard(pull).includes('<b>no'))
 assert(!pullCard(pull).includes('disabled'));assert(pullCard({...pull,blocked:'Tests failed.'}).includes('disabled'))
+assert(pullCard(pull).includes('Claude asked for changes'))
+assert(pullCard({...pull,blocked:'Expected guest/sam/<topic> for the folder guests/sam/.'}).includes('guests/sam/'))
 for(const m of pullCard({...pull,draft:true}).matchAll(/onclick="([^"]+)"/g))new Function(m[1])
 `)
 ;(async()=>{
  await bossOffice("panel(bossPC);readPulls()")
+ bossOffice("assert(!$('#pulls').innerHTML.includes('New version'));assert($('#pulls').innerHTML.includes('/compare/'+pull.baseSha+'...'+pull.sha))")
+ await bossOffice("pull.sha='b'.repeat(40);readPulls()")
+ bossOffice("assert($('#pulls').innerHTML.includes('New version'));assert($('#pulls').innerHTML.includes('<code>'+pull.sha.slice(0,12)+'</code>'));assert($('#pulls').innerHTML.includes('/compare/'+pull.baseSha+'...'+pull.sha))")
  await bossOffice("answer=false;sent.length=0;bossAction('merge',4)")
- bossOffice("assert.equal(sent.length,0);assert(asked[0].includes('WARNING'));assert.equal(S.mail.length,0)")
+ bossOffice("assert.equal(sent.length,0);assert(asked[0].includes('WARNING'));assert(asked[0].includes(pull.sha.slice(0,12)));assert.equal(S.mail.length,0)")
  await bossOffice("answer=true;reply={done:false,reason:'Tests failed.'};bossAction('merge',4)")
  bossOffice("assert.equal($('#bossNote').textContent,'Tests failed.');assert.equal(S.mail.length,0);assert(!sent.some(d=>d.action==='pull-comment'))")
  bossOffice("pamBoard.pulls=[pull,{...pull,number:5}]")
