@@ -9,8 +9,9 @@ if(!exe){let shim=files.find(x=>/\.cmd$/i.test(x));prefix=[path.join(path.dirnam
 }
 version=execFileSync(exe,[...prefix,'--version'],{encoding:'utf8'}).trim()
 }catch{console.log('Codex CLI unavailable. Office only.')}
-const talk=require('./talk.cjs').create({codex:[exe,...prefix]})
-const work=require('./work.cjs').create({codex:[exe,...prefix],pick:name=>{const {model,effort}=talk.desk(name);return {model,effort}}})
+const costs=require('./costs.cjs').create()
+const talk=require('./talk.cjs').create({codex:[exe,...prefix],record:costs.record})
+const work=require('./work.cjs').create({record:costs.record,codex:[exe,...prefix],pick:name=>{const {model,effort}=talk.desk(name);return {model,effort}}})
 const usage=require('./usage.cjs').create({codex:[exe,...prefix]}),jobs=require('./jobs.cjs'),models=require('./models.cjs').create({codex:[exe,...prefix]}),names=['Claude','Gemini','Codex']
 const sim=require('./life.js')
 const clockFile=path.join(__dirname,'.zq-life.json')
@@ -45,9 +46,12 @@ if(thread)args.push('resume',thread)
 args.push('-')
 runId=require('crypto').randomUUID();offset=log.length
 note('Zach › '+d.prompt);status='Working'
-let p=job=spawn(exe,args,{cwd:dir,windowsHide:true,detached:!win}),buf='',err='',limit=false,failed=false
+let p=job=spawn(exe,args,{cwd:dir,windowsHide:true,detached:!win}),buf='',err='',limit=false,failed=false,used=null,launched=Date.now()
+// Codex does not say whether a continued task reports this turn or everything so far, so those count as not reported.
+const resumed=args.includes('resume')
 function line(l){try{let e=JSON.parse(l),i=e.item||{}
 if(e.type==='thread.started')thread=e.thread_id
+if(e.type==='turn.completed'&&!resumed)used=require('./costs.cjs').codexUsed(e.usage)
 if(i.type==='reasoning')return
 if(i.type==='agent_message'&&e.type==='item.completed')note('Codex › '+i.text)
 if(i.command&&e.type==='item.started')note('Run › '+i.command)
@@ -58,7 +62,9 @@ if(e.type==='turn.failed'||e.type==='error'){let m=e.error?.message||e.message;n
 p.stdout.setEncoding('utf8').on('data',s=>{let lines=(buf+s).split('\n');buf=lines.pop();lines.forEach(line)})
 p.stderr.on('data',s=>err=(err+s).slice(-1200));p.on('error',e=>note(e.message))
 p.stdin.on('error',()=>{});p.stdin.end(d.prompt)
-p.on('close',code=>{line(buf);job=null;if(status==='Stopping'){status='Stopped';thread='';return}
+p.on('close',code=>{line(buf);job=null
+if(p.pid)costs.record({name:'Codex',kind:'task',task:runId,title:'Codex task',model:d.model,used,at:launched,ms:Date.now()-launched,outcome:status==='Stopping'?'stopped':code||failed?'failed':'done'})
+if(status==='Stopping'){status='Stopped';thread='';return}
 if(code||failed){note(err);status=limit||/usage limit|quota|rate limit/i.test(err)?'Coffee break':'Error';thread=''}else status='Complete'})
 }
 function stop(){if(!job)return
@@ -103,7 +109,8 @@ if(req.headers['x-office']!==key||req.method!=='POST'||req.headers.origin!==url)
 try{let raw='';req.setEncoding('utf8');for await(let s of req){raw+=s;if(raw.length>50000)throw Error('Prompt too long')}
 let d=JSON.parse(raw)
 if(req.url==='/relay')return res.end(JSON.stringify(await require('./relay.cjs').probe(d,[exe,...prefix])))
-if(req.url==='/pam')return res.end(JSON.stringify(await require('./pam.cjs').ask(d)))
+if(req.url==='/pam')return res.end(JSON.stringify(await require('./pam.cjs').ask(d,undefined,undefined,costs.record)))
+if(req.url==='/costs')return res.end(JSON.stringify(costs.view()))
 if(req.url==='/talk')return res.end(JSON.stringify(talk.handle(d)))
 if(req.url==='/work')return res.end(JSON.stringify(work.handle(d)))
 if(req.url==='/guest')return res.end(JSON.stringify(await talk.answerGuest(d)))

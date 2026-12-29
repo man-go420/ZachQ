@@ -2,6 +2,7 @@
 const {execFile}=require('node:child_process')
 const {promisify}=require('node:util')
 const fs=require('node:fs/promises'), os=require('node:os'), path=require('node:path')
+const {readReply,codexUsed}=require('./costs.cjs')
 const names=['Gemini','Claude','Codex']
 function request(name,code,from){
  if(!names.includes(name)||!['Zach',...names].includes(from)||from===name||typeof code!=='string'||!/^[0-9a-f]{12}$/.test(code))throw Error('Invalid relay')
@@ -22,8 +23,8 @@ function command(name,prompt,codex,pick={}){
  // A model picked in the office wins over the one set for the whole computer.
  const own=name==='Gemini'&&!pick.model&&process.env.ZACHQ_GEMINI_MODEL
  const picked=[...(own?['--model',own]:[]),...pickArgs(name,pick)]
- if(name==='Claude')return ['claude',['-p','--no-session-persistence','--tools','','--output-format','text',...picked,prompt]]
- if(name==='Gemini')return ['agy',['--sandbox','--mode','plan',...picked,'-p',prompt]]
+ if(name==='Claude')return ['claude',['-p','--no-session-persistence','--tools','','--output-format','json',...picked,prompt]]
+ if(name==='Gemini')return ['agy',['--sandbox','--mode','plan','--output-format','json',...picked,'-p',prompt]]
  // The server already located Codex, including npm installs that Windows cannot start by name.
  return [codex[0],[...codex.slice(1),'exec','--ephemeral','--skip-git-repo-check','--sandbox','read-only',...picked,'--json','-']]
 }
@@ -36,26 +37,47 @@ async function probe(data,codex=['codex'],execute=invoke){
  try{
   cwd=await fs.mkdtemp(path.join(os.tmpdir(),'zq-check-'))
   const [bin,args]=command(name,prompt,codex)
-  const answer=await execute(bin,args,cwd,name==='Codex'?prompt:'')
+  const answer=await execute(bin,args,cwd,name==='Codex'?prompt:'',{name})
   return {answer:answer.trim().slice(0,200)}
  }catch(e){
   const tool={Claude:'claude',Gemini:'agy',Codex:'codex'}[name]
   return {error:e.code==='ENOENT'?tool+' was not found on PATH. Use the manual option.':e.killed?'Timed out. Use the manual option.':/read-only file system/i.test(e.stderr||'')?'CLI state folder is read-only.':tool+' could not reply. Check local sign-in, model and quota.'}
  }finally{busy=false;if(cwd)await fs.rm(cwd,{recursive:true,force:true}).catch(()=>{})}
 }
-async function invoke(bin,args,cwd,input,{timeout=75000,started}={}){
+// Returns the words only. What the run used goes to used(), also when it failed.
+async function invoke(bin,args,cwd,input,{timeout=75000,started,name,used}={}){
  const task=promisify(execFile)(bin,args,{cwd,shell:false,windowsHide:true,timeout,maxBuffer:1024*1024})
  started?.(task.child)
  task.child.stdin.on('error',()=>{})
  task.child.stdin.end(input)
- const {stdout}=await task
+ const json=['Claude','Gemini'].includes(name)
+ let stdout
+ try{({stdout}=await task)}catch(e){
+  if(json){
+   const reply=readReply(name,e.stdout)
+   used?.(reply.used)
+   // Only the error itself, because the rest of the JSON has words like model and usage in it.
+   e.stdout=reply.error||reply.answer
+  }else if(input)for(const line of String(e.stdout||'').split('\n'))noteUse(line,used)
+  throw e
+ }
+ if(json){
+  const reply=readReply(name,stdout)
+  used?.(reply.used)
+  if(reply.error)throw Object.assign(Error('The assistant reported an error.'),{stdout:reply.error,stderr:''})
+  return reply.answer
+ }
  if(!input)return stdout
  let answer=''
  for(const line of stdout.split('\n')){
   if(!line.trim())continue
   const event=JSON.parse(line)
   if(event.type==='item.completed'&&event.item?.type==='agent_message')answer=event.item.text
+  if(event.type==='turn.completed')used?.(codexUsed(event.usage))
  }
  return answer
+}
+function noteUse(line,used){
+ try{const event=JSON.parse(line);if(event.type==='turn.completed')used?.(codexUsed(event.usage))}catch{}
 }
 module.exports={probe,request,command,efforts,pickArgs,invoke}

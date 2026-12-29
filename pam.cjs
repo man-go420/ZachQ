@@ -1,6 +1,6 @@
 // Pam at reception. Her everyday status is free. Claude is only started when Zach asks a question.
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path')
-const {command,invoke}=require('./relay.cjs'),{endProcess}=require('./talk.cjs')
+const {command,invoke}=require('./relay.cjs'),{endProcess}=require('./talk.cjs'),{randomUUID}=require('node:crypto')
 const maxQuestion=1000,maxFacts=60,maxFact=300,maxPast=3,maxAnswer=3000,maxPrompt=28000,wait=120000
 const clean=s=>s.replace(/\r\n?/g,'\n').replace(/[\0-\x08\x0b-\x1f\x7f]/g,'').trim()
 
@@ -43,20 +43,27 @@ function reason(e,timedOut){
  return 'The claude command failed. Run it in a terminal to see why.'
 }
 let busy=false,child=null
-async function ask(d,execute=invoke,limit=wait){
+async function ask(d,execute=invoke,limit=wait,record=()=>{}){
  const text=fit(check(d))
  if(busy)return {error:'Pam is still working on your last question.'}
  busy=true
- let cwd,timer,timedOut=false
+ let cwd,timer,timedOut=false,used=null,launched=0,outcome='done'
  try{
   // An empty folder, so the answer can only come from the status above.
   cwd=fs.mkdtempSync(path.join(os.tmpdir(),'zq-pam-'))
-  const answer=clean(await execute(...command('Claude',text),cwd,'',{timeout:0,started(c){
+  launched=Date.now()
+  const answer=clean(await execute(...command('Claude',text),cwd,'',{timeout:0,name:'Claude',used(u){used=u||used},started(c){
    child=c
    timer=setTimeout(()=>{timedOut=true;endProcess(c)},limit)
   }})).slice(0,maxAnswer)
   return answer?{answer}:{error:'Claude sent back an empty answer. Try again.'}
- }catch(e){return {error:reason(e,timedOut)}}
- finally{clearTimeout(timer);child=null;busy=false;if(cwd)fs.rm(cwd,{recursive:true,force:true,maxRetries:3},()=>{})}
+ }catch(e){
+  outcome=timedOut?'timeout':'failed'
+  if(e.code==='ENOENT')launched=0
+  return {error:reason(e,timedOut)}
+ }finally{
+  if(launched)record({name:'Claude',kind:'pam',task:randomUUID(),title:'Question to Pam',used,at:launched,ms:Date.now()-launched,outcome})
+  clearTimeout(timer);child=null;busy=false;if(cwd)fs.rm(cwd,{recursive:true,force:true,maxRetries:3},()=>{})
+ }
 }
 module.exports={ask,close(){if(child)endProcess(child,true)}}
