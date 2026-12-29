@@ -3500,7 +3500,18 @@ const Dialogue={
    ],
   },
   "Zach":{
+   waiting:[
+    "Lmk when it's done.",
+    "Keep workin'.",
+    "What's next?",
+   ],
+   levelUp:[
+    "Level up!",
+    "Gz.",
+    "Another level. Still no pay raise.",
+   ],
    idle:[
+    "Fuck Sailing.",
     "I own this place. I still push the pull doors.",
     "Who approved the fern? Oh. I did.",
     "Being the boss is mostly walking around with a mug.",
