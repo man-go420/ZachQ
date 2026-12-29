@@ -27,7 +27,7 @@ Zach's request: ${JSON.stringify(text)}`
 // Collects the final message. Long jobs print a lot, so only the end is kept.
 function launch(bin,args,cwd,input,{started}){
  return new Promise((ok,fail)=>{
-  const child=spawn(bin,args,{cwd,shell:false,windowsHide:true})
+  const child=spawn(...require('./tools.cjs').resolve(bin,args),{cwd,shell:false,windowsHide:true})
   let out='',err='',last='',buffer=''
   const line=l=>{try{
    const e=JSON.parse(l)
