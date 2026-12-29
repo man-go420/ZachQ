@@ -51,7 +51,7 @@ Every chair in the office and the workshop can be sat in. Click a free chair to 
 
 The coffee maker in the break room always steams. Each visit for coffee takes one of the six cups in the pot, and that includes yours. When the pot is empty, it brews a new one.
 
-The three TVs in the showroom play a road race, a football game and a stock car race. Code runs across an assistant's computer while it has a tube or a task to finish, and only the cursor blinks when it is free. This also goes for the guests' computers in the workshop. Everything holds still if your computer is set to reduce motion.
+The three TVs in the showroom play a road race, a football game and a stock car race. Code runs across an assistant's computer while it has a tube or a task to finish, and only the cursor blinks when it is free. This also goes for the guests' computers in the workshop. In the Git room the server lights blink and code runs on the screens, in the Library books slide out and a page turns, and in the Files room drawers open and shut. These rooms move just for show. Everything holds still if your computer is set to reduce motion.
 
 ## Ask Pam what is going on
 
