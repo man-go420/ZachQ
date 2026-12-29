@@ -1276,6 +1276,164 @@ function paintScreens(){
   c.restore()
  }
 }
+// Living room appliances on the main floor: Git monitors and server rack, Library books and light,
+// and self-shuffling Files cabinets. Drawn over office.webp so they stay behind people in front.
+const gitRackLeds=[
+ [1076,314,'#6dff8d',900,.7,0],[1081,312,ice,1300,.5,200],[1086,309,'#6dff8d',700,.6,400],
+ [1076,323,gold,1100,.45,100],[1081,321,'#6dff8d',600,.65,300],[1086,318,pink,1700,.3,500],
+ [1076,333,'#6dff8d',2200,.85,0],[1083,330,gold,850,.5,250]
+]
+const gitMonitors=[
+ {color:ice,core:'#e8ffff',scan:[1112,276,48,-24,30],paths:[
+  [[1114,297],[1128,288],[1142,279],[1156,267]],
+  [[1124,290],[1133,273],[1148,265],[1156,267]]
+ ]},
+ {color:gold,core:'#fff6d6',scan:[1180,246,45,0,30],paths:[
+  [[1184,263],[1196,263],[1208,256],[1221,256]],
+  [[1196,263],[1208,270],[1221,270]]
+ ]},
+ {color:green,core:'#efffdf',scan:[1246,252,45,23,30],paths:[
+  [[1249,265],[1262,273],[1276,282],[1289,293]],
+  [[1256,269],[1270,271],[1284,281],[1289,293]]
+ ]}
+]
+const gitConsoles=[
+ [1136,319,ice,-.45,0],[1164,306,green,-.35,450],[1196,300,ice,0,900],
+ [1230,308,green,.35,1350],[1258,322,gold,.45,1800]
+]
+const libraryBooks=[[716,120,4200,0],[749,104,4800,2100]]
+const shelfBooks=[
+ [634,65,1,'#c95b49',6200,0],[654,82,1,'#4ea89d',7100,2900],
+ [695,44,1,'#d9a14a',6700,1400],[716,58,1,'#5b84b8',7400,4500],
+ [826,66,-1,'#c98a4b',6500,3400],[849,86,-1,'#73a86b',6900,5200]
+]
+const fileDrawers=[
+ [808,189,1,5200,0],[780,206,1,6800,2600],
+ [856,152,1,6100,1200],[874,166,1,7300,4100],
+ [926,148,-1,6400,3100]
+]
+function pointAlong(pts,u){
+ let total=0
+ const segs=[]
+ for(let i=1;i<pts.length;i++){
+  const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1])
+  segs.push(d);total+=d
+ }
+ let dist=Math.max(0,Math.min(1,u))*total
+ for(let i=0;i<segs.length;i++){
+  if(dist<=segs[i]||i===segs.length-1){
+   const f=segs[i]?dist/segs[i]:0,[a,b]=pts[i],[x,y]=pts[i+1]
+   return [a+(x-a)*f,b+(y-b)*f]
+  }
+  dist-=segs[i]
+ }
+ return pts[0]
+}
+function paintGitRoom(at){
+ // Blinking server rack LEDs.
+ for(const [x,y,color,period,duty,phase] of gitRackLeds){
+  if((at+phase)%period<period*duty){
+   c.globalAlpha=.28;r(x-1,y-1,4,4,color)
+   c.globalAlpha=1;r(x,y,2,2,color)
+  }
+ }
+ // Animated git commit pulses and scanlines on the three wall monitors.
+ gitMonitors.forEach((m,mi)=>{
+  const [sx,sy,sw,sdy,sh]=m.scan,scanY=((at/2600+mi*.33)%1)*sh
+  c.globalAlpha=.12;c.strokeStyle=m.color;c.lineWidth=2
+  c.beginPath();c.moveTo(sx,sy+scanY);c.lineTo(sx+sw,sy+sdy+scanY);c.stroke()
+  m.paths.forEach((pts,pi)=>{
+   for(let i=1;i<pts.length;i++){
+    const [nx,ny]=pts[i],glow=.35+.45*(.5+.5*Math.sin(at/450+mi*2+pi+i*1.3))
+    c.globalAlpha=glow*.45;r(nx-2,ny-2,5,5,m.color)
+    c.globalAlpha=glow;r(nx-1,ny-1,2,2,m.core)
+   }
+   const [px,py]=pointAlong(pts,(at/(2200+mi*350+pi*400)+mi*.25+pi*.5)%1)
+   c.globalAlpha=.35;r(px-2.5,py-2.5,5,5,m.color)
+   c.globalAlpha=.95;r(px-1,py-1,3,3,m.core)
+  })
+ })
+ // Scrolling terminal lines, cursors and bezel LEDs on the five desk monitors.
+ for(const [x,y,color,slope,phase] of gitConsoles){
+  const step=Math.floor((at+phase)/500)
+  c.globalAlpha=.75
+  for(let row=0;row<2;row++){
+   const len=4+(step+row*3)%6
+   r(x+2,y+row*3,len,1,color)
+  }
+  if((at+phase)%700<420){c.globalAlpha=.95;r(x+2+(step%5)*2,y+6,2,2,white)}
+  c.globalAlpha=.85;r(x+6,y+10+slope*3,2,2,(at+phase)%1400<900?color:gold)
+ }
+ c.globalAlpha=1
+}
+function paintLibraryRoom(at){
+ // Turning pages on the two open books on the reading table.
+ for(const [bx,by,period,phase] of libraryBooks){
+  const turn=((at+phase)%period)/700
+  if(turn<1){
+   const lift=Math.sin(turn*Math.PI)*7,dx=(1-2*turn)*6
+   c.globalAlpha=.92;c.fillStyle='#fff4da';c.strokeStyle='#b8a482';c.lineWidth=1
+   c.beginPath()
+   c.moveTo(bx,by+1);c.lineTo(bx,by-3)
+   c.lineTo(bx+dx,by-4-lift);c.lineTo(bx+dx,by-lift)
+   c.closePath();c.fill();c.stroke()
+  }
+ }
+ // Books gently peeking out of the shelves and sliding back in.
+ for(const [x,y,dir,color,period,phase] of shelfBooks){
+  const u=((at+phase)%period)/1500
+  if(u<1){
+   const ext=Math.sin(u*Math.PI),dx=dir*ext*4.5,dy=ext*2.2
+   c.globalAlpha=.95;c.fillStyle=color;c.strokeStyle=ink;c.lineWidth=1
+   c.beginPath()
+   c.moveTo(x,y);c.lineTo(x+dx,y+dy);c.lineTo(x+dx,y+dy+9);c.lineTo(x,y+9)
+   c.closePath();c.fill();c.stroke()
+   r(x+dx-(dir>0?1:0),y+dy+1,2,2,'#fff0ca')
+  }
+ }
+ // Warm dust motes drifting in the light from the library window.
+ for(let i=0;i<5;i++){
+  const u=(at/6800+i/5)%1,x=786-u*58+Math.sin(u*6+i*2)*4,y=30+u*72+Math.cos(u*5+i)*2
+  c.globalAlpha=.38*Math.sin(u*Math.PI)
+  r(x,y,2,2,'#fff0ca')
+ }
+ c.globalAlpha=1
+}
+function paintFilesRoom(at){
+ // Filing cabinet drawers sliding open, rifling colorful folders, and sliding shut.
+ const tabs=['#f5d796','#79d2cf','#e88c7d']
+ for(const [x,y,dir,period,phase] of fileDrawers){
+  const u=((at+phase)%period)/2400
+  if(u>=1)continue
+  const ext=u<.22?u/.22:u>.78?(1-u)/.22:1
+  const dx=dir*ext*6.5,dy=ext*3.2
+  c.globalAlpha=.95
+  // Dark drawer interior.
+  c.fillStyle='#2c3236'
+  c.beginPath();c.moveTo(x,y-2);c.lineTo(x+dx,y+dy-2);c.lineTo(x+dx+dir*11,y+dy-7);c.lineTo(x+dir*11,y-7);c.closePath();c.fill()
+  // Rifling file folders inside the open drawer.
+  tabs.forEach((col,i)=>{
+   const f=.22+i*.26,bob=ext>.8?Math.round(Math.sin(at/140+phase+i*2.1)*1.4):0
+   const fx=x+dx*f+dir*(2+i*3),fy=y+dy*f-3-i*1.4-bob
+   r(fx,fy,3,4,col)
+  })
+  // Protruding metal drawer front and handle.
+  c.fillStyle='#9aa4a8';c.strokeStyle=ink;c.lineWidth=1
+  c.beginPath()
+  c.moveTo(x+dx,y+dy);c.lineTo(x+dx+dir*11,y+dy-5);c.lineTo(x+dx+dir*11,y+dy+3);c.lineTo(x+dx,y+dy+8)
+  c.closePath();c.fill();c.stroke()
+  r(x+dx+dir*5.5-1.5,y+dy+1,3,1,'#dce4e6')
+ }
+ c.globalAlpha=1
+}
+function paintRoomAppliances(at=calm?1500:t){
+ if(!art.office)return
+ c.save()
+ paintGitRoom(at)
+ paintLibraryRoom(at)
+ paintFilesRoom(at)
+ c.restore()
+}
 function draw(time){
  t=time
  const speed=Math.min(10,Math.max(1,(time-previous)*.21)),dt=Math.min(100,Math.max(0,time-previous));moveDoors([...team,pam,...cats,...floor?[]:[me]],time,dt);brewCoffee([...team,pam,me],dt);previous=time
@@ -1286,6 +1444,7 @@ function draw(time){
  if(!floor){
   paintDoors()
   paintCoffee()
+  paintRoomAppliances()
  }
  paintScreens();
  (floor?guestNames:agents).forEach((name,i)=>{
