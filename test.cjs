@@ -606,6 +606,19 @@ for(const m of pullCard({...pull,draft:true}).matchAll(/onclick="([^"]+)"/g))new
   bossOffice("assert.equal(sent.length,0);assert($('#bossAskText').textContent.includes('conflict with main'));assert.equal($('#bossAskText').textContent.includes('Nobody picks'),pull.listener==='nobody');answerBoss(true)");await done
   bossOffice("assert.equal(sent[0].action,'back');assert.equal(sent[0].body,'Keep both');assert.equal(sent[0].fix,'conflict');assert(!sent.some(d=>['merge','pull-comment'].includes(d.action)));assert.equal(S.mail.length,0);assert.equal($('#reply4').value,"+(ok?"''":"'Keep both'")+");assert($('#bossNote').textContent.includes('"+words+"'))")
  }
+ // Usage and costs: plan estimates never mix with real charges, a missing number never reads as free, and names are escaped.
+ bossOffice(`
+  panel('Zach');assert(pop.innerHTML.includes('Usage and costs'));panel(bossPC)
+  const run=(name,basis,usd,more={})=>({task:'t1',name,kind:'tube',title:'<i>Tube',issue:0,model:'m',at:Date.now(),ms:1000,outcome:'done',tokens:{input:1,cached:0,write:0,output:1},total:0,usd,basis,...more})
+  const total=(name,o)=>({name,runs:2,tokens:4,estimate:0,charged:0,unknown:0,...o})
+  bossCosts={pricesChecked:'2026-12-28',warning:'',runs:[run('Claude','estimate',.5),run('DeepSeek','calculated',.25),run('Codex','unknown',null,{tokens:null}),run('Codex','unknown',null,{task:'t2',title:'Alone'})],
+   totals:{today:[],week:[total('Claude',{estimate:.5}),total('DeepSeek',{charged:.25}),total('Codex',{unknown:2})],month:[],all:[]}}
+  const tasks=costTasks(bossCosts.runs);assert.equal(tasks.length,2)
+  assert.equal(costText(tasks[0],3),'$0.25 charged · $0.50 estimate · 1 not reported');assert.equal(costText(tasks[1],1),'Not reported');assert.equal(dollars(.001),'under $0.01')
+  const page=costsView();assert(!page.includes('<i>')&&!page.includes('$0.75')&&!page.includes('$0.00'));assert(page.includes('DeepSeek')&&page.includes('no cost known for 2 runs'))
+  costView.who='DeepSeek';assert(!costsView().includes('Alone'));costView.who='';costView.period='today';assert(costsView().includes('Nothing recorded'));costView.period='week'
+  for(const m of page.matchAll(/on(?:click|change)="([^"]+)"/g))new Function(m[1])
+ `)
  bossOffice("panel(bossPC);assert.equal(pop.className,'monitor');panel('Zach');assert.equal(pop.className,'')")
  console.log("Passed: Zach's computer, confirmation, refused merges, team messages.")
 })().catch(e=>{console.error(e);process.exitCode=1})
@@ -848,6 +861,8 @@ markTube(2);ticks+=readStay;assert(mailbox('Zach').includes('No new capsules')&&
 Date.now=realNow
 `)
 require('./work-test.cjs')
+// On its own, because it stands in for the same project folders as work-test.cjs.
+require('node:child_process').execFileSync(process.execPath,[require.resolve('./costs-test.cjs')],{stdio:'inherit',timeout:60000})
 const workOffice=office({protocol:'http:'})
 ;(async()=>{
  workOffice(`

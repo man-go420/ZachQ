@@ -1,6 +1,6 @@
 // One shared conversation. Zach starts it, the office carries each reply to whoever it is addressed to.
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path')
-const {execFile,execFileSync}=require('node:child_process')
+const {execFile,execFileSync}=require('node:child_process'),{randomUUID}=require('node:crypto')
 const {command,invoke,pickArgs}=require('./relay.cjs')
 const names=['Claude','Gemini','Codex'],guests=names.map(n=>'Guest '+n),limits=[3,6,12]
 const maxText=6000,maxHistory=12000,maxKept=80,maxWait=180000
@@ -65,8 +65,8 @@ function endProcess(child,leaving,group=false){
   return true
  }catch{return false}
 }
-function create({codex=['codex'],file=path.join(__dirname,'.zq-talk.json'),execute=invoke,wait=maxWait}={}){
- let state={seq:0,messages:[],queue:[],down:[],left:0,status:'idle',current:'',note:'',guests:false,picks:Object.fromEntries(names.map(n=>[n,{model:'',effort:''}]))}
+function create({codex=['codex'],file=path.join(__dirname,'.zq-talk.json'),execute=invoke,wait=maxWait,record=()=>{}}={}){
+ let state={seq:0,task:null,messages:[],queue:[],down:[],left:0,status:'idle',current:'',note:'',guests:false,picks:Object.fromEntries(names.map(n=>[n,{model:'',effort:''}]))}
  let child=null,turn=0,fired='',brief=null
  try{
   const old=JSON.parse(fs.readFileSync(file,'utf8'))
@@ -75,11 +75,11 @@ function create({codex=['codex'],file=path.join(__dirname,'.zq-talk.json'),execu
   // Before models could be picked, only the speed was saved.
   for(const n of names)try{setPick(n,old.picks?.[n]||{effort:old.effort?.[n]})}catch{}
   const queue=old.queue.filter(n=>names.includes(n))
-  Object.assign(state,{seq:old.seq,messages:old.messages,queue,status:queue.length?'paused':'idle',note:queue.length?'The office restarted before everyone answered.':''})
+  Object.assign(state,{seq:old.seq,messages:old.messages,queue,task:typeof old.task?.id==='string'&&typeof old.task.title==='string'?old.task:null,status:queue.length?'paused':'idle',note:queue.length?'The office restarted before everyone answered.':''})
  }catch(e){if(e.code!=='ENOENT')console.warn('Starting a new tube conversation.')}
 
  function save(){
-  try{fs.writeFileSync(file+'.tmp',JSON.stringify({seq:state.seq,messages:state.messages,queue:state.queue,picks:state.picks}));fs.renameSync(file+'.tmp',file)}
+  try{fs.writeFileSync(file+'.tmp',JSON.stringify({seq:state.seq,messages:state.messages,queue:state.queue,task:state.task,picks:state.picks}));fs.renameSync(file+'.tmp',file)}
   catch{state.note||='This conversation is in memory only. Check folder write access.'}
  }
  function add(from,to,text){
@@ -97,23 +97,30 @@ function create({codex=['codex'],file=path.join(__dirname,'.zq-talk.json'),execu
   Object.assign(state,{status:state.queue.length?'paused':'idle',current:'',note})
   save()
  }
- async function reach(name,text,started){
-  let cwd,timer,timedOut=false
+ // Every run is recorded, whether or not its answer was used.
+ async function reach(name,text,started,{kind,task,title},stopped){
+  let cwd,timer,timedOut=false,used=null,launched=0,outcome='done'
+  const model=state.picks[name].model||(name==='Gemini'&&process.env.ZACHQ_GEMINI_MODEL)||''
   try{
    cwd=fs.mkdtempSync(path.join(os.tmpdir(),'zq-talk-'))
    const [bin,args]=command(name,text,codex,state.picks[name])
-   return {answer:await execute(bin,args,cwd,name==='Codex'?text:'',{timeout:0,started(c){
+   launched=Date.now()
+   return {answer:await execute(bin,args,cwd,name==='Codex'?text:'',{timeout:0,name,used(u){used=u||used},started(c){
     timer=setTimeout(()=>{timedOut=true;endProcess(c)},wait)
     started(c)
    }})}
-  }catch(e){return {error:reason(name,Object.assign(e,{timedOut}))}}
-  finally{
+  }catch(e){
+   outcome='failed'
+   if(e.code==='ENOENT')launched=0
+   return {error:reason(name,Object.assign(e,{timedOut}))}
+  }finally{
    clearTimeout(timer)
+   if(launched)record({name,kind,task,title,model,used,at:launched,ms:Date.now()-launched,outcome:timedOut?'timeout':stopped()?'stopped':outcome})
    if(cwd)fs.rm(cwd,{recursive:true,force:true,maxRetries:3},()=>{})
   }
  }
  async function ask(name,mine){
-  const r=await reach(name,prompt(name,state),c=>{child=c;if(fired===name)endProcess(c)})
+  const r=await reach(name,prompt(name,state),c=>{child=c;if(fired===name)endProcess(c)},{kind:'tube',task:state.task?.id,title:state.task?.title},()=>mine!==turn||fired===name)
   if(mine===turn)child=null
   return r.error?r:address(name,r.answer,state.guests)
  }
@@ -124,7 +131,7 @@ function create({codex=['codex'],file=path.join(__dirname,'.zq-talk.json'),execu
   if(!names.includes(d.name)||!text||text.length>maxText)throw Error('Unknown guest tube')
   if(brief)throw Error('Wait for '+brief.name+' to finish the other guest tube.')
   const mine=brief={name:d.name,child:null,stopped:false}
-  const r=await reach(d.name,guestPrompt(d.name,text),c=>{mine.child=c;if(mine.stopped)endProcess(c)})
+  const r=await reach(d.name,guestPrompt(d.name,text),c=>{mine.child=c;if(mine.stopped)endProcess(c)},{kind:'guest',task:randomUUID(),title:'Tube from a guest'},()=>mine.stopped)
   if(brief===mine)brief=null
   if(mine.stopped)return {error:'Stopped.'}
   const answer=r.error?'':clean(r.answer).slice(0,maxText)
@@ -201,6 +208,8 @@ function create({codex=['codex'],file=path.join(__dirname,'.zq-talk.json'),execu
    if(!limits.includes(d.limit))throw Error('Choose a reply limit.')
    add(guests.includes(d.from)?d.from:'Zach',d.to,text)
    state.queue=d.to==='Everyone'?[...names]:[d.to]
+   // The words stay in the tubes. The cost record only gets who it was for.
+   state.task={id:randomUUID(),title:'Tube to '+(d.to==='Everyone'?'everyone':d.to)}
    begin(d)
   }else if(d.action==='continue'){
    if(working||!state.queue.length)throw Error('Nobody is waiting to answer.')
