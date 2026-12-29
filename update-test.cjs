@@ -9,6 +9,7 @@ const write=(where,text)=>fs.writeFileSync(path.join(where,'office.txt'),text)
 const read=where=>fs.readFileSync(path.join(where,'office.txt'),'utf8')
 ;(async()=>{
  fs.mkdirSync(at('origin'));git(at('origin'),'init','-q','-b','main')
+ fs.writeFileSync(at('origin/.gitignore'),'.zq*\n')
  write(at('origin'),'one');git(at('origin'),'add','.');git(at('origin'),'commit','-qm','One')
  for(const name of ['pc','edited','ahead','branch'])git(dir,'clone','-q','-c','core.autocrlf=false',at('origin'),name)
  assert.equal(update(at('pc')),'The office is up to date.')
@@ -18,6 +19,18 @@ const read=where=>fs.readFileSync(path.join(where,'office.txt'),'utf8')
  fs.writeFileSync(path.join(at('pc'),'.zq-life.json'),'saved')
  assert.equal(update(at('pc')),'The office was updated.\n - Add tubes [31m');assert.equal(read(at('pc')),'two')
  assert.equal(fs.readFileSync(path.join(at('pc'),'.zq-life.json'),'utf8'),'saved')
+
+ // A newly tracked save must block the entire update, including unrelated changes.
+ const before=git(at('pc'),'rev-parse','HEAD')
+ git(at('pc'),'check-ignore','.zq-life.json')
+ write(at('origin'),'three');fs.writeFileSync(at('origin/.zq-life.json'),'incoming')
+ git(at('origin'),'add','-f','.zq-life.json');git(at('origin'),'commit','-qam','Include a save by mistake')
+ const message=update(at('pc'))
+ assert.equal(fs.readFileSync(at('pc/.zq-life.json'),'utf8'),'saved')
+ assert.equal(read(at('pc')),'two')
+ assert.equal(git(at('pc'),'rev-parse','HEAD'),before)
+ assert.equal(git(at('pc'),'status','--porcelain'),'')
+ assert.match(message,/replace a local file/)
 
  // Zach's own edits, commits and branches are left exactly as they were.
  write(at('edited'),'mine');assert.match(update(at('edited')),/changed by hand/);assert.equal(read(at('edited')),'mine')
