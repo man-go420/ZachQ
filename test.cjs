@@ -30,8 +30,8 @@ assert.deepEqual(Object.keys(catalogue.lines).sort(),[...names].sort())
 for(const [i,name] of names.entries()){
  const common='idle coffee late morning cats'
  const assistant='bonk slap elbow kick fired tube trophy quipBusy quipPull quipReady yell yellLate'
- const extra=i===7?'hit yelledAt arrive tv':'greetBoss '+(i===6?'phone checkin noted':
-  assistant+' '+(i<3?'reading practice gallery planning games':'hoops arcade build board'))
+ const extra=name==='Zach'?'hit yelledAt arrive tv':'greetBoss '+(name==='Pam'?'phone checkin noted':
+  assistant+' '+(i<3||name==='DeepSeek'?'reading practice gallery planning games':'hoops arcade build board'))
  const lines=catalogue.lines[name]
  assert.deepEqual(Object.keys(lines).sort(),(common+' '+extra).split(' ').sort(),name)
  for(const [key,list] of Object.entries(lines)){
@@ -305,7 +305,7 @@ office()(`
 assert.equal($('#tubeButton').className,'')
 for(const name of mailboxes)deliverTube('Suggestions',name,'Idea <test>')
 draw(800);openInbox()
-assert.equal(active,'Inbox');assert.equal($('#tubeButton').textContent,'Info tube · 4')
+assert.equal(active,'Inbox');assert.equal($('#tubeButton').textContent,'Info tube · 5')
 assert.equal($('#tubeButton').className,'unread')
 assert(previews().includes('&lt;test&gt;'))
 cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756})
@@ -424,7 +424,7 @@ for(const [i,p] of aisles[0].entries())for(const q of aisles[0].slice(i+1)){
 // A room opens from its furniture and can be walked into from its bare floor.
 cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756})
 const tap=(x,y)=>{active='';cv.onclick({preventDefault(){},clientX:x,clientY:y});while(me.path.length)step(me,10)}
-for(const [x,y] of [[290,298],[400,176],[1040,262],[1168,378],[940,690],[600,672],[850,222]]){tap(x,y);assert.equal(active,'');assert.deepEqual([me.x,me.y],[x,y])}
+for(const [x,y] of [[290,298],[400,176],[1040,262],[1168,378],[940,690],[600,672],[850,214]]){tap(x,y);assert.equal(active,'');assert.deepEqual([me.x,me.y],[x,y])}
 tap(330,90);assert.equal(active,'Cafe');assert.deepEqual([me.x,me.y],aisles[0][1])
 // The workshop crew takes the stairs to the break room and goes back afterwards.
 const guest=team[4],plan=(key,node,floor)=>{world={plans:[]};world.plans[4]={key,node,floor,line:''};for(let n=0;n<2500;n++)animateStaff(4,4)}
@@ -442,7 +442,7 @@ menu.items.find(el=>el.textContent==='Award trophy').onclick();assert(pop.innerH
 assert.equal(lookOf('Guest 2'),'Guest');art.Guest2={};assert.equal(lookOf('Guest 2'),'Guest2');assert.equal(lookOf('Claude'),'Claude');delete art.Guest2;active=''
 plan('idle',life.idle[4][0],1);assert.equal(guest.level,1);assert.deepEqual([guest.x,guest.y],aisles[1][life.idle[4][0]])
 // Everyone sits in their cubicle while they have a tube or a task, and leaves when it is done.
-const settle=()=>{for(let n=0;n<900;n++){t+=16;for(let i=0;i<6;i++)animateStaff(i,4)}},seats=()=>team.filter(a=>a.seated).map(a=>a.name).join()
+const settle=()=>{for(let n=0;n<900;n++){t+=16;for(let i=0;i<team.length;i++)animateStaff(i,4)}},seats=()=>team.filter(a=>a.seated).map(a=>a.name).join()
 settle();assert.equal(seats(),'')
 line={...line,status:'working',queue:['Gemini','Claude'],current:'Gemini'};settle();assert.equal(seats(),'Gemini,Claude')
 assert.deepEqual([team[1].x,team[1].y],aisles[0][life.desks[1]])
@@ -456,7 +456,7 @@ line={...line,status:'paused',current:''};settle();assert.equal(seats(),'Codex,G
 parcel=null;pendingTubes.length=0;line={...line,status:'idle',queue:[],current:''};routeTube(stops.Claude,stops.Zach);settle();assert.equal(seats(),'Claude')
 parcel=null;settle();assert.equal(seats(),'')
 // Someone still on the way to the desk carries on when the others are not done yet.
-line={...line,status:'working',messages:[{id:1,from:'Zach',to:'Everyone',text:'Hi'}],queue:['Codex','Claude'],current:'Codex'};for(let i=0;i<6;i++)animateStaff(i,4)
+line={...line,status:'working',messages:[{id:1,from:'Zach',to:'Everyone',text:'Hi'}],queue:['Codex','Claude'],current:'Codex'};for(let i=0;i<team.length;i++)animateStaff(i,4)
 assert(!team[0].seated);line={...line,queue:['Claude'],current:'Claude'};settle();assert(seats().startsWith('Codex'))
 line={...line,status:'idle',queue:[],current:''};settle();assert.equal(seats(),'')
 // A tube to one assistant leaves the others free.
@@ -558,7 +558,9 @@ office({protocol:'http:'})(`
  for(const key of ['checkin','noted'])assert(Dialogue.lines.Pam[key].some(q=>heard.includes('Pam: '+q.replace('{name}','Claude'))),key)
  assert(heard.some(x=>Object.values(Dialogue.lines).flatMap(d=>[...d.quipBusy||[],...d.quipPull||[]]).some(q=>x.endsWith(q))))
  // A fact that stops being true ends its bubble at once. Old GitHub news is not repeated.
- for(let i=0;i<9999&&!talks[0]?.lines[talks[0].at-1]?.key;i++)run(50)
+ // There is a short pause between two lines, so wait for one that is showing.
+ const showing=()=>{const l=talks[0]?.lines[talks[0].at-1];return l?.key&&l.a.until>t}
+ for(let i=0;i<9999&&!showing();i++)run(50)
  const now=talks[0].lines[talks[0].at-1];assert(now.a.until>t)
  pamBoard.at=0;run(50);assert(!talks[0]&&now.a.until<=t);assert.equal(workFacts().map(x=>x.kind).join(),'brief')
  works={jobs:[{name:'Gemini',id:40,title:'Paint the door',phase:'working'},{name:'Codex',id:41,title:'Old',phase:'done'}]}
@@ -621,7 +623,10 @@ office({protocol:'http:'})(`
  for(let i=0;i<999&&!loud().length;i++)run(50)
  assert(loud().length);pamBoard.pulls.pop();run(50);assert.equal(loud().length,0);assert.equal(run(40000).length,0)
  // Old GitHub news and guests keep quiet, and Pam still gets home.
- pamBoard.pulls.push(pull(47));run(40000);assert(nextYell);now+=200000;banterFrame();assert.equal(nextYell,0)
+ pamBoard.pulls.push(pull(47));run(40000)
+ // The yelling lets a conversation finish first.
+ for(let i=0;i<600&&!nextYell;i++)run(50)
+ assert(nextYell);now+=200000;banterFrame();assert.equal(nextYell,0)
  role='guest';assert.equal(run(40000).length,0);role='boss'
  let home=false;run(35000);for(let i=0;i<400;i++){run(500);home||=pam.turn%5===1&&!!pam.seated}assert(home)
  assert.equal(S.mail.length,mail)
@@ -644,18 +649,18 @@ office()(`
    for(let i=0;i<8;i++){step(actor,13);sprite(actor,name)}
   }
  }
- assert.equal(seen.size,288)
+ assert.equal(seen.size,320)
  for(const [i,name] of capsules.entries()){
   const large=[0,4,5].includes(i)
   art[name]={name,width:large?1449:512,height:large?182:64}
   parcel=null;routeTube(stops.Zach,stops.Claude,i)
   for(let f=0;f<8;f++){t=parcel.t+65*f;drawTube()}
  }
- assert.equal(seen.size,336)
+ assert.equal(seen.size,368)
  c.drawImage=old
 }
 `)
-console.log('Passed: 288 walk cells and 48 in-transit capsule frames.')
+console.log('Passed: 320 walk cells and 48 in-transit capsule frames.')
 office()(`
 panel('GitHub')
 assert(pop.innerHTML.includes('man-go420/ZachQ'))
@@ -825,6 +830,7 @@ if(!officeOnly){
 require('./relay-test.cjs')
 require('./pam-test.cjs')
 require('./talk-test.cjs')
+require('./deepseek-test.cjs')
 require('./desk-test.cjs')
 // In its own process: the long game checks below would hold up its network check until that times out.
 require('node:child_process').execFileSync(process.execPath,[require.resolve('./update-test.cjs')],{stdio:'inherit',timeout:60000})
@@ -905,7 +911,7 @@ office()(`{
  cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756});cv.style={}
  const click=v=>cv.onclick({preventDefault(){},clientX:v.x,clientY:v.y-22}),rest=()=>{for(let i=0;i<900&&me.path.length;i++)step(me,4);assert(!me.path.length)}
  const own=chairs.filter(v=>v.owner!==undefined),free=chairs.filter(v=>v.owner===undefined)
- assert.equal(chairs.length,27);assert.equal(own.length,6)
+ assert.equal(chairs.length,29);assert.equal(own.length,7)
  for(const a of [...team,pam]){a.chair=null;a.goal=-1}
  for(const v of chairs){
   floor=v.level;[me.x,me.y]=aisles[floor][floor?0:12];me.path=[];me.chair=null
@@ -1121,7 +1127,7 @@ office()(`{
  }
  onTask=task;art.Screens={}
  for(floor of [0,1])paintScreens()
- floor=0;assert.equal(computers.flat().filter(v=>v.owner!==undefined&&!v.meter).map(v=>v.owner).join(),'0,1,2,3,4,5')
+ floor=0;assert.equal(computers.flat().filter(v=>v.owner!==undefined&&!v.meter).map(v=>v.owner).join(),'0,1,2,6,3,4,5')
 }`)
 console.log('Passed: the TVs play their shows and the computers follow the work.')
 console.log('Passed: one cup per coffee visit, an empty pot brews again and every coffee level paints.')
@@ -1140,7 +1146,35 @@ office()(`{
  assert.deepEqual(pointAlong([[0,0],[10,0],[10,10]],.5),[10,0])
  c.fillRect=oldRect;c.fill=oldFill
 }`)
-console.log('Passed: Git, Library and Files room appliances animate cleanly over office art.')
+office()(`{
+ // DeepSeek has the old Files room: its own chair, tube, trophy spot and break spots on that floor.
+ const a=mate('DeepSeek'),i=team.indexOf(a),seat=aisles[0][life.desks[i]]
+ assert.equal(a.home,0);assert.equal(prizePos[0].length,agents.length);assert.equal(prizePos[1].length,guestNames.length)
+ assert.deepEqual(chairs.filter(v=>v.owner===i).map(v=>[v.x,v.y]),[seat])
+ for(const node of [life.desks[i],...life.idle[i]]){const p=closest(...aisles[0][node],0);assert(Math.hypot(p.x-aisles[0][node][0],p.y-aisles[0][node][1])<8)}
+ line={...line,status:'working',messages:[{id:1,from:'Zach',to:'DeepSeek',text:'Hi'}],queue:['DeepSeek'],current:'DeepSeek'}
+ assert(onTask(i));assert(!onTask(0))
+ for(let n=0;n<900;n++){t+=16;animateStaff(i,4)}
+ assert(a.seated);assert.deepEqual([a.x,a.y],seat)
+ line={...line,status:'idle',queue:[],current:'',messages:[]}
+ parcel=null;routeTube(stops.Zach,stops.DeepSeek);assert.deepEqual(parcel.points.at(-1),stops.DeepSeek)
+ parcel=null;routeTube(stops.DeepSeek,stops.Warehouse);assert.deepEqual(parcel.points.slice(0,3),[stops.DeepSeek,[887,34],[1319,250]]);parcel=null
+ // It can't change files, so nothing offers it work or a GitHub assignment.
+ role='boss';assert(!canWork('DeepSeek'));panel('DeepSeek');assert(!pop.innerHTML.includes('GitHub assignments'));assert(deskHint('DeepSeek').includes('DeepSeek-key.cmd'));assert.equal(deskHint('Claude'),'')
+ line.team=[...agents];assert(!deskHint('DeepSeek').includes('DeepSeek-key.cmd'))
+ // A tube to everyone only lands on its desk when it takes part.
+ for(const [who,count] of [[coders,0],[agents,1]]){S.mail=[];S.lineSeen=0;receiveLine({...line,seq:1,team:[...who],messages:[{id:1,from:'Zach',to:'Everyone',text:'Hello'}]});assert.equal(S.mail.filter(m=>m[0]==='DeepSeek').length,count)}
+ parcel=null;pendingTubes.length=0
+ // Its waiting tubes have no marker downstairs, because no guest desk is its own.
+ deliverTube('Zach','DeepSeek','Hi');floor=1;assert(signals().every(([,p])=>p));floor=0;assert(signals().some(([n])=>n==='DeepSeek'))
+ // The files are one folder in the workshop now, and Perplexity's desk says that nobody works there yet.
+ assert(!zones[0].some(([n])=>n==='Files'));assert(zones[1].some(([n])=>n==='Files'))
+ cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756});floor=1
+ assert.equal(locate({clientX:1306,clientY:455}).zone[0],'Files');panel('Files');assert(pop.innerHTML.includes('View milestones'));assert(pop.innerHTML.includes('Board'))
+ panel('Perplexity');assert(pop.innerHTML.includes('not connected yet'))
+}`)
+console.log('Passed: DeepSeek has a desk, a tube and no file access, and the files moved to the workshop.')
+console.log('Passed: Git and Library appliances animate cleanly over office art.')
 async function pamTest(){
  const run=office({protocol:'http:'})
  await new Promise(setImmediate)
@@ -1205,7 +1239,7 @@ office()(`{
   assert.equal(JSON.parse(localStorage.zq).shooting[jersey(a)].shots,1)
   endPractice()
  }
- assert.equal(Object.keys(S.shooting).length,10)
+ assert.equal(Object.keys(S.shooting).length,courtRoster().length)
  shooting(me).record.xp=13034431
  assert.equal(shooting(me).level,99)
  bookCourt(1);state.busy=true;draw(t+16);assert.equal(court,null)

@@ -1,10 +1,12 @@
 // Shared clock for the local service and standalone browser. No task or network access.
 const LivingOffice=(()=>{
  const interval=30000
- const names=['Codex','Gemini','Claude','Guest 1','Guest 2','Guest 3']
+ // The clock plans the first six. DeepSeek came later and only drifts between its own two spots.
+ const names=['Codex','Gemini','Claude','Guest 1','Guest 2','Guest 3','DeepSeek']
+ const home=i=>i<6?Math.floor(i/3):0
  // Cubicle seats, and the spots each one drifts between when there is nothing to do.
- const desks=[24,25,26,19,20,21]
- const idle=[[27,28],[29,30],[31,32],[22,23],[24,25],[26,27]]
+ const desks=[24,25,26,19,20,21,33]
+ const idle=[[27,28],[29,30],[31,32],[22,23],[24,25],[26,27],[34,35]]
  const actions={
   desk:['At the desk','One more pass.'],idle:['Stretching their legs','Nothing on my desk.'],coffee:['Coffee break','Is this pot from yesterday?'],
   reading:['Reading the docs','Found the missing page.'],practice:['Practicing tests','Trying a smaller example.'],
@@ -84,6 +86,6 @@ const LivingOffice=(()=>{
   }
   return true
  }
- return {names,desks,idle,actions,interval,create,advance}
+ return {names,home,desks,idle,actions,interval,create,advance}
 })()
 if(typeof module!=='undefined')module.exports=LivingOffice

@@ -49,6 +49,15 @@ const sources={
    if(m.command?.name==='usage')return geminiLimits(m.command.data)
   }
  },
+ // Pay per use, so there is money left instead of a plan. Asking is free.
+ DeepSeek:{
+  command:()=>[process.execPath,require.resolve('./deepseek.cjs'),'balance'],
+  open:[],
+  read(m){
+   if(m.error)throw Error(m.error)
+   if(m.balances)return m.balances.map(b=>({label:'Money left',money:b.total,currency:b.currency,resetsAt:null}))
+  }
+ },
  Codex:{
   command:codex=>[...codex,'app-server'],
   open:[{id:1,method:'initialize',params:{clientInfo:{name:'zachq',title:'ZachQ',version:'1'}}}],
