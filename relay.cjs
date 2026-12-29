@@ -38,7 +38,9 @@ async function probe(data,codex=['codex'],execute=invoke){
   cwd=await fs.mkdtemp(path.join(os.tmpdir(),'zq-check-'))
   const [bin,args]=command(name,prompt,codex)
   const answer=await execute(bin,args,cwd,name==='Codex'?prompt:'',{name})
-  return {answer:answer.trim().slice(0,200)}
+  const expected='ZQ-'+code+' RECEIVED '+{Gemini:';) Gemini',Claude:':) Claude',Codex:':] Codex'}[name]
+  if(typeof answer!=='string'||answer.trim()!==expected)return {error:'Unexpected relay reply.'}
+  return {answer:expected}
  }catch(e){
   const tool={Claude:'claude',Gemini:'agy',Codex:'codex'}[name]
   return {error:e.code==='ENOENT'?tool+' was not found on PATH. Use the manual option.':e.killed?'Timed out. Use the manual option.':/read-only file system/i.test(e.stderr||'')?'CLI state folder is read-only.':tool+' could not reply. Check local sign-in, model and quota.'}

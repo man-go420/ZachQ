@@ -206,7 +206,9 @@ function create({codex=['codex'],file=path.join(__dirname,'.zq-talk.json'),execu
    if(!text||text.length>maxText)throw Error('Enter a message of up to '+maxText+' characters.')
    if(d.to!=='Everyone'&&!names.includes(d.to))throw Error('Choose who to write to.')
    if(!limits.includes(d.limit))throw Error('Choose a reply limit.')
-   add(guests.includes(d.from)?d.from:'Zach',d.to,text)
+   const from=d.from===undefined?'Zach':d.from
+   if(from!=='Zach'&&!guests.includes(from))throw Error('Unknown tube sender.')
+   add(from,d.to,text)
    state.queue=d.to==='Everyone'?[...names]:[d.to]
    // The words stay in the tubes. The cost record only gets who it was for.
    state.task={id:randomUUID(),title:'Tube to '+(d.to==='Everyone'?'everyone':d.to)}
