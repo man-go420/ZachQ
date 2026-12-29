@@ -79,7 +79,7 @@ function officeAction(actor,kind,target,value){
  switch(kind){
  case 'award':if(![...agents,...guestNames].includes(target))throw Error('Unknown desk');office.prizes[target]=value;break
  case 'mail':office.mail.unshift([target,value]);break
- case 'milestone':office.wins.unshift(value);break
+ case 'milestone':office.wins.unshift(value);levelUp();break
  default:throw Error('Unknown action')
  }
  save()
@@ -108,7 +108,7 @@ function equip(name,i){
  officeAction(ownerId,'award',name,i<0?'':prizes[i]);pop.close()
  if(i>=0)reaction(team.find(a=>a.name===name),'trophy')
 }
-if(typeof Image!=='undefined')for(const key of ['office','warehouse','doors','awards',...crew,'ZachMoves','ZachBig','CatBlackBig','CatTabbyBig','ElevatorShaft','ElevatorCar','ElevatorGate','Stairwell',...crew.slice(1).map(n=>n+'Sit'),'CatBlack','CatTabby','CatTree','CoffeeMaker','Screens',...capsules]){
+if(typeof Image!=='undefined')for(const key of ['office','warehouse','doors','awards',...crew,'ZachMoves','ZachBreaks','ZachBig','CatBlackBig','CatTabbyBig','ElevatorShaft','ElevatorCar','ElevatorGate','Stairwell',...crew.slice(1).map(n=>n+'Sit'),'CatBlack','CatTabby','CatTree','CoffeeMaker','Screens',...capsules]){
  const img=new Image()
  img.onload=()=>{art[key]=img}
  img.src=window.zqImages?.[key]||'assets/'+key+'.webp'
@@ -126,14 +126,15 @@ function moveFrame({kind,at,left}){
 function lookOf(name){const own=name.replace(' ','');return name.startsWith('Guest ')&&!art[own]?'Guest':own}
 function sprite(actor,name,lift=0){
  const swing=actor.move&&art[name+'Moves']&&moveFrame(actor.move)
+ const idle=!swing&&breakPose(actor)
  const rising=t<actor.rise,sitting=(actor.seated||rising)&&art[name+'Sit']
- const sheet=swing?art[name+'Moves']:sitting||art[name]
+ const sheet=swing?art[name+'Moves']:idle?art.ZachBreaks:sitting||art[name]
  if(!sheet)return
  const moving=actor.path.length>0
- const chair=!swing&&seatedIn(actor)
+ const chair=!swing&&!idle&&seatedIn(actor)
  if(chair)return paintBehind(actor,sheet,0,chair.back?(chair.flip?2:3):(chair.flip?1:0),88,lift,seatedPose(chair))
- const row=swing?swing.row:sitting?0:moving&&actor.back?(actor.flip?2:3):(actor.flip?1:0)
- const col=swing?swing.col:sitting?(rising||t-actor.seated<250?0:1+Math.floor((t-actor.seated)/240)%3):moving?Math.floor((actor.distance||0)/13)%8:0
+ const row=swing?swing.row:idle?idle.row:sitting?0:moving&&actor.back?(actor.flip?2:3):(actor.flip?1:0)
+ const col=swing?swing.col:idle?idle.col:sitting?(rising||t-actor.seated<250?0:1+Math.floor((t-actor.seated)/240)%3):moving?Math.floor((actor.distance||0)/13)%8:0
  paintBehind(actor,sheet,col,row,88,lift)
 }
 // Everything is placed on a 1344 by 756 picture, but the canvas has one pixel for each pixel of the screen.
@@ -794,6 +795,7 @@ function tubesLeft(a){
 const stairs=[12,15]
 // Zach walks up to an assistant and does the move. The assistant waits, and reacts when it lands.
 function strike(n,kind,landed){
+ stopBreak()
  if(ride)endRide()
  const a=team.find(x=>x.name===n)
  const land=()=>{a.struck=t+350;a.held=t+500;landed()}
@@ -819,6 +821,78 @@ function finishMove(){
  // The hammer comes down on the way through. The others land when fully stretched.
  if(m.land&&t-m.at>=swings.indexOf(m.kind==='Bonk'?1:2)*beat){m.land();m.land=null}
  if(t-m.at>=swings.length*beat||me.path.length){m.land?.();me.move=null}
+}
+// Zach's own idle animations, written and drawn by Gemini. ZachBreaks has one row each for
+// the handheld, the foot tap, the level-up and putting the handheld away, facing down-right and then down-left.
+// A rest counts from the start, so an interrupted break does not come straight back.
+const breaks={tapWait:20000,tapRun:6000,tapRest:45000,gameWait:60000,gameRun:20000,gameRest:120000,put:720,levelRun:2500,levelHold:60000}
+let zachBreak=null,zachStill=0,zachSpot='',nextTap=0,nextGame=0,realWork=false,workCheck=0,cheer=null,sparks=null
+const cheered=new Set()
+function stopBreak(){zachBreak=sparks=null;zachStill=t}
+// Ask for the cheer. It starts once Zach is free, and one merge never gets two.
+function levelUp(merge){
+ if(merge&&cheered.has(merge))return
+ if(merge)cheered.add(merge)
+ cheer??={at:t}
+}
+const breakAllowed=()=>zachFree()&&!me.chair&&!me.move&&!me.chase&&court?.a!==me
+// Only real work counts, and the records are read once a second at most.
+function workUnderWay(){
+ if(t>=workCheck){workCheck=t+1000;realWork=workFacts().some(f=>['task','tube','wait'].includes(f.kind))}
+ return realWork
+}
+// An idle remark waits when a foot tap is about to start, or its own saying would never get a turn.
+function tapSoon(){
+ const due=Math.max(zachStill+breaks.tapWait,nextTap)-t
+ return !!art.ZachBreaks&&!zachBreak&&due>-1000&&due<=breaks.tapWait&&breakAllowed()&&workUnderWay()
+}
+function breakFrame(){
+ if(cheer&&t-cheer.at>breaks.levelHold)cheer=null
+ // Being anywhere else than a moment ago counts as moving, however it happened.
+ const spot=[floor,me.x,me.y].join()
+ if(!breakAllowed()||spot!==zachSpot){zachSpot=spot;return stopBreak()}
+ if(cheer){
+  cheer=null;zachBreak={kind:'level',at:t}
+  sparks={at:t,dots:Array.from({length:16},(_,i)=>({a:i*Math.PI/8+Math.random()*.25,v:34+Math.random()*38,color:[green,pink,ice,gold,white][i%5]}))}
+  if(hushed(floor)){say(me,dialogueLine(me,'levelUp'));me.nextLine=t+60000}
+  return
+ }
+ if(zachBreak){
+  const {kind,at}=zachBreak,run={tap:breaks.tapRun,game:breaks.gameRun+2*breaks.put,level:breaks.levelRun}[kind]
+  if(t-at<run)return
+  // Zach is still standing in the same place, so a foot tap does not push back the handheld.
+  zachBreak=sparks=null;nextTap=Math.max(nextTap,t+breaks.tapWait)
+  return
+ }
+ if(!art.ZachBreaks)return
+ const still=t-zachStill
+ if(still>=breaks.gameWait&&t>=nextGame){
+  zachBreak={kind:'game',at:t};nextGame=t+2*breaks.put+breaks.gameRun+breaks.gameRest
+ }else if(still>=breaks.tapWait&&t>=nextTap&&workUnderWay()){
+  zachBreak={kind:'tap',at:t};nextTap=t+breaks.tapRun+breaks.tapRest
+  if(t>=(me.nextLine??6000)&&hushed(floor)){say(me,dialogueLine(me,'waiting'));me.nextLine=t+60000}
+ }
+}
+function breakPose(actor){
+ if(actor!==me||!zachBreak||!art.ZachBreaks)return null
+ const {kind,at}=zachBreak,past=t-at,left=me.flip?4:0,loop=(row,ms,from=0)=>({row,col:(calm?0:Math.floor((past-from)/ms)%4)+left})
+ const putting=ms=>({row:3,col:Math.max(0,Math.min(3,Math.floor(ms/breaks.put*4)))+left})
+ if(kind==='tap')return loop(1,420)
+ if(kind==='level')return {row:2,col:Math.min(3,Math.floor(past/breaks.levelRun*4))+left}
+ // The same frames backwards take the handheld out.
+ if(past<breaks.put)return putting(breaks.put-1-past)
+ return past<breaks.put+breaks.gameRun?loop(0,360,breaks.put):putting(past-breaks.put-breaks.gameRun)
+}
+function paintSparks(){
+ if(!sparks)return
+ const p=Math.min(1,(t-sparks.at)/breaks.levelRun),x=me.x,y=me.y-88
+ c.save();c.globalAlpha=1-p**4
+ if(!calm)for(const {a,v,color} of sparks.dots)r(x+Math.cos(a)*v*p*1.6,y+Math.sin(a)*v*p*1.6-18*p,5,5,color)
+ // High enough to clear his speech bubble.
+ const high=y-(calm?62:52+14*p)
+ for(const [a,b] of [[-2,0],[2,0],[0,-2],[0,2]])text('Level up!',x+a,high+b,ink,22)
+ text('Level up!',x,high,gold,22)
+ c.restore()
 }
 function animateStaff(i,speed){
  if(team[i].held>t)return
@@ -1082,7 +1156,7 @@ function openFloor(x,y,n){return !['Stairs','Elevator'].includes(n)&&walkable(x,
 cv.onmousemove=e=>{if(ride){hover=null;return}const at=locate(e),cat=catAt(at.x,at.y);const seat=cat?null:chairAt(at.x,at.y);hover=cat||(seat&&(seat.owner===undefined||openFloor(at.x,at.y,at.zone?.[0]))?seat:null)||(openFloor(at.x,at.y,at.zone?.[0])?null:at.zone);cv.style.cursor=hover?'pointer':'crosshair'}
 cv.onmouseleave=()=>hover=null
 function hit(e,right){
- e.preventDefault();menu.hidden=true
+ e.preventDefault();menu.hidden=true;stopBreak()
  if(ride)return endRide()
  const {x:a,y:b,zone}=locate(e)
  if(!right)for(const [name,[x,y]] of signals()){
@@ -1600,10 +1674,12 @@ function draw(time){
  step(me,speed)
  rideFrame()
  finishMove()
+ breakFrame()
  // The ball lands just in front of the cat's paws.
  const here=cats.filter(a=>a.level===floor),yarn=here.filter(a=>a.toy).map(a=>({yarn:a.toy,x:a.toy.x+(a.flip?-16:16),y:a.toy.y+1})),props=floor===tree.level&&art.CatTree?[tree]:[],[,,[,low],[,high]]=ways.Elevator.ends[floor].view,gate={gate:true,y:(low+high)/2}
  for(const a of [...visible,...here,...yarn,...props,gate,me].sort((a,b)=>a.y-b.y))court?.a===a&&court.start?paintShot(a):a===me?paintRider(me,()=>sprite(me,'Zach')):a.gate?paintGate():a.yarn?paintYarn(a):a===tree?paintBehind(tree,art.CatTree,0,0,tree.size):cats.includes(a)?paintRider(a,paintCat):paintStaff(a)
  here.forEach(paintHearts)
+ paintSparks()
  if(parcel)drawTube()
  drawSignals()
  const placed=[];for(const a of visible)speech(a,placed)
@@ -2705,7 +2781,7 @@ async function bossAction(kind,number){
    if(kind==='back')field.value=''
   }
   // Nobody in the office calls it ready while the next GitHub check is still to come.
-  if(kind==='merge')pamBoard.pulls=pamBoard.pulls.filter(x=>x.number!==number)
+  if(kind==='merge'){levelUp(number);pamBoard.pulls=pamBoard.pulls.filter(x=>x.number!==number)}
   if(kind==='merge')tellTeam(p,'Zach merged pull request '+label+' into main. Start new work from the latest main.'+(body?'\n\nZach says: '+body:''))
   if(body&&(kind==='merge'||kind==='note')){
    try{await gitCall({action:'pull-comment',number,body:(kind==='merge'?'Merged from the office. ':'')+'Message from Zach:\n\n'+body})}
@@ -2905,7 +2981,7 @@ function zachReply(key){me.reply=key;me.replyAt=t}
 function zachFrame(){
  if(me.reply&&t-me.replyAt>5000)me.reply=''
  if(!zachFree()){me.until=0;return}
- if(t<(me.nextLine??6000)||!hushed(floor))return
+ if(t<(me.nextLine??6000)||!hushed(floor)||!me.reply&&tapSoon())return
  const tv=!floor&&tvs.some(b=>distance(b,me)<135)
  const text=me.reply?dialogueLine(me,me.reply):ambient(me,me.poured?'coffee':tv?'tv':'idle')
  me.reply=''

@@ -30,7 +30,7 @@ assert.deepEqual(Object.keys(catalogue.lines).sort(),[...names].sort())
 for(const [i,name] of names.entries()){
  const common='idle coffee late morning cats'
  const assistant='bonk slap elbow kick fired tube trophy quipBusy quipPull quipReady yell yellLate'
- const extra=name==='Zach'?'hit yelledAt arrive tv':'greetBoss '+(name==='Pam'?'phone checkin noted':
+ const extra=name==='Zach'?'hit yelledAt arrive tv waiting levelUp':'greetBoss '+(name==='Pam'?'phone checkin noted':
   assistant+' '+(i<3||name==='DeepSeek'?'reading practice gallery planning games':'hoops arcade build board'))
  const lines=catalogue.lines[name]
  assert.deepEqual(Object.keys(lines).sort(),(common+' '+extra).split(' ').sort(),name)
@@ -123,6 +123,56 @@ for(const script of catalogue.talks){
   t=124000;zachFrame();assert(me.until<=t)
   t+=1000;zachFrame();assert(me.until>t);assert(!Dialogue.lines.Zach.arrive.includes(me.line))
  }`)
+}
+// Zach's idle animations. Nobody else is on his floor, so only his own lines count.
+{
+ const setup=`
+ var fresh=(work=true)=>{
+  t+=1e6;for(const a of [...team,pam]){a.level=1;a.until=0}
+  talks.fill(null);court=null;ride=null;pop.open=false;menu.hidden=true;floor=0;workFacts=()=>work?[{kind:'task'}]:[{kind:'ready'}]
+  Object.assign(me,{x:460,y:485,path:[],chair:null,move:null,chase:null,flip:false,until:0,line:'',nextLine:0});art.ZachBreaks={}
+  cheer=null;nextTap=nextGame=workCheck=0;stopBreak();breakFrame()
+ }
+ var pass=ms=>{for(const end=t+ms;t<end;){t=Math.min(end,t+100);breakFrame()}},kind=()=>zachBreak?.kind,L=Dialogue.lines.Zach`
+ const run=code=>{const page=office();page(setup);page(code)}
+ run(`
+ fresh(false);pass(59000);assert(!kind())
+ // His idle remark leaves room for the saying that goes with the tap.
+ fresh();pass(5000);zachFrame();assert.equal(me.line,'');zachReply('hit');zachFrame();assert(L.hit.includes(me.line))
+ fresh(false);pass(5000);zachFrame();assert(me.line&&!L.waiting.includes(me.line))
+ fresh();pass(19900);assert(!kind());pass(200);assert.equal(kind(),'tap');assert(L.waiting.includes(me.line)&&me.nextLine>t+50000)
+ assert.equal(breakPose(me).row,1);assert.equal(breakPose(team[0]),null);me.flip=true;assert(breakPose(me).col>3)
+ pass(6000);assert(!kind());pass(30000);assert(!kind())
+ // The handheld still comes after a minute in one place, tap or no tap.
+ pass(4500);assert.equal(kind(),'game')
+ fresh(false);pass(60100);assert.equal(kind(),'game');assert.equal(me.line,'')
+ const from=zachBreak.at,at=ms=>{t=from+ms;const p=breakPose(me);return p.row+':'+p.col}
+ assert.equal([0,200,400,700].map(at).join(),'3:3,3:2,3:1,3:0');assert.equal(at(730),'0:0');assert.equal([20730,20950,21100,21400].map(at).join(),'3:0,3:1,3:2,3:3')
+ t=from+21400;pass(200);assert(!kind());pass(119000);assert(!kind());pass(2000);assert.equal(kind(),'game')`)
+ run(`
+ // Everything Zach does stops it at once, and it never starts meanwhile.
+ const ends={walk:()=>me.path=[[1,1]],moved:()=>me.x++,floor:()=>floor=1,chair:()=>me.chair={},move:()=>me.move={},chase:()=>me.chase={},ride:()=>ride={},dialog:()=>pop.open=true,menu:()=>menu.hidden=false,hoops:()=>court={a:me}}
+ for(const [name,stop] of Object.entries(ends)){
+  for(const ms of [20100,60100]){fresh(ms<60000);pass(ms);assert(kind(),name);stop();breakFrame();assert(!kind()&&!sparks,name)}
+  fresh();levelUp();breakFrame();assert(kind()==='level'&&sparks);stop();breakFrame();assert(!kind()&&!sparks,name)
+  if(!['moved','floor'].includes(name)){fresh();stop();pass(70000);assert(!kind(),name)}
+ }
+ fresh();pass(20100);walk=()=>{};strike('Claude','Kick',()=>{});assert(!kind());me.chase=null
+ cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756});fresh();pass(20100);hit({preventDefault(){},clientX:460,clientY:485},false);assert(!kind())`)
+ run(`
+ // One cheer per merge, after the dialog closes, for up to a minute.
+ fresh();pop.open=true;levelUp(7);pass(30000);assert(!kind());pop.open=false;breakFrame();assert.equal(kind(),'level')
+ assert(L.levelUp.includes(me.line));assert.equal(breakPose(me).row,2);paintSparks();pass(2600);assert(!kind()&&!sparks)
+ levelUp(7);breakFrame();assert(!kind());levelUp(8);breakFrame();assert.equal(kind(),'level')
+ fresh();pop.open=true;levelUp(9);pass(61000);pop.open=false;breakFrame();assert(!kind()&&!cheer)
+ fresh();officeAction(ownerId,'milestone',null,'Real one');breakFrame();assert.equal(kind(),'level')
+ fresh();officeAction(ownerId,'mail','Claude','Hello');breakFrame();assert(!kind())
+ // He never talks over anyone.
+ for(const start of [()=>levelUp(),()=>pass(20100)]){fresh();team[0].level=0;say(team[0],'Busy',99999);start();breakFrame();assert(kind()&&me.line==='')}
+ fresh();me.nextLine=t+90000;pass(20100);assert(kind()==='tap'&&me.line==='')
+ // Without the sheet Zach stands as before, and a cheer is only sparks and words.
+ fresh();delete art.ZachBreaks;pass(70000);assert(!kind());levelUp();breakFrame();assert(sparks);assert.equal(breakPose(me),null);workFacts=()=>[];draw(t+16);assert(sparks)`)
+ console.log("Passed: Zach's foot tap, handheld and level-up start, stop and rest as they should.")
 }
 // Run the real bundler with an in-memory output, then execute its embedded scripts.
 {
