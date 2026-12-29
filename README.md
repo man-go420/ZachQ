@@ -37,6 +37,19 @@ Click the computer on the big desk in the boss's glass office, or open **Zach** 
 
 Merges and messages also send an office tube to Claude and to the assistant who owns the branch. Codex tubes can be reviewed and sent to Codex from its desk. Claude and Gemini tubes are copied by hand. No AI starts on its own. After a merge, close the office window and open `Start.cmd` again to get the new version.
 
+## See usage and costs
+
+On Zach's computer, choose **Usage and costs**. It is also under **Zach**.
+
+- **Left on each plan** shows the same numbers as the right-click menu. They are checked when you open the page or press **Refresh**, never on a timer, and no prompt is sent.
+- **What each AI used** adds up runs, tokens and dollars for today, 7 days, 30 days or all time. **Charged** is real money for an AI that you pay per use. **Estimate** is what the same tokens would cost at list prices. Claude, Gemini and Codex run on your plans, so theirs is not a bill. The two are never added together.
+- **What each task cost** lists tubes, work, Pam's answers and Codex tasks. Open one to see each run with its model, tokens, time and outcome. A tube that several assistants answered is one task.
+- Only work started in this office is counted. Assignments in their own window, the relay test and the assistants' own apps are not, although they use the same plans.
+- **Not reported** means that the number is missing, not that it was free. Claude reports its own estimate. Gemini and Codex do not say which model they used, so pick one with **Kick** to get an estimate. A run you stopped, and a Codex task that continues an earlier one, have no numbers.
+- The record is `.zq-costs.json` in this folder. It holds task titles, models, numbers and times, but no messages, answers or keys, and it never goes to GitHub. The newest 1,000 runs are listed, and daily totals are kept for good.
+
+List prices are in `costs.cjs` with the date they were checked. To add an assistant, call `record` with its name and tokens and add a price row, or pass the charge if its provider reports one.
+
 ## Take the elevator or the stairs
 
 Click the elevator or the stairs on either floor. Zach walks in and a cutaway of the building shows the trip to the other floor. Click anywhere to skip it. The floor button at the top still changes floor at once, and so do the elevator and stairs when the computer is set to show fewer animations.

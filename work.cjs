@@ -3,6 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),{promisify}=require('node:util')
 const {spawn,execFile}=require('node:child_process')
 const {pickArgs}=require('./relay.cjs'),{reason,endProcess}=require('./talk.cjs'),team=require('./team.cjs')
+const {randomUUID}=require('node:crypto'),{readReply,codexUsed}=require('./costs.cjs')
 const names=['Claude','Gemini','Codex'],signs={Claude:':) Claude',Gemini:';) Gemini',Codex:':] Codex'}
 const maxText=3500,maxAnswer=3000,maxKept=20,maxWait=30*60000
 const clean=s=>s.replace(/\r\n?/g,'\n').replace(/[\0-\x08\x0b-\x1f\x7f]/g,'').trim()
@@ -17,8 +18,8 @@ function privateFile(file){
 function command(name,text,codex,pick={}){
  const own=name==='Gemini'&&!pick.model&&process.env.ZACHQ_GEMINI_MODEL
  const picked=[...(own?['--model',own]:[]),...pickArgs(name,pick)]
- if(name==='Claude')return ['claude',['-p','--no-session-persistence','--restricted','--strict-mcp-config','--permission-mode','acceptEdits','--tools','Read,Edit,Write,Glob,Grep',...picked,'--output-format','text',text]]
- if(name==='Gemini')return ['agy',['--sandbox','--mode','accept-edits',...picked,'-p',text]]
+ if(name==='Claude')return ['claude',['-p','--no-session-persistence','--restricted','--strict-mcp-config','--permission-mode','acceptEdits','--tools','Read,Edit,Write,Glob,Grep',...picked,'--output-format','json',text]]
+ if(name==='Gemini')return ['agy',['--sandbox','--mode','accept-edits','--output-format','json',...picked,'-p',text]]
  return [codex[0],[...codex.slice(1),'exec','--ephemeral','--skip-git-repo-check','--sandbox','workspace-write',...picked,'--json','-']]
 }
 function prompt(name,id,text){
@@ -30,18 +31,20 @@ If you cannot do it, for example because it needs artwork you cannot make, chang
 End with a message to Zach in plain words, under 200 words: what you changed, and what you could not check. Never claim a test you did not run.
 Zach's request: ${JSON.stringify(text)}`
 }
+const refused=/["']?command["']? permission.*(?:auto-denied|refused|cannot prompt)/i
 // Collects the final message. Long jobs print a lot, so only the end is kept.
-function launch(bin,args,cwd,input,{started,empty}){
+function launch(bin,args,cwd,input,{started,empty,name,used}){
  return new Promise((ok,fail)=>{
   const child=spawn(bin,args,{cwd,shell:false,windowsHide:true,detached:process.platform!=='win32'})
   let out='',err='',last='',buffer=''
   const line=l=>{try{
    const e=JSON.parse(l)
    if(e.type==='item.completed'&&e.item?.type==='agent_message')last=e.item.text
+   if(e.type==='turn.completed')used?.(codexUsed(e.usage))
    if(e.type==='turn.failed'||e.type==='error')err+=e.error?.message||e.message||''
   }catch{}}
   child.stdout.setEncoding('utf8').on('data',s=>{
-   if(!input)return out=(out+s).slice(-200000)
+   if(!input)return out=(out+s).slice(-5000000)
    const lines=(buffer+s).split('\n');buffer=lines.pop();lines.forEach(line)
   })
   child.stderr.setEncoding('utf8').on('data',s=>err=(err+s).slice(-4000))
@@ -51,15 +54,19 @@ function launch(bin,args,cwd,input,{started,empty}){
   child.on('close',(code,signal)=>{
    if(error)return fail(error)
    line(buffer)
-   if(code!==0||signal)return fail(Object.assign(Error('Stopped'),{code,signal,stderr:err,stdout:out.slice(-4000)}))
-   const answer=input&&typeof last==='string'?last:out
-   if(!clean(answer))empty?.(err)
+   const reply=!input&&['Claude','Gemini'].includes(name)?readReply(name,out):null
+   if(reply)used?.(reply.used)
+   // Only the error itself, because the rest of the JSON has words like model and usage in it.
+   if(code!==0||signal)return fail(Object.assign(Error('Stopped'),{code,signal,stderr:err,stdout:(reply?reply.error||reply.answer:out).slice(-4000)}))
+   if(reply?.error&&!refused.test(reply.error))return fail(Object.assign(Error('Failed'),{code,stderr:err,stdout:reply.error}))
+   const answer=reply?reply.answer:input&&typeof last==='string'?last:out
+   if(!clean(answer))empty?.(err+(reply?.error?'\n'+reply.error:''))
    ok(answer)
   })
   started(child)
  })
 }
-function create({codex=['codex'],pick=()=>({}),file=path.join(__dirname,'.zq-work.json'),exec=promisify(execFile),execute=launch,wait=maxWait,stop=endProcess}={}){
+function create({codex=['codex'],pick=()=>({}),file=path.join(__dirname,'.zq-work.json'),exec=promisify(execFile),execute=launch,wait=maxWait,stop=endProcess,record=()=>{}}={}){
  let state={seq:0,jobs:[],events:[]},turn=Promise.resolve()
  const live=new Map()
  try{
@@ -122,7 +129,7 @@ function create({codex=['codex'],pick=()=>({}),file=path.join(__dirname,'.zq-wor
  }
  async function run(job,text){
   const mine={child:null};live.set(job,mine)
-  let timer
+  let timer,used=null,launched=0,ms=0
   const left=()=>job.dir&&fs.existsSync(job.dir)?' Its files are still in '+job.dir+'.':''
   try{
    const issue=await team.github({action:'create',agent:job.name.toLowerCase(),title:job.title,body:text+'\n\n_Started by Zach from an office tube._'},exec)
@@ -138,9 +145,10 @@ function create({codex=['codex'],pick=()=>({}),file=path.join(__dirname,'.zq-wor
    phase(job,'working')
    const words=prompt(job.name,job.id,text),[bin,args]=command(job.name,words,codex,job.pick)
    let answer,why=''
+   launched=Date.now()
    try{
-    answer=clean(await execute(bin,args,job.dir,job.name==='Codex'?words:'',{empty(stderr){
-     if(/["']?command["']? permission.*(?:auto-denied|refused|cannot prompt)/i.test(stderr))
+    answer=clean(await execute(bin,args,job.dir,job.name==='Codex'?words:'',{name:job.name,used(u){used=u||used},empty(stderr){
+     if(refused.test(stderr))
       why='I tried to run a terminal command, but it was refused because nobody could approve it here.'
      else if(stderr.trim())why=reason(job.name,{stderr})
     },started(c){
@@ -148,8 +156,9 @@ function create({codex=['codex'],pick=()=>({}),file=path.join(__dirname,'.zq-wor
      timer=setTimeout(()=>cancel(job,mine,'timeout'),wait)
     }})).slice(0,maxAnswer)
    }catch(e){
+    if(e.code==='ENOENT')launched=0
     if(!mine.cancel)throw Error(reason(job.name,e))
-   }finally{clearTimeout(timer);mine.child=null}
+   }finally{ms=Date.now()-launched;clearTimeout(timer);mine.child=null}
    if(mine.cancel)return
    const summary=answer||'No summary came back.'+(why?' '+why:'')
    const files=await alone(()=>publish(job,summary,mine))
@@ -165,6 +174,9 @@ function create({codex=['codex'],pick=()=>({}),file=path.join(__dirname,'.zq-wor
    tell(job,'I could not finish'+(job.id?' issue #'+job.id:' this')+'. '+(known||'A GitHub or Git step failed. Check that GitHub is signed in and reachable.')+left())
   }finally{
    live.delete(job)
+   if(launched)record({name:job.name,kind:'work',task:randomUUID(),title:job.title,issue:job.id,used,at:launched,ms,
+    model:job.pick?.model||(job.name==='Gemini'&&process.env.ZACHQ_GEMINI_MODEL)||'',
+    outcome:mine.cancel==='timeout'?'timeout':mine.cancel?'stopped':job.phase==='done'?'done':'failed'})
    if(mine.cancel){
     clearTimeout(mine.deadline)
     const timeout=mine.cancel==='timeout'

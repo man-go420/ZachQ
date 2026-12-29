@@ -29,6 +29,11 @@ dialog a{color:#65eded} #assignment{width:100%}details{margin:12px 0}summary{cur
 .monitor button:hover:not(:disabled),.monitor .go{background:#a4f7ae;color:#04110a}.monitor .go:hover:not(:disabled){background:#e2ffe5}
 .monitor .ok{color:#6dff8d}.monitor .bad{color:#ff9d8f}.monitor .wait,#bossNote{color:#ffd27a}
 #bossNote:not(:empty){margin:10px 0}
+.monitor [hidden]{display:none}.monitor .tabs{margin-bottom:12px}.monitor .tabs [aria-pressed=true]{background:#a4f7ae;color:#04110a}
+.monitor h3{color:#c9ffd0;margin:18px 0 8px}.monitor .split h3{margin-right:auto}.monitor select{background:#04110a;color:#a4f7ae;border:1px solid #3c9a56;border-radius:0;padding:6px}
+.monitor .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:18px}.monitor .plans p{display:flex;justify-content:space-between;gap:8px;margin:8px 0 4px}.monitor .plans small{display:block}.monitor .progress{background:#12331f}
+.monitor .wide{overflow-x:auto;overflow-wrap:normal}.monitor table{width:100%;border-collapse:collapse}.monitor th,.monitor td{padding:7px 8px;text-align:right;vertical-align:top;border-bottom:1px dashed #2f7d45}.monitor th:first-child{text-align:left;color:#d8ffdc}
+.monitor .task{margin:0;padding:9px 0;border-top:1px dashed #2f7d45}.monitor .task summary span+span{float:right;margin-left:12px;color:#d8ffdc}.monitor .task ul{margin:8px 0;padding-left:20px}.monitor .task li{margin:6px 0}
 .monitor .prompt::after{content:"█";margin-left:4px;color:#6dff8d}
 @media(prefers-reduced-motion:no-preference){.monitor .prompt::after{animation:blink 1.1s steps(1) infinite}@keyframes blink{50%{opacity:0}}}
 #bossAsk{position:absolute;inset:0;z-index:1;display:flex;padding:20px;background:#020a06e6;overflow:auto}#bossAsk[hidden]{display:none}
@@ -2550,13 +2555,82 @@ let bossPulls=[],bossBusy=false,pullRequestId=0
 function bossDesk(){
  return `<div class="case"><div class="glass"><div class="screen" id="bossScreen">
  <nav class="bar"><h2>${bossPC}</h2><button aria-label="Close" onclick="pop.close()">×</button></nav>
- <nav><button onclick="readPulls()">Refresh</button><a href="${gitHubURL}/pulls" target="_blank" rel="noopener">Open on GitHub ↗</a></nav>
+ <nav class="tabs"><button id="pullsTab" aria-pressed="true" onclick="bossTab('pulls')">Pull requests</button><button id="costsTab" aria-pressed="false" onclick="bossTab('costs')">Usage and costs</button></nav>
+ <div id="pullsPage"><nav><button onclick="readPulls()">Refresh</button><a href="${gitHubURL}/pulls" target="_blank" rel="noopener">Open on GitHub ↗</a></nav>
  <div id="bossNote" role="status"></div><div id="pulls" aria-live="polite"></div>
- <p class="prompt"><small>${hosted?'Merges go straight into main as your signed-in GitHub user. Nothing merges without your click.':'Offline preview · use Start.cmd to see and merge real pull requests.'}</small></p>
+ <p class="prompt"><small>${hosted?'Merges go straight into main as your signed-in GitHub user. Nothing merges without your click.':'Offline preview · use Start.cmd to see and merge real pull requests.'}</small></p></div>
+ <div id="costsPage" hidden></div>
  <div id="error"></div></div>
  <div id="bossAsk" role="alertdialog" aria-label="Confirm" aria-describedby="bossAskText" hidden><div><pre id="bossAskText"></pre>
  <nav><button id="bossNo" onclick="answerBoss(false)">Cancel</button><button class="go end" id="bossYes" onclick="answerBoss(true)">Yes</button></nav></div></div></div>
  <div class="chin"><span>ZachQ 3000</span><i></i></div></div><div class="stand"></div>`
+}
+// Usage and costs. Everything here comes from the record this computer keeps, and nothing is sent to an assistant.
+const periods={today:'Today',week:'7 days',month:'30 days',all:'All time'}
+const costSorts={newest:'Newest first',estimate:'Highest estimate',charged:'Highest charge',tokens:'Most tokens'}
+const outcomeNames={done:'Finished',failed:'Failed',stopped:'Stopped by you',timeout:'Ran out of time'}
+let bossCosts=null,costView={period:'week',who:'',sort:'newest',show:20},costRequest=0
+function bossTab(name){
+ for(const x of ['pulls','costs']){$('#'+x+'Page').hidden=x!==name;$('#'+x+'Tab').setAttribute('aria-pressed',String(x===name))}
+ if(name==='costs')readCosts()
+}
+const dollars=n=>n>0&&n<.01?'under $0.01':'$'+n.toFixed(2)
+const runTokens=r=>r.tokens?Object.values(r.tokens).reduce((a,b)=>a+b,0):r.total
+const howLong=ms=>ms<60000?Math.max(1,Math.round(ms/1000))+' s':Math.round(ms/60000)+' min'
+// A task can take several runs, such as a tube that three assistants answered.
+function costTasks(runs){
+ const tasks=new Map()
+ runs.forEach((r,i)=>{
+  const key=r.task||'run'+i,t=tasks.get(key)||{key,runs:[],at:r.at,title:r.title,issue:r.issue,tokens:0,estimate:0,charged:0,unknown:0}
+  t.runs.push(r);t.at=Math.max(t.at,r.at);t.tokens+=runTokens(r)
+  if(r.basis==='unknown')t.unknown++
+  else t[r.basis==='estimate'?'estimate':'charged']+=r.usd
+  tasks.set(key,t)
+ })
+ return [...tasks.values()]
+}
+// Estimates and real charges stay apart, and a missing number never reads as free.
+function costText(t,runs){
+ const known=runs-t.unknown,estimates=t.runs?t.runs.some(r=>r.basis==='estimate'):t.estimate>0,charges=t.runs?t.runs.some(r=>['billed','calculated'].includes(r.basis)):t.charged>0
+ return [charges&&dollars(t.charged)+' charged',estimates&&dollars(t.estimate)+' estimate',t.unknown&&(known?t.unknown+' not reported':'Not reported')].filter(Boolean).join(' · ')
+}
+function runView(r){
+ const cost=r.basis==='unknown'?'Cost not reported':dollars(r.usd)+({estimate:' estimate',billed:' charged',calculated:' charged, worked out from its prices'}[r.basis])
+ const t=r.tokens,detail=t?`${t.input.toLocaleString()} new, ${(t.cached+t.write).toLocaleString()} cached, ${t.output.toLocaleString()} written`:r.total?r.total.toLocaleString()+' in all':'Tokens not reported'
+ return `<li><b>${esc(r.name)}</b> · ${esc(r.model||'Model not reported')} · ${cost}<br><small>${esc(clock(r.at))} · ${howLong(r.ms)} · ${outcomeNames[r.outcome]||''} · Tokens: ${detail}</small></li>`
+}
+function taskView(t){
+ const who=[...new Set(t.runs.map(r=>r.name))].join(', ')
+ return `<details class="task"><summary><span>${esc(t.title||'Task')}${t.issue?' · #'+t.issue:''}</span><span>${costText(t,t.runs.length)}</span></summary>
+ <small>${esc(who)} · ${esc(clock(t.at))} · ${t.tokens?t.tokens.toLocaleString()+' tokens':'Tokens not reported'}</small><ul>${[...t.runs].reverse().map(runView).join('')}</ul></details>`
+}
+function costsView(){
+ const {runs,totals,pricesChecked,warning}=bossCosts,{period,who,sort,show}=costView
+ const people=[...new Set(runs.map(r=>r.name))].sort()
+ const tasks=costTasks(who?runs.filter(r=>r.name===who):runs).sort((a,b)=>sort==='newest'?b.at-a.at:b[sort]-a[sort]||b.at-a.at)
+ const pick=(key,label,options)=>`<label>${label} <select onchange="setCosts('${key}',this.value)">${options.map(([v,l])=>`<option value="${esc(v)}" ${costView[key]===v?'selected':''}>${esc(l)}</option>`).join('')}</select></label>`
+ return `${warning?`<p class="wait" role="status">${esc(warning)}</p>`:''}
+ <nav class="split"><h3>What each AI used</h3>${pick('period','Show',Object.entries(periods))}</nav>
+ ${totals[period].length?`<div class="wide"><table><tr><th>AI</th><th>Runs</th><th>Tokens</th><th>Charged</th><th>Estimate</th></tr>${totals[period].map(t=>`<tr><th>${esc(t.name)}</th><td>${t.runs.toLocaleString()}</td><td>${t.tokens?t.tokens.toLocaleString():'–'}</td><td>${t.charged?dollars(t.charged):'–'}</td><td>${t.estimate?dollars(t.estimate):'–'}${t.unknown?`<br><small>no cost known for ${t.unknown} ${t.unknown===1?'run':'runs'}</small>`:''}</td></tr>`).join('')}</table></div>`:'<p>Nothing recorded in this period.</p>'}
+ <p><small><b>Charged</b> is real money, for AIs that you pay per use. <b>Estimate</b> is what the same tokens would cost at list prices. Your plan already covers it, so it is not a bill.</small></p>
+ <nav class="split"><h3>What each task cost</h3>${people.length>1?pick('who','AI',[['','Everyone'],...people.map(n=>[n,n])]):''}${tasks.length>1?pick('sort','Order',Object.entries(costSorts)):''}</nav>
+ ${tasks.slice(0,show).map(taskView).join('')||'<p>No tasks yet. Send a tube, start work or ask Pam a question, and it shows up here.</p>'}
+ ${tasks.length>show?`<button onclick="setCosts('show',${show+20})">Show more</button>`:''}
+ <p><small>Only work started in this office is counted: tubes, Start work, Pam’s answers and the Codex terminal here. Assignments in their own window, the relay test and the Claude, Gemini and ChatGPT apps are not in these numbers, but they do use your plans. Gemini and Codex do not say which model they used, so pick one with Kick to get an estimate. List prices checked ${esc(pricesChecked)}.</small></p>`
+}
+function setCosts(key,value){
+ costView[key]=value
+ if(key!=='show')costView.show=20
+ const el=$('#costList')
+ if(el&&bossCosts)el.innerHTML=costsView()
+}
+// Checking a plan starts each assistant's own command, so it happens when this page opens or on Refresh only.
+async function readCosts(again=false){
+ const el=$('#costsPage'),request=++costRequest,live=()=>el===$('#costsPage')&&request===costRequest
+ if(!hosted){el.innerHTML='<p>Offline preview · use Start.cmd to see real usage and costs.</p>';return}
+ el.innerHTML=`<nav><button onclick="readCosts(true)">Refresh</button></nav><h3>Left on each plan</h3><div class="plans">${agents.map(n=>`<section><b>${n}</b><div id="plan${n}">Checking…</div></section>`).join('')}</div><div id="costList">Reading the record…</div>`
+ await Promise.all([deskCall('costs',{}).then(v=>{if(live()){bossCosts=v;$('#costList').innerHTML=costsView()}},()=>{if(live())$('#costList').textContent='The record could not be read. Check that the office server is running.'}),
+  ...agents.map(n=>deskCall('usage',{name:n,again}).then(usageView,()=>'Usage unavailable. Check that the office server is running.').then(h=>{if(live())$('#plan'+n).innerHTML=h}))])
 }
 // The question appears on the monitor. Closing the screen or opening another one counts as no.
 let bossAnswer=null,bossFocus=null
@@ -2960,7 +3034,7 @@ else if(n==='Board'||n==='Meeting')h=board()
 else if(n==='Assignment')h=`<label>Project <select id="project">${projectOptions(false)}</select></label><input id="other" maxlength=80 placeholder="Or enter a new project"><input id="title" maxlength=100 placeholder="Short title"><textarea id="briefText" rows=6 maxlength=5700 placeholder="What should the agent do?"></textarea><label><input type="checkbox" id="urgent"> High priority</label><button class="go" onclick="addJob()">Queue assignment</button>`
 else if(n==='Task')h='<input type=hidden id=taskId value="'+esc(target)+'">'+jobView(target)
 else if(n==='Codex')h=(staged?'<p>Assignment · '+esc(jobs.find(j=>j.id===staged).title)+'</p>':'')+'<div id="connection"></div><pre id="stream"></pre><label>Windows project folder<input id="dir" placeholder="C:\\Projects\\ScapeZ" value="'+esc(S.dir)+'"></label><textarea id="ask" rows="4" placeholder="Give Codex a task or follow up…" oninput="draft=this.value">'+esc(draft)+'</textarea><label>Effort on next turn <select id="eff">'+options(['low','medium','high','xhigh','max'],S.effort)+'</select></label><input id="model" placeholder="Optional CLI model ID · blank uses default" value="'+esc(S.model)+'"><label><input type=checkbox id="write"> Allow project edits this turn</label><label><input type=checkbox id="fresh"> Start fresh (automatic on permission changes)</label><nav><button class="go" id="run" onclick="send()">Send to Codex</button><button id="fire" onclick="localTask(\'stop\')">Fire · stop task</button></nav><small>Uses local CLI access and usage. Stopping keeps edits already made.</small>'
-else if(n==='Zach')h=`<p>Zach Salinas · Studio boss</p>${btn(bossPC,'Merge pull requests')}${btn('Codex','Use terminal')}<button onclick="openTube('Zach')">Office tube</button>${btn('Projects','Milestones')}`
+else if(n==='Zach')h=`<p>Zach Salinas · Studio boss</p>${btn(bossPC,'Merge pull requests')}<button onclick="panel(bossPC);bossTab('costs')">Usage and costs</button>${btn('Codex','Use terminal')}<button onclick="openTube('Zach')">Office tube</button>${btn('Projects','Milestones')}`
 else if(n==='Award')h=awards(target)
 else if(n==='Elbow'||n==='Kick')h=pickView(target)
 else if(n.startsWith('Guest '))h='<p>Contractor station · review shared work or prepare a dispatch.</p>'+btn('Whiteboard')+btn('Warehouse')+btn('Mail','Tubes')
