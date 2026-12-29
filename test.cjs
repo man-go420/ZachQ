@@ -565,6 +565,8 @@ var askReal=askBoss;askBoss=async text=>{asked.push(text);return answer}
 gitCall=async d=>{sent.push(d);if(d.action==='pulls')return {pulls:[pull]};if(d.action==='pull-comment'&&failNote)throw Error('x');return reply}
 assert(!pullCard(pull).includes('<img>')&&!pullCard(pull).includes('<b>no'))
 assert(!pullCard(pull).includes('disabled'));assert(pullCard({...pull,blocked:'Tests failed.'}).includes('disabled'))
+assert(pullCard(pull).includes('Claude asked for changes'))
+assert(pullCard({...pull,blocked:'Expected guest/sam/<topic> for the folder guests/sam/.'}).includes('guests/sam/'))
 for(const m of pullCard({...pull,draft:true}).matchAll(/onclick="([^"]+)"/g))new Function(m[1])
 `)
 ;(async()=>{
