@@ -2,11 +2,7 @@ const http=require('http'),fs=require('fs'),path=require('path'),{spawn,execFile
 let runId='',offset=0
 let exe='codex',prefix=[],version='',job,log=[],status='Idle',thread='',last='',project='',url='http://127.0.0.1:47823'
 try{
-if(win){
-let files=execFileSync('where.exe',['codex'],{encoding:'utf8'}).trim().split(/\r?\n/)
-exe=files.find(x=>/\.exe$/i.test(x))
-if(!exe){let shim=files.find(x=>/\.cmd$/i.test(x));prefix=[path.join(path.dirname(shim),'node_modules/@openai/codex/bin/codex.js')];exe=process.execPath}
-}
+if(win)[exe,prefix]=require('./tools.cjs').resolve('codex')
 version=execFileSync(exe,[...prefix,'--version'],{encoding:'utf8'}).trim()
 }catch{console.log('Codex CLI unavailable. Office only.')}
 const talk=require('./talk.cjs').create({codex:[exe,...prefix]})
@@ -31,7 +27,8 @@ updateClock()
 setInterval(updateClock,1000).unref()
 function note(s){if(s){log.push(String(s).slice(-5000));if(log.length>70){log.shift();offset=Math.max(0,offset-1)}}}
 function task(d){
-if(job||!version||!d.prompt?.trim())throw Error('Check connection, prompt and active job.')
+if(!version)throw Error(require("./tools.cjs").missing("codex"))
+if(job||!d.prompt?.trim())throw Error('Check connection, prompt and active job.')
 const dir=fs.realpathSync(d.dir)
 if(!path.isAbsolute(d.dir)||!fs.statSync(dir).isDirectory()||dir===path.parse(dir).root)throw Error('Select a project subfolder.')
 if(d.model&&!/^[\w.-]+$/.test(d.model))throw Error('Invalid model ID')

@@ -65,7 +65,7 @@ function ask(name,{command,open,read},codex,wait=45000,subject='its usage'){
  const [bin,...args]=command(codex)
  const cwd=fs.mkdtempSync(path.join(os.tmpdir(),'zq-usage-'))
  return new Promise((ok,fail)=>{
-  const child=spawn(bin,args,{cwd,shell:false,windowsHide:true})
+  const child=spawn(...require('./tools.cjs').resolve(bin,args),{cwd,shell:false,windowsHide:true})
   let buf='',over=false
   const finish=(e,value)=>{
    if(over)return

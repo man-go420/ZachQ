@@ -36,7 +36,7 @@ function check(d){
 }
 function reason(e,timedOut){
  const said=String(e.stderr||'')+String(e.stdout||'')
- if(e.code==='ENOENT')return 'The claude command is not installed on this computer.'
+ if(e.code==='ENOENT')return require('./tools.cjs').missing('claude')
  if(timedOut)return 'Claude took too long to answer. Try again.'
  if(/usage limit|quota|rate limit/i.test(said))return 'Claude is out of usage for now. The status above still works.'
  if(/log(ged)?[ -]?in|unauthori[sz]ed|authenticat/i.test(said))return 'Sign in by running claude in a terminal, then try again.'

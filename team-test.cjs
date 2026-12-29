@@ -32,3 +32,26 @@ async function check(){
  console.log('Passed: issue posts, thread history, adapter choices, input validation and branch paths.')
 }
 check().catch(e=>{console.error(e);process.exitCode=1})
+
+{
+ const fs=require('node:fs'),path=require('node:path'),{resolve}=require('./tools.cjs')
+ const root=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'zq lookup '))
+ const touch=name=>{const f=path.join(root,name);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,'');return f}
+ const args=['a & b | "hello" %PATH%'],lookup=b=>resolve(b,args,'win32',{PATH:root,LOCALAPPDATA:root})
+ try{
+  assert.throws(()=>lookup('agy'),/install Google Antigravity/)
+  assert.deepEqual(lookup('/custom/provider'),['/custom/provider',args])
+  for(const [name,entry] of [['codex','@openai/codex/bin/codex.js'],['claude','@anthropic-ai/claude-code/cli.js']]){
+   touch(name+'.cmd')
+   assert.throws(()=>lookup(name),/not installed/)
+   const js=touch('node_modules/'+entry)
+   assert.deepEqual(lookup(name),[process.execPath,[js,...args]])
+   const exe=touch(name+'.exe')
+   assert.deepEqual(lookup(name),[exe,args])
+  }
+  const agy=touch('agy.exe')
+  assert.deepEqual(lookup('agy'),[agy,args])
+  const pkg=touch('Microsoft/WinGet/Packages/OpenAI.Codex_example/codex.exe')
+  assert.deepEqual(lookup('codex'),[pkg,args])
+ }finally{fs.rmSync(root,{recursive:true,force:true})}
+}

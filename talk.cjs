@@ -44,7 +44,7 @@ function address(name,answer,allowGuests){
 }
 function reason(name,e){
  const said=String(e.stderr||'')+String(e.stdout||''),tool=tools[name]
- if(e.code==='ENOENT')return `The ${tool} command is not installed on this computer.`
+ if(e.code==='ENOENT')return require('./tools.cjs').missing(tool)
  if(e.timedOut)return 'It took too long to answer.'
  if(/usage limit|quota|rate limit|resource.?exhausted/i.test(said))return 'It is out of usage for now.'
  if(/log(ged)?[ -]?in|sign(ed)?[ -]?in|unauthori[sz]ed|authenticat/i.test(said))return `Sign in by running ${tool} in a terminal, then try again.`

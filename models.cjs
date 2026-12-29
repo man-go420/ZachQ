@@ -39,8 +39,8 @@ function geminiModels(text){
 }
 async function query(name,codex){
  if(name!=='Gemini')return ask(name,sources[name],codex,45000,'its models')
- try{return geminiModels((await execFile('agy',['models'],{windowsHide:true,timeout:45000})).stdout)}
- catch(e){throw Error(e.code==='ENOENT'?'The agy command is not installed on this computer.':'Gemini could not list its models. Check the agy sign-in.')}
+ try{return geminiModels((await execFile(...require('./tools.cjs').resolve('agy',['models']),{windowsHide:true,timeout:45000})).stdout)}
+ catch(e){throw Error(e.code==='ENOENT'?require('./tools.cjs').missing('agy'):'Gemini could not list its models. Check the agy sign-in.')}
 }
 function create({codex=['codex'],read=name=>query(name,codex),now=Date.now}={}){
  const kept={},pending={}

@@ -40,11 +40,11 @@ async function probe(data,codex=['codex'],execute=invoke){
   return {answer:answer.trim().slice(0,200)}
  }catch(e){
   const tool={Claude:'claude',Gemini:'agy',Codex:'codex'}[name]
-  return {error:e.code==='ENOENT'?tool+' was not found on PATH. Use the manual option.':e.killed?'Timed out. Use the manual option.':/read-only file system/i.test(e.stderr||'')?'CLI state folder is read-only.':tool+' could not reply. Check local sign-in, model and quota.'}
+  return {error:e.code==='ENOENT'?require('./tools.cjs').missing(tool):e.killed?'Timed out. Use the manual option.':/read-only file system/i.test(e.stderr||'')?'CLI state folder is read-only.':tool+' could not reply. Check local sign-in, model and quota.'}
  }finally{busy=false;if(cwd)await fs.rm(cwd,{recursive:true,force:true}).catch(()=>{})}
 }
 async function invoke(bin,args,cwd,input,{timeout=75000,started}={}){
- const task=promisify(execFile)(bin,args,{cwd,shell:false,windowsHide:true,timeout,maxBuffer:1024*1024})
+ const task=promisify(execFile)(...require('./tools.cjs').resolve(bin,args),{cwd,shell:false,windowsHide:true,timeout,maxBuffer:1024*1024})
  started?.(task.child)
  task.child.stdin.on('error',()=>{})
  task.child.stdin.end(input)
