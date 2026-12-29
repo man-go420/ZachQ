@@ -81,7 +81,7 @@ async function main([action,model,effort]){
    // Checking the balance is free.
    const {balances}=await balance({key})
    saveKey(key)
-   console.log('Saved. DeepSeek is ready'+(balances.length?', with '+balances.map(b=>b.total.toFixed(2)+' '+b.currency).join(' and ')+' left':'')+'. Close the office and open Start.cmd again.')
+   console.log('Saved. DeepSeek is ready'+(balances.length?', with '+balances.map(b=>b.total.toFixed(2)+' '+b.currency).join(' and ')+' left':'')+'. You can send it a tube now.')
   }catch(e){console.log(e.message);process.exitCode=1}
  }else{console.log('Use: node deepseek.cjs key');process.exitCode=1}
 }

@@ -64,7 +64,7 @@ Every chair in the office and the workshop can be sat in. Click a free chair to 
 
 The coffee maker in the break room always steams. Each visit for coffee takes one of the six cups in the pot, and that includes yours. When the pot is empty, it brews a new one.
 
-The three TVs in the showroom play a road race, a football game and a stock car race. Code runs across an assistant's computer while it has a tube or a task to finish, and only the cursor blinks when it is free. This also goes for the guests' computers in the workshop. In the Git room the server lights blink and code runs on the screens, in the Library books slide out and a page turns, and in the Files room drawers open and shut. These rooms move just for show. Everything holds still if your computer is set to reduce motion.
+The three TVs in the showroom play a road race, a football game and a stock car race. Code runs across an assistant's computer while it has a tube or a task to finish, and only the cursor blinks when it is free. This also goes for the guests' computers in the workshop. In the Git room the server lights blink and code runs on the screens, and in the Library books slide out and a page turns. These rooms move just for show. Everything holds still if your computer is set to reduce motion.
 
 ## Ask Pam what is going on
 
@@ -208,5 +208,7 @@ Run node test.cjs for routing and validation checks. The Linux GitHub Actions ru
 ## DeepSeek
 
 DeepSeek is paid for by use, so it stays out of the tubes until it has a key. Double-click `DeepSeek-key.cmd`, paste the key and press Enter. It is checked for free, saved in `.zachq\deepseek-key.txt` in your user folder, outside this project, and only ever sent to DeepSeek. Delete that file to take DeepSeek out again.
+
+DeepSeek sits in the old Files room, with its own tube. The desk next to it is saved for Perplexity, which is not connected yet. The files are now a folder on the box beside the workshop stairs, with the same buttons as before.
 
 Each reply costs real money, usually well under a cent, and shows up in **Usage and costs**. A reply has a length limit, and guests cannot use your DeepSeek. The recent tube conversation is sent to DeepSeek's servers when it is asked something. DeepSeek can only talk. It cannot change files, so it has no **Start work** button.
