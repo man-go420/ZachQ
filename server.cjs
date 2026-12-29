@@ -10,9 +10,9 @@ if(!exe){let shim=files.find(x=>/\.cmd$/i.test(x));prefix=[path.join(path.dirnam
 version=execFileSync(exe,[...prefix,'--version'],{encoding:'utf8'}).trim()
 }catch{console.log('Codex CLI unavailable. Office only.')}
 const costs=require('./costs.cjs').create()
-const talk=require('./talk.cjs').create({codex:[exe,...prefix],record:costs.record})
+const talk=require('./talk.cjs').create({codex:[exe,...prefix],record:costs.record,paid:()=>require('./deepseek.cjs').ready()})
 const work=require('./work.cjs').create({record:costs.record,codex:[exe,...prefix],pick:name=>{const {model,effort}=talk.desk(name);return {model,effort}}})
-const usage=require('./usage.cjs').create({codex:[exe,...prefix]}),jobs=require('./jobs.cjs'),models=require('./models.cjs').create({codex:[exe,...prefix]}),names=['Claude','Gemini','Codex']
+const usage=require('./usage.cjs').create({codex:[exe,...prefix]}),jobs=require('./jobs.cjs'),models=require('./models.cjs').create({codex:[exe,...prefix]}),names=['Claude','Gemini','Codex','DeepSeek']
 const sim=require('./life.js')
 const clockFile=path.join(__dirname,'.zq-life.json')
 let officeClock=sim.create(),clockWarning=''

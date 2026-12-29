@@ -1,6 +1,6 @@
 // Asks each assistant's own command which models and speeds it offers. No prompt is sent.
 const {promisify}=require('node:util'),execFile=promisify(require('node:child_process').execFile)
-const {ask}=require('./usage.cjs'),{efforts,pickArgs}=require('./relay.cjs')
+const {ask}=require('./usage.cjs'),{efforts,pickArgs}=require('./relay.cjs'),deepseek=require('./deepseek.cjs')
 const fresh=600000
 const known=list=>efforts.filter(e=>(list||[]).includes(e))
 const sources={
@@ -38,6 +38,7 @@ function geminiModels(text){
  return [...found.values()].map(m=>({...m,efforts:known(m.efforts)}))
 }
 async function query(name,codex){
+ if(name==='DeepSeek')return deepseek.models
  if(name!=='Gemini')return ask(name,sources[name],codex,45000,'its models')
  try{return geminiModels((await execFile('agy',['models'],{windowsHide:true,timeout:45000})).stdout)}
  catch(e){throw Error(e.code==='ENOENT'?'The agy command is not installed on this computer.':'Gemini could not list its models. Check the agy sign-in.')}
@@ -45,7 +46,7 @@ async function query(name,codex){
 function create({codex=['codex'],read=name=>query(name,codex),now=Date.now}={}){
  const kept={},pending={}
  async function list(name){
-  if(!['Claude','Gemini','Codex'].includes(name))throw Error('Unknown assistant')
+  if(!['Claude','Gemini','Codex','DeepSeek'].includes(name))throw Error('Unknown assistant')
   if(kept[name]&&now()-kept[name].at<fresh)return kept[name].answer
   return pending[name]??=(async()=>{
    try{

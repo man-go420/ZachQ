@@ -204,3 +204,9 @@ Use **Relay test** in the top bar. Choose a first desk, then check each desk in 
 - Leave the page open for the full relay. Closing the dialog preserves progress until a reload. End the test to start over.
 
 Run node test.cjs for routing and validation checks. The Linux GitHub Actions runner also runs a Chrome smoke test with fixture replies. For local browser testing, set ZQ_BROWSER to the path of a Chrome executable. These automated checks make no model calls.
+
+## DeepSeek
+
+DeepSeek is paid for by use, so it stays out of the tubes until it has a key. Double-click `DeepSeek-key.cmd`, paste the key and press Enter. It is checked for free, saved in `.zachq\deepseek-key.txt` in your user folder, outside this project, and only ever sent to DeepSeek. Delete that file to take DeepSeek out again.
+
+Each reply costs real money, usually well under a cent, and shows up in **Usage and costs**. A reply has a length limit, and guests cannot use your DeepSeek. The recent tube conversation is sent to DeepSeek's servers when it is asked something. DeepSeek can only talk. It cannot change files, so it has no **Start work** button.

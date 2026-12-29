@@ -2,7 +2,7 @@
 const {execFile}=require('node:child_process')
 const {promisify}=require('node:util')
 const fs=require('node:fs/promises'), os=require('node:os'), path=require('node:path')
-const {readReply,codexUsed}=require('./costs.cjs')
+const {readReply,codexUsed}=require('./costs.cjs'),deepseek=require('./deepseek.cjs')
 const names=['Gemini','Claude','Codex']
 function request(name,code,from){
  if(!names.includes(name)||!['Zach',...names].includes(from)||from===name||typeof code!=='string'||!/^[0-9a-f]{12}$/.test(code))throw Error('Invalid relay')
@@ -14,6 +14,7 @@ const efforts=['low','medium','high','xhigh','max']
 function pickArgs(name,{model='',effort=''}={}){
  if(typeof model!=='string'||model&&!/^[A-Za-z0-9][\w .:()\[\]-]{0,79}$/.test(model))throw Error('Unknown model')
  if(effort&&!efforts.includes(effort))throw Error('Unknown speed')
+ if(name==='DeepSeek'){deepseek.body('',model,effort);return [model,effort]}
  // agy names a speed as the end of the model, such as gemini-4-neon-high.
  if(name==='Gemini'&&model)return ['--model',effort?model+'-'+effort:model]
  const codex=name==='Codex'
@@ -25,6 +26,8 @@ function command(name,prompt,codex,pick={}){
  const picked=[...(own?['--model',own]:[]),...pickArgs(name,pick)]
  if(name==='Claude')return ['claude',['-p','--no-session-persistence','--tools','','--output-format','json',...picked,prompt]]
  if(name==='Gemini')return ['agy',['--sandbox','--mode','plan','--output-format','json',...picked,'-p',prompt]]
+ // The prompt goes in through stdin and the key is read inside, so neither shows in the list of running programs.
+ if(name==='DeepSeek')return [process.execPath,[require.resolve('./deepseek.cjs'),'ask',...picked]]
  // The server already located Codex, including npm installs that Windows cannot start by name.
  return [codex[0],[...codex.slice(1),'exec','--ephemeral','--skip-git-repo-check','--sandbox','read-only',...picked,'--json','-']]
 }
@@ -50,7 +53,7 @@ async function invoke(bin,args,cwd,input,{timeout=75000,started,name,used}={}){
  started?.(task.child)
  task.child.stdin.on('error',()=>{})
  task.child.stdin.end(input)
- const json=['Claude','Gemini'].includes(name)
+ const json=['Claude','Gemini','DeepSeek'].includes(name)
  let stdout
  try{({stdout}=await task)}catch(e){
   if(json){

@@ -666,6 +666,7 @@ assert.throws(()=>require('./relay.cjs').request('Codex','x; invalid','Zach'))
 require('./relay-test.cjs')
 require('./pam-test.cjs')
 require('./talk-test.cjs')
+require('./deepseek-test.cjs')
 require('./desk-test.cjs')
 // In its own process: the long game checks below would hold up its network check until that times out.
 require('node:child_process').execFileSync(process.execPath,[require.resolve('./update-test.cjs')],{stdio:'inherit',timeout:60000})

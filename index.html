@@ -1111,7 +1111,7 @@ function clock(ms,now=Date.now()){
  return d.toDateString()===new Date(now).toDateString()?time:d.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})+' '+time
 }
 function usageView(u){
- return u.limits.map(l=>`<p>${esc(l.label)}<b>${l.left}% left</b></p><div class="progress"><div style="width:${l.left}%${l.left<15?';background:#ff7198':''}"></div></div>`+
+ return u.limits.map(l=>'money' in l?`<p>${esc(l.label)}<b>${l.currency==='USD'?'$':'¥'}${l.money.toFixed(2)}</b></p>`:`<p>${esc(l.label)}<b>${l.left}% left</b></p><div class="progress"><div style="width:${l.left}%${l.left<15?';background:#ff7198':''}"></div></div>`+
   (l.resetsAt?`<small>Resets ${esc(clock(l.resetsAt))}</small>`:'')).join('')+
   (u.error?`<p role="status">${esc(u.error)}</p>`:'')+(u.checkedAt?`<small>Checked ${esc(clock(u.checkedAt))}</small>`:'')
 }
