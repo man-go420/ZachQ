@@ -558,7 +558,9 @@ office({protocol:'http:'})(`
  for(const key of ['checkin','noted'])assert(Dialogue.lines.Pam[key].some(q=>heard.includes('Pam: '+q.replace('{name}','Claude'))),key)
  assert(heard.some(x=>Object.values(Dialogue.lines).flatMap(d=>[...d.quipBusy||[],...d.quipPull||[]]).some(q=>x.endsWith(q))))
  // A fact that stops being true ends its bubble at once. Old GitHub news is not repeated.
- for(let i=0;i<9999&&!talks[0]?.lines[talks[0].at-1]?.key;i++)run(50)
+ // There is a short pause between two lines, so wait for one that is showing.
+ const showing=()=>{const l=talks[0]?.lines[talks[0].at-1];return l?.key&&l.a.until>t}
+ for(let i=0;i<9999&&!showing();i++)run(50)
  const now=talks[0].lines[talks[0].at-1];assert(now.a.until>t)
  pamBoard.at=0;run(50);assert(!talks[0]&&now.a.until<=t);assert.equal(workFacts().map(x=>x.kind).join(),'brief')
  works={jobs:[{name:'Gemini',id:40,title:'Paint the door',phase:'working'},{name:'Codex',id:41,title:'Old',phase:'done'}]}
