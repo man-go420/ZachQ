@@ -22,7 +22,9 @@ function update(dir=__dirname){
  try{
   const before=git('rev-parse','HEAD')
   if(git('rev-list','--count','HEAD..FETCH_HEAD')==='0')return 'The office is up to date.'
-  quiet('merge','--quiet','--ff-only','FETCH_HEAD')
+  // Git normally lets incoming tracked files overwrite ignored saves and private files.
+  try{quiet('merge','--quiet','--ff-only','--no-overwrite-ignore','FETCH_HEAD')}
+  catch{return 'The update could replace a local file or conflict with your changes, so nothing was changed. Ask Claude for help.'}
   // GitHub puts the pull request title on the first line under its own heading.
   const titles=git('log','--first-parent','--merges','--format=%b%x00',before+'..HEAD').split('\0').map(b=>b.trim().split('\n')[0]).filter(Boolean)
   return ['The office was updated.',...titles.map(t=>' - '+t.replace(/[^\x20-\x7e]/g,''))].join('\n')
