@@ -1,17 +1,104 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),crypto=require('node:crypto')
+const dialogueSource=fs.readFileSync(__dirname+'/dialogue.js','utf8')
 const src=fs.readFileSync(__dirname+'/life.js','utf8')+';\n'+fs.readFileSync(__dirname+'/index.html','utf8').split('<script>')[1].split('</script>')[0]
 const noop=()=>{},ctx=new Proxy({createRadialGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]||noop})
 let files=new Map(),folder={name:'test',async *entries(){yield* files.entries()},async getFileHandle(name){
  let item={kind:'file',getFile:async()=>({text:async()=>item.data,size:item.data.length}),createWritable:async()=>({write:s=>item.data=s,close:noop})}
  files.set(name,item);return item}}
-function office(location={}){
+function office(location={},localStorage={},withDialogue=true){
  let elements={},document={querySelector:s=>elements[s]??={getContext:()=>ctx,showModal(){this.open=true},close(){this.open=false},value:''}}
- const win=vm.createContext({document,Blob,navigator:{clipboard:{writeText:async text=>win.copied=text}},location,localStorage:{},requestAnimationFrame:noop,setInterval:noop,crypto,folder,assert,fetch(){throw Error('Unexpected execution')}})
+ const win=vm.createContext({document,Blob,navigator:{clipboard:{writeText:async text=>win.copied=text}},location,localStorage,requestAnimationFrame:noop,setInterval:noop,crypto,folder,assert,fetch(){throw Error('Unexpected execution')}})
  const run=s=>vm.runInContext(s,win)
+ if(withDialogue)run(dialogueSource)
  run(src)
  run("depot=folder;draw(100)")
  return run
 }
+// The catalogue is shared by the server page and the offline edition.
+const catalogue=require('./dialogue.js'),names=[...require('./life.js').names,'Pam','Zach']
+const unique=new Set()
+function checkLine(text,key){
+ assert.equal(typeof text,'string')
+ assert(text.trim()&&text.length<=90&&/^[ -~]+$/.test(text),text)
+ const allowed={checkin:['name'],yell:['n'],yellLate:['n','m']}[key]||[]
+ assert(!/[{}]/.test(text.replace(/\{(\w+)\}/g,(token,k)=>allowed.includes(k)?'':token)),text)
+ assert(!unique.has(text.trim()),text);unique.add(text.trim())
+}
+assert.deepEqual(Object.keys(catalogue.lines).sort(),[...names].sort())
+for(const [i,name] of names.entries()){
+ const common='idle coffee late morning cats'
+ const assistant='bonk slap elbow kick fired tube trophy quipBusy quipPull quipReady yell yellLate'
+ const extra=i===7?'hit yelledAt arrive tv':'greetBoss '+(i===6?'phone checkin noted':
+  assistant+' '+(i<3?'reading practice gallery planning games':'hoops arcade build board'))
+ const lines=catalogue.lines[name]
+ assert.deepEqual(Object.keys(lines).sort(),(common+' '+extra).split(' ').sort(),name)
+ for(const [key,list] of Object.entries(lines)){
+  assert(Array.isArray(list)&&list.length>=2,name+' '+key)
+  for(const text of list)checkLine(text,key)
+ }
+}
+for(const script of catalogue.talks){
+ assert([2,3].includes(script.length))
+ assert.equal(new Set(script.map(([name])=>name)).size,2)
+ for(const [name,text] of script){assert(names.includes(name),name);checkLine(text)}
+}
+{
+ const saved={},first=office({},saved)
+ // A saved talk belongs to the pair regardless of who approaches first.
+ const script="[[['Claude','A'],['Codex','B']],[['Codex','C'],['Claude','D']]]"
+ const intro=first("scripts.set('Claude|Codex',"+script+");exchange([team[2],team[0]])[0].text")
+ const revisit=office({},saved)
+ assert.notEqual(revisit("scripts.set('Claude|Codex',"+script+");exchange([team[0],team[2]])[0].text"),intro)
+
+ const pick="drawLine('sample',['alpha','beta','gamma','delta'])"
+ const a=first(pick),again=office({},saved),round=[a,again(pick),again(pick),again(pick)]
+ assert.equal(new Set(round).size,4)
+ assert.notEqual(again(pick),round.at(-1))
+ assert.equal(office({},saved)("drawLine('sample2',[])"),'')
+ first("drawLine('edit',['one'])")
+ assert.equal(office({},saved)("drawLine('edit',['two','one'])"),'two')
+ assert(!saved['zqDialogue.sample'].includes('alpha'))
+ first(`{
+  const list=Array.from({length:3000},(_,i)=>'Example '+i)
+  assert.equal(new Set(list.map(()=>drawLine('large',list))).size,list.length)
+  assert(localStorage['zqDialogue.large'].length<32000)
+ }`)
+ const noFile=office({}, {}, false)
+ noFile("assert.equal(dialogueLine(team[0],'idle'),'');reaction(team[0],'tube','Fallback');assert.equal(team[0].line,'Fallback');draw(7000)")
+ first(`{
+  for(const list of [...Object.values(Dialogue.lines).flatMap(Object.values),...scripts.values()]){
+   assert.equal(new Set(list.map(fingerprint)).size,list.length)
+  }
+  assert.equal(dialogueLine({name:'Unknown'},'idle'),'')
+  assert.equal(dialogueLine(team[0],'missing'),'')
+  const [a,b]=team
+  Object.assign(a,{x:500,y:400,key:'chat',since:1,path:[],until:0})
+  Object.assign(b,{x:900,y:400,key:'chat',since:1,path:[],until:0})
+  pam.until=0;team[2].until=0;Object.assign(me,{x:10,y:10,until:0,path:[]});talks[0]=null
+  const key=pairKey([a.name,b.name])
+  scripts.set(key,[[[a.name,'First'],[b.name,'Reply']],[[b.name,'Second'],[a.name,'Answer']]])
+  banterFrame();assert(!talks[0])
+  b.x=510;b.path=[[520,400]];banterFrame();assert(!talks[0])
+  b.path=[];b.level=1;banterFrame();assert(!talks[0])
+  b.level=0;banterFrame()
+  const start=talks[0].lines[0].text
+  assert(['First','Second'].includes(start))
+  assert.notEqual(exchange([b,a])[0].text,start)
+  a.until=b.until=0;talks[0]=null
+  for(const key of ['tube','elbow','kick','fired']){
+   converse(0,[{a,text:'Wait'}]);assert(a.until>t)
+   reaction(b,key);assert(!talks[0]&&a.until<=t&&b.until>t&&Dialogue.lines[b.name][key].includes(b.line))
+   b.until=0
+  }
+  t=65000;pop.open=true;zachFrame();assert(!(me.until>t))
+  pop.open=false;say(a,'Busy');zachFrame();assert(!(me.until>t))
+  a.until=0;me.reply='hit';zachFrame();assert(me.until>t&&Dialogue.lines.Zach.hit.includes(me.line))
+  pam.next=0;pamFrame(0);assert(pam.until<=t)
+  t+=59000;zachFrame();assert(me.until<=t)
+  t+=1000;zachFrame();assert(me.until>t)
+ }`)
+}
+console.log('Passed: dialogue catalogue, saved rounds, changed lists, missing data, routine pairs, interruptions and Zach timing.')
 async function test(){
 let boss=office(),guest=office()
 boss(`for(let [n,,,,,idx] of zones[0]){let [a,b]=aisles[0][idx];walk(a,b);let dest=me.path.at(-1);assert(Math.hypot(dest[0]-a,dest[1]-b)<10);[me.x,me.y]=dest;draw(300);panel(n)}
@@ -298,10 +385,10 @@ document.createElement=()=>({});menu.replaceChildren=()=>menu.items=[];menu.appe
 Object.assign(globalThis,{innerWidth:1344,innerHeight:756});active=''
 cv.oncontextmenu({preventDefault(){},clientX:guest.x,clientY:guest.y-40});menu.items.find(el=>el.textContent==='Open Guest 2').onclick();assert.equal(active,'Guest 2')
 // A guest on break can be slapped, bonked and rewarded, but gets no tube from this menu.
-for(const [kind,said] of [['Slap','Ow!'],['Bonk','']]){
+for(const kind of ['Slap','Bonk']){
  guest.until=0;cv.oncontextmenu({preventDefault(){},clientX:guest.x,clientY:guest.y-40});assert(!menu.items.some(el=>el.textContent.startsWith('Send tube')))
  menu.items.find(el=>el.textContent===kind).onclick();while(me.path.length)step(me,4)
- assert.equal(me.move.kind,kind);t+=300;finishMove();assert(t<guest.struck);if(said)assert(guest.line.startsWith(said));t+=900;finishMove();assert.equal(me.move,null)
+ assert.equal(me.move.kind,kind);t+=300;finishMove();assert(t<guest.struck);assert(Dialogue.lines[guest.name][kind.toLowerCase()].includes(guest.line));t+=900;finishMove();assert.equal(me.move,null)
 }
 menu.items.find(el=>el.textContent==='Award trophy').onclick();assert(pop.innerHTML.includes("equip('Guest 2',0)")&&active==='Award')
 assert.equal(lookOf('Guest 2'),'Guest');art.Guest2={};assert.equal(lookOf('Guest 2'),'Guest2');assert.equal(lookOf('Claude'),'Claude');delete art.Guest2;active=''
@@ -406,7 +493,7 @@ office({protocol:'http:'})(`
  const run=ms=>{for(const end=t+ms;t<end;){
   t+=50;staffFrame(3);pamFrame(3);banterFrame()
   for(let f=0;f<2;f++){
-   const on=[...team,pam].filter(a=>a.level===f&&a.until>t)
+   const on=[...team,pam,me].filter(a=>(a.level??floor)===f&&a.until>t)
    assert(on.length<2,on.map(a=>a.name+': '+a.line).join(' | '))
    for(const a of on){if(a.heard!==a.line+a.until)heard.push(a.name+': '+a.line);a.heard=a.line+a.until}
   }
@@ -420,8 +507,8 @@ office({protocol:'http:'})(`
  assert.equal(workFacts().map(x=>x.key.split(':')[0]).join(),'pull,brief,list')
  heard.length=0;run(400000)
  assert(all().includes('Claude: I have #29 open. "Pick speed".')&&all().includes('Codex: #12 is on my list')&&all().includes('Guest 1: I took the brief for "TerrainForge"')&&!heard.some(x=>x.includes('#30')&&!x.startsWith('Pam')))
- assert(all().includes('Pam: Hi Claude.')&&all().includes('Pam: Writing that down.'))
- assert(heard.some(x=>Object.values(quips).flat().some(q=>x.endsWith(q))))
+ for(const key of ['checkin','noted'])assert(Dialogue.lines.Pam[key].some(q=>heard.includes('Pam: '+q.replace('{name}','Claude'))),key)
+ assert(heard.some(x=>Object.values(Dialogue.lines).flatMap(d=>[...d.quipBusy||[],...d.quipPull||[]]).some(q=>x.endsWith(q))))
  // A fact that stops being true ends its bubble at once. Old GitHub news is not repeated.
  for(let i=0;i<9999&&!talks[0]?.lines[talks[0].at-1]?.key;i++)run(50)
  const now=talks[0].lines[talks[0].at-1];assert(now.a.until>t)
@@ -445,6 +532,10 @@ console.log('Passed: banter from real facts only, one talk at a time per floor, 
 office({protocol:'http:'})(`
 {
  api=pollLine=()=>{};fetch=()=>{throw Error('Yelling must not call the server')}
+ for(const a of team){
+  Dialogue.lines[a.name].yell=[a.name+' {n}!',a.name+' GO {n}!']
+  Dialogue.lines[a.name].yellLate=[a.name+' {n} HAS WAITED {m} MINUTES!',a.name+' {m} MINUTES FOR {n}!']
+ }
  let now=1e12;Date.now=()=>now
  const pull=(number,more)=>({number,title:'Door',agent:'claude',blocked:'',changesRequested:false,...more}),mail=S.mail.length
  const loud=()=>team.filter(a=>a.until>t&&a.line&&a.loud===a.line)
@@ -453,7 +544,7 @@ office({protocol:'http:'})(`
  assert.equal(run(60000).length,0)
  pamBoard.pulls.push(pull(46));assert.equal(run(29000).length,0)
  const first=run(20000);assert(first.length>2&&first.some(s=>s.includes('#46'))&&!first.some(s=>/#[123]\\b/.test(s)))
- assert(run(150000).some(s=>/#46 HAS WAITED [23] MINUTES/.test(s)))
+ assert(run(150000).some(s=>/\\b[23] MINUTES/.test(s)))
  for(let i=0;i<999&&!yells.length;i++)run(50)
  switchFloor();run(5000);assert(loud().some(a=>a.level===1)&&!loud().some(a=>a.level===0));switchFloor();run(5000)
  // A real delivery stays on screen, and everyone stops the moment it is merged.
