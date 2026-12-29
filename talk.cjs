@@ -52,13 +52,18 @@ function reason(name,e){
  if(/model/i.test(said))return `That model may not be available. Kick ${name} and pick another.`
  return `The ${tool} command failed. Run it in a terminal to see why.`
 }
-function endProcess(child,leaving){
- if(process.platform!=='win32')return child.kill()
- // Ending only the parent on Windows would leave its helpers running.
- const args=['/PID',String(child.pid),'/T','/F']
- if(!leaving)return execFile('taskkill.exe',args,{windowsHide:true},()=>{})
- // The office is closing, so wait. Otherwise this command would end with it.
- try{execFileSync('taskkill.exe',args,{windowsHide:true,timeout:5000,stdio:'ignore'})}catch{}
+function endProcess(child,leaving,group=false){
+ // A successful request is not confirmation of exit. Work waits for close.
+ if(child.exitCode!=null||child.signalCode!=null)return false
+ if((group||process.platform==='win32')&&!(child.pid>1))return false
+ try{
+  if(process.platform!=='win32')return group?process.kill(-child.pid,'SIGKILL'):child.kill()
+  const args=['/PID',String(child.pid),'/T','/F']
+  const options={windowsHide:true,timeout:5000}
+  if(!leaving)return new Promise(resolve=>execFile('taskkill.exe',args,options,e=>resolve(!e))).catch(()=>false)
+  execFileSync('taskkill.exe',args,{...options,stdio:'ignore'})
+  return true
+ }catch{return false}
 }
 function create({codex=['codex'],file=path.join(__dirname,'.zq-talk.json'),execute=invoke,wait=maxWait}={}){
  let state={seq:0,messages:[],queue:[],down:[],left:0,status:'idle',current:'',note:'',guests:false,picks:Object.fromEntries(names.map(n=>[n,{model:'',effort:''}]))}

@@ -72,9 +72,12 @@ async function desk({action,name,model,effort}){
  if(action==='pick')talk.pick(name,await models.check(name,{model,effort}))
  else if(action==='fire'){
   if(talk.fire(name))stopped.push('its tube reply')
-  if(work.fire(name))stopped.push('its work')
+  const result=work.fire(name)
   try{if(name==='Codex'&&job){stop();stopped.push('its task')}}catch{problems.push('The Codex task did not stop.')}
   const ended=await jobs.stop(agent)
+  const workResult=await result
+  if(workResult===true)stopped.push('its work')
+  else if(workResult)problems.push(workResult)
   for(const id of ended.done)stopped.push('assignment #'+id)
   for(const id of ended.unsure)problems.push('Assignment #'+id+' may still be running. Check its window.')
  }else if(action!=='view')throw Error('Unknown operation')

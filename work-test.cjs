@@ -21,11 +21,13 @@ function desk(answer,options={}){
    if(args[1]==='work'&&!fs.existsSync(folder)){
     fs.mkdirSync(folder);execFileSync('git',['init','-q',folder]);fs.writeFileSync(path.join(folder,'old.txt'),'old');fs.writeFileSync(path.join(folder,'.gitignore'),'.env*\n')
     execFileSync('git',['-C',folder,'add','-A']);execFileSync('git',['-C',folder,'-c','user.name=t','-c','user.email=t@t','commit','-qm','start'])
+    options.prepare?.(folder)
    }
    if(args[1]==='publish'){assert.equal(execFileSync('git',['-C',folder,'status','--porcelain'],{encoding:'utf8'}),'');return {stdout:'https://github.com/man-go420/ZachQ/pull/77\n'}}
    return {stdout:''}
   }
   assert.equal(bin,'git');calls.push('git '+args.find(x=>['config','status','add','commit'].includes(x)))
+  if(args.includes('diff'))await options.beforeDiff?.(folder)
   return real(bin,args,opt)
  }
  const execute=options.execute||(async(bin,args,cwd,input,hooks)=>{calls.push(bin);return answer(cwd)})
@@ -54,6 +56,7 @@ const ended=d=>until(()=>d.work.handle({action:'view'}).jobs.every(j=>['done','f
  assert.equal(v.jobs[0].phase,'done');assert.equal(v.jobs[0].title,'Add a cat');assert.match(v.events[0].text,/I added a cat[^]*#77/);assert.equal(ok.work.desk('Gemini'),null)
  const files=execFileSync('git',['-C',ok.folder,'show','--stat','--format=%B'],{encoding:'utf8'})
  assert(files.includes('cat.txt')&&files.includes(';) Gemini')&&!files.includes('.env'))
+ assert.match(v.events[0].text,/Files sent: "cat.txt"$/)
  assert(ok.comment().some(x=>x.includes('I added a cat.')&&x.endsWith(';) Gemini')))
  assert(!ok.calls.some(c=>/merge|ready/.test(c)))
 
@@ -86,6 +89,61 @@ const ended=d=>until(()=>d.work.handle({action:'view'}).jobs.every(j=>['done','f
  ci.work.handle({action:'start',to:'Codex',text:'Tests'});await ended(ci);v=ci.work.handle({action:'view'})
  assert.equal(v.jobs[0].phase,'failed');assert.match(v.events[0].text,/\.github/);assert(!ci.calls.includes('publish')&&!ci.calls.includes('git commit'))
 
+ const start={action:'start',to:'Claude',text:'Go'}
+ const view=d=>d.work.handle({action:'view'})
+ function withheld(d){
+  assert(!d.calls.includes('git commit')&&!d.calls.includes('publish')&&!d.comment())
+ }
+ for(const name of ['old.txt','extra.txt','.env']){
+  const dirty=desk(()=>assert.fail('Ran in a dirty copy'),{prepare:cwd=>fs.writeFileSync(path.join(cwd,name),'leftover')})
+  dirty.work.handle(start);await ended(dirty)
+  assert.match(view(dirty).events[0].text,/not clean/);withheld(dirty)
+ }
+ const existing=desk(()=>assert.fail('Reused an existing copy'))
+ fs.mkdirSync(existing.folder)
+ existing.work.handle(start);await ended(existing)
+ assert.match(view(existing).events[0].text,/fresh copy/);withheld(existing)
+ // Fire can still cancel while Git checks the staged list.
+ let stoppingCheck
+ const checking=desk(cwd=>{fs.writeFileSync(path.join(cwd,'old.txt'),'changed');return 'Done'},{
+  beforeDiff(){stoppingCheck=checking.work.fire('Claude')}
+ })
+ checking.work.handle(start);await ended(checking)
+ assert.equal(await stoppingCheck,true);withheld(checking)
+ // Catch private names even when they enter the index after git add.
+ for(const name of ['server.KEY','credentials.json','id_ed25519','.env.local']){
+  const held=desk(cwd=>{fs.writeFileSync(path.join(cwd,'ok.txt'),'ok');return 'Done'},{beforeDiff(cwd){
+   fs.writeFileSync(path.join(cwd,name),'fixture')
+   execFileSync('git',['-C',cwd,'add','-f','--',name])
+  }})
+  held.work.handle(start);await ended(held)
+  assert.match(view(held).events[0].text,/private/);withheld(held)
+ }
+ // Even a successful exit after cancellation cannot send files or a partial answer.
+ for(const timeout of [true,false]){
+  let finish,requested=false
+  const held=desk(null,{wait:timeout?10:60000,stop(){requested=true;return false},
+   execute(bin,args,cwd,input,{started}){
+    fs.writeFileSync(path.join(cwd,'old.txt'),'partial')
+    started({});return new Promise(resolve=>{finish=resolve})
+   }})
+  held.work.handle(start);await until(()=>finish)
+  if(!timeout)assert.match(await held.work.fire('Claude'),/could not confirm/)
+  await until(()=>requested&&view(held).events.length)
+  assert.match(view(held).events[0].text,/blocked/)
+  assert.equal(held.work.desk('Claude').phase,'working')
+  assert.throws(()=>held.work.handle(start),/already working/)
+  finish('partial answer');await ended(held)
+  assert.equal(view(held).jobs[0].phase,timeout?'failed':'stopped')
+  assert.equal(held.work.desk('Claude'),null)
+  assert(!JSON.stringify(view(held)).includes('partial answer'));withheld(held)
+ }
+ const signal=desk(null,{execute(bin,args,cwd,input,hooks){
+  fs.writeFileSync(path.join(cwd,'old.txt'),'partial')
+  return launch(process.execPath,['-e',"process.stdout.write('partial',()=>process.kill(process.pid,'SIGTERM'))"],cwd,input,hooks)
+ }})
+ signal.work.handle(start);await ended(signal)
+ assert.equal(view(signal).jobs[0].phase,'failed');withheld(signal)
  // A failure is explained without showing raw output.
  const bad=desk(()=>{throw Object.assign(Error('x'),{stderr:'private usage limit'})});bad.work.handle({action:'start',to:'Codex',text:'Go'});await ended(bad)
  v=bad.work.handle({action:'view'});assert.match(v.events[0].text,/out of usage/);assert(!v.events[0].text.includes('private'))
@@ -95,7 +153,10 @@ const ended=d=>until(()=>d.work.handle({action:'view'}).jobs.every(j=>['done','f
  fs.writeFileSync(stub,'require("fs").writeFileSync('+JSON.stringify(pidFile)+',String(process.pid));setInterval(()=>{},1000)')
  const slow=desk(null,{codex:[process.execPath,stub],execute:launch});slow.work.handle({action:'start',to:'Codex',text:'Wait'})
  await until(()=>fs.existsSync(pidFile)&&fs.readFileSync(pidFile,'utf8'));const pid=+fs.readFileSync(pidFile,'utf8')
- assert.equal(slow.work.fire('Claude'),false);assert.equal(slow.work.fire('Codex'),true)
+ assert.equal(slow.work.fire('Claude'),false)
+ const stopping=slow.work.fire('Codex')
+ assert.equal(slow.work.desk('Codex').phase,'working')
+ assert.equal(await stopping,true)
  await until(()=>{try{process.kill(pid,0);return false}catch{return true}});await pause(50)
  v=slow.work.handle({action:'view'});assert.equal(v.jobs[0].phase,'stopped');assert.equal(v.events.length,1);assert(!slow.calls.includes('publish'))
 
@@ -107,5 +168,5 @@ const ended=d=>until(()=>d.work.handle({action:'view'}).jobs.every(j=>['done','f
  saved.jobs[0].phase='publishing';fs.writeFileSync(slow.file,JSON.stringify(saved))
  assert.match(create({file:slow.file}).handle({action:'view'}).events.at(-1).text,/check GitHub/)
  for(const d of [{to:'Everyone',text:'x'},{to:'Codex',text:' '},{to:'Codex',text:'x'.repeat(3501)}])assert.throws(()=>slow.work.handle({action:'start',...d}))
- console.log('Passed: work tubes, own copy, draft pull request, private files, no changes, failures, fire and restart.')
+ console.log('Passed: work tubes, clean copy, staged files, draft pull request, failures, signals, timeout, fire and restart.')
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>fs.rmSync(dir,{recursive:true,force:true,maxRetries:4}))

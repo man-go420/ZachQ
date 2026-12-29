@@ -1110,3 +1110,19 @@ async function pamTest(){
 pamTest().catch(e=>{console.error(e);process.exitCode=1})
 console.log('Passed: relay prompt parity, incorrect and replayed replies, three desk routes and final inbox.')
 if(process.env.GITHUB_ACTIONS==='true'&&process.platform==='linux'||process.env.ZQ_BROWSER)require('./relay-browser-test.cjs')
+
+office()(`{
+ for(let i=0;i<courtRoster().length;i++){
+  const a=courtRoster()[i]
+  if(occupied(a))continue
+  bookCourt(i)
+  for(let j=0;j<2300&&court&&!court.scored;j++)draw(t+16)
+  assert.equal(shooting(a).record.shots,1,jersey(a))
+  assert.equal(JSON.parse(localStorage.zq).shooting[jersey(a)].shots,1)
+  endPractice()
+ }
+ assert.equal(Object.keys(S.shooting).length,10)
+ shooting(me).record.xp=13034431
+ assert.equal(shooting(me).level,99)
+ bookCourt(1);state.busy=true;draw(t+16);assert.equal(court,null)
+}`)
