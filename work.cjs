@@ -7,6 +7,11 @@ const names=['Claude','Gemini','Codex'],signs={Claude:':) Claude',Gemini:';) Gem
 const maxText=3500,maxAnswer=3000,maxKept=20,maxWait=30*60000
 const clean=s=>s.replace(/\r\n?/g,'\n').replace(/[\0-\x08\x0b-\x1f\x7f]/g,'').trim()
 const active=['starting','working','publishing']
+function privateFile(file){
+ return /(?:^|\/)(?:\.env|\.zq|\.ssh|\.aws|\.npmrc|\.netrc|\.git-credentials|id_(?:rsa|dsa|ecdsa|ed25519)|auth\.json)/i.test(file)
+  || /\.(?:pem|key|p8|p12|pfx|jks|keystore|kdbx|ppk)$/i.test(file)
+  || /(?:credentials?|secrets?|passwords?|tokens?|(?:private|api)[-_]?keys?)(?:[._/-]|$)/i.test(file)
+}
 
 // Files may change inside the assistant's own copy only. Claude and Gemini get no commands, Codex keeps its sandbox.
 function command(name,text,codex,pick={}){
@@ -28,7 +33,7 @@ Zach's request: ${JSON.stringify(text)}`
 // Collects the final message. Long jobs print a lot, so only the end is kept.
 function launch(bin,args,cwd,input,{started,empty}){
  return new Promise((ok,fail)=>{
-  const child=spawn(bin,args,{cwd,shell:false,windowsHide:true})
+  const child=spawn(bin,args,{cwd,shell:false,windowsHide:true,detached:process.platform!=='win32'})
   let out='',err='',last='',buffer=''
   const line=l=>{try{
    const e=JSON.parse(l)
@@ -41,10 +46,12 @@ function launch(bin,args,cwd,input,{started,empty}){
   })
   child.stderr.setEncoding('utf8').on('data',s=>err=(err+s).slice(-4000))
   child.stdin.on('error',()=>{});child.stdin.end(input)
-  child.on('error',fail)
-  child.on('close',code=>{
+  let error
+  child.on('error',e=>{error=e})
+  child.on('close',(code,signal)=>{
+   if(error)return fail(error)
    line(buffer)
-   if(code)return fail(Object.assign(Error('Stopped'),{code,stderr:err,stdout:out.slice(-4000)}))
+   if(code!==0||signal)return fail(Object.assign(Error('Stopped'),{code,signal,stderr:err,stdout:out.slice(-4000)}))
    const answer=input&&typeof last==='string'?last:out
    if(!clean(answer))empty?.(err)
    ok(answer)
@@ -52,7 +59,7 @@ function launch(bin,args,cwd,input,{started,empty}){
   started(child)
  })
 }
-function create({codex=['codex'],pick=()=>({}),file=path.join(__dirname,'.zq-work.json'),exec=promisify(execFile),execute=launch,wait=maxWait}={}){
+function create({codex=['codex'],pick=()=>({}),file=path.join(__dirname,'.zq-work.json'),exec=promisify(execFile),execute=launch,wait=maxWait,stop=endProcess}={}){
  let state={seq:0,jobs:[],events:[]},turn=Promise.resolve()
  const live=new Map()
  try{
@@ -92,30 +99,42 @@ function create({codex=['codex'],pick=()=>({}),file=path.join(__dirname,'.zq-wor
   const me=JSON.parse((await exec('gh',['api','user'],{windowsHide:true,timeout:25000})).stdout)
   return ['-c','user.name='+me.login,'-c','user.email='+me.id+'+'+me.login+'@users.noreply.github.com']
  }
- async function publish(job,answer){
+ async function publish(job,answer,mine){
+  if(mine.cancel)return
   await helper('work',job)
-  // Renames would list two names per entry, so ask for them as a removal and an addition.
-  const changed=(await git(job,'status','--porcelain','-z','--no-renames','--untracked-files=all')).split('\0').filter(Boolean).map(x=>x.slice(3))
-  if(!changed.length)return ''
-  if(changed.some(f=>/^\.github\//i.test(f)))throw Error('It changed the automatic tests in .github, which only you should do.')
+  if(mine.cancel)return
   await git(job,'add','-A')
-  await git(job,...await identity(job),'commit','-m','Issue #'+job.id+': '+job.title+'\n\nStarted by Zach from an office tube. Not reviewed yet.\n\n'+signs[job.name])
+  const author=await identity(job)
+  if(await git(job,'rev-parse','HEAD')!==mine.base)throw Error('The branch changed during work. Please review it locally.')
+  // Inspect the index, including forced additions and both sides of renames.
+  const files=(await git(job,'diff','--cached','--name-only','--no-renames','-z')).split('\0').filter(Boolean)
+  if(!files.length||mine.cancel)return ''
+  if(files.some(f=>/^\.github\//i.test(f)))throw Error('It changed the automatic tests in .github, which only you should do.')
+  if(files.some(privateFile))throw Error('A staged file may contain private information. Review the files locally before sharing.')
+  phase(job,'publishing')
+  await git(job,...author,'commit','-m','Issue #'+job.id+': '+job.title+'\n\nStarted by Zach from an office tube. Not reviewed yet.\n\n'+signs[job.name])
   const url=/https:\/\/github\.com\/\S+\/pull\/\d+/.exec((await helper('publish',job)).stdout)?.[0]
   if(!url)throw Error('Check GitHub to see whether the pull request was opened.')
   job.url=url
   // The pull request is already open, so a lost note must not look like a failure.
   await team.github({action:'pull-comment',number:url.split('/').at(-1),body:answer+'\n\n'+signs[job.name]},exec).catch(()=>{})
-  return url
+  return files
  }
  async function run(job,text){
-  const mine={child:null,stopped:false};live.set(job,mine)
-  let timer,timedOut=false
+  const mine={child:null};live.set(job,mine)
+  let timer
   const left=()=>job.dir&&fs.existsSync(job.dir)?' Its files are still in '+job.dir+'.':''
   try{
    const issue=await team.github({action:'create',agent:job.name.toLowerCase(),title:job.title,body:text+'\n\n_Started by Zach from an office tube._'},exec)
    job.id=issue.number;job.dir=team.spec(job.name.toLowerCase(),job.id).dir;save()
-   if(!mine.stopped)await alone(()=>helper('work',job))
-   if(mine.stopped)return
+   await alone(async()=>{
+    if(mine.cancel)return
+    if(fs.existsSync(job.dir))throw Error('The work folder already exists. I need a fresh copy.')
+    await helper('work',job)
+    if(await git(job,'status','--porcelain','-z','--untracked-files=all','--ignored'))throw Error('The work folder is not clean. Please review its files.')
+    mine.base=await git(job,'rev-parse','HEAD')
+   })
+   if(mine.cancel)return
    phase(job,'working')
    const words=prompt(job.name,job.id,text),[bin,args]=command(job.name,words,codex,job.pick)
    let answer,why=''
@@ -126,24 +145,34 @@ function create({codex=['codex'],pick=()=>({}),file=path.join(__dirname,'.zq-wor
      else if(stderr.trim())why=reason(job.name,{stderr})
     },started(c){
      mine.child=c
-     timer=setTimeout(()=>{timedOut=true;endProcess(c)},wait)
+     timer=setTimeout(()=>cancel(job,mine,'timeout'),wait)
     }})).slice(0,maxAnswer)
    }catch(e){
-    if(!mine.stopped)throw Error(reason(job.name,Object.assign(e,{timedOut})))
+    if(!mine.cancel)throw Error(reason(job.name,e))
    }finally{clearTimeout(timer);mine.child=null}
-   if(mine.stopped)return
-   phase(job,'publishing')
+   if(mine.cancel)return
    const summary=answer||'No summary came back.'+(why?' '+why:'')
-   const url=await alone(()=>publish(job,summary))
+   const files=await alone(()=>publish(job,summary,mine))
+   if(mine.cancel)return
+   const url=job.url
    if(!answer&&!url)throw Error('No answer came back and no files changed.'+(why?' '+why:''))
    job.phase='done'
-   tell(job,summary+'\n\n'+(url?'Office note: draft pull request #'+url.split('/').at(-1)+' is open. Look at it on Zach’s computer.':'Office note: no files changed, so there is no pull request. Issue #'+job.id+' is still open.'))
+   tell(job,summary+'\n\n'+(url?'Office note: draft pull request #'+url.split('/').at(-1)+' is open. Look at it on Zach’s computer.\nFiles sent: '+files.map(f=>JSON.stringify(f)).join(', '):'Office note: no files changed, so there is no pull request. Issue #'+job.id+' is still open.'))
   }catch(e){
-   if(mine.stopped)return
+   if(mine.cancel)return
    job.phase='failed'
    const known=e.stderr===undefined&&e.message
    tell(job,'I could not finish'+(job.id?' issue #'+job.id:' this')+'. '+(known||'A GitHub or Git step failed. Check that GitHub is signed in and reachable.')+left())
-  }finally{live.delete(job)}
+  }finally{
+   live.delete(job)
+   if(mine.cancel){
+    clearTimeout(mine.deadline)
+    const timeout=mine.cancel==='timeout'
+    job.phase=timeout?'failed':'stopped'
+    tell(job,(timeout?'I took too long and stopped':'You stopped me')+(job.id?' on issue #'+job.id:'')+'. No pull request was opened.'+left())
+    mine.resolve(true)
+   }
+  }
  }
  function start(d){
   const text=typeof d.text==='string'?clean(d.text):''
@@ -152,18 +181,38 @@ function create({codex=['codex'],pick=()=>({}),file=path.join(__dirname,'.zq-wor
   if(current(d.to))throw Error(d.to+' is already working on something. Wait, or fire it first.')
   const first=text.split('\n')[0].trim()
   const job={id:0,name:d.to,title:first.length>80?first.slice(0,77).trimEnd()+'…':first,phase:'starting',url:'',dir:'',pick:pick(d.to)}
-  state.jobs=[...state.jobs,job].slice(-maxKept);save()
+  state.jobs.push(job)
+  if(state.jobs.length>maxKept)state.jobs.splice(state.jobs.findIndex(j=>!active.includes(j.phase)),1)
+  save()
   run(job,text)
  }
- // Publishing takes seconds and may already be on GitHub, so it is never cut off halfway.
+ function cancel(job,mine,why,leaving){
+  mine.cancel ||= why
+  if(mine.waiting&&!leaving)return mine.waiting
+  mine.waiting ||= new Promise(resolve=>{mine.resolve=resolve})
+  const waiting=mine.waiting
+  const pending=()=>{
+   if(!live.has(job)||mine.waiting!==waiting)return
+   clearTimeout(mine.deadline)
+   mine.waiting=null // Allow another fire attempt while the process is still running.
+   const message=(mine.cancel==='timeout'?'Time ran out. ':'')+'I could not confirm that '+job.name+' stopped. New work is blocked until it ends. Nothing will be published.'
+   tell(job,message)
+   mine.resolve(message)
+  }
+  if(!leaving)mine.deadline=setTimeout(pending,6000)
+  if(mine.child){
+   const requested=stop(mine.child,leaving,true)
+   if(leaving){if(!requested)pending()}
+   else Promise.resolve(requested).then(ok=>{if(!ok)pending()},pending)
+  }
+  return waiting
+ }
+ // Once committing starts, the changes may already be on their way to GitHub.
  function fire(name,leaving){
   const job=current(name),mine=live.get(job)
-  if(!mine||job.phase==='publishing')return false
-  mine.stopped=true
-  if(mine.child)endProcess(mine.child,leaving)
-  job.phase='stopped'
-  tell(job,'You stopped me'+(job.id?' on issue #'+job.id:'')+'. No pull request was opened.'+(job.dir?' Anything I changed is in '+job.dir+'.':''))
-  return true
+  if(!mine)return false
+  if(job.phase==='publishing')return 'Work is already being published and cannot be stopped.'
+  return cancel(job,mine,'fire',leaving)
  }
  function desk(name){
   const job=current(name)
