@@ -17,15 +17,16 @@ function command(name,text,codex,pick={}){
  return [codex[0],[...codex.slice(1),'exec','--ephemeral','--skip-git-repo-check','--sandbox','workspace-write',...picked,'--json','-']]
 }
 function prompt(name,id,text){
+ const commands=name==='Gemini'?'Never run terminal commands, not even to list or search files: they are refused here and end your work. Use only your file reading, searching and editing tools.':'You may not be able to run commands.'
  return `You are ${name}, working for Zach on ZachQ. Zach started this work from the office. You are in your own copy of the project, on a branch for issue #${id}.
 Read AGENTS.md first, then make the change below with a small, focused edit. Add or update a check in the existing test files when it makes sense. Zach asked you to build this yourself, whatever your usual role is.
-Change files in this folder only. Do not commit, push or open anything on GitHub, because the office does that after you finish. Leave .github alone. You may not be able to run commands, and GitHub runs the tests afterwards.
+Change files in this folder only. Do not commit, push or open anything on GitHub, because the office does that after you finish. Leave .github alone. ${commands} GitHub runs the tests afterwards.
 If you cannot do it, for example because it needs artwork you cannot make, change nothing and say what is missing.
 End with a message to Zach in plain words, under 200 words: what you changed, and what you could not check. Never claim a test you did not run.
 Zach's request: ${JSON.stringify(text)}`
 }
 // Collects the final message. Long jobs print a lot, so only the end is kept.
-function launch(bin,args,cwd,input,{started}){
+function launch(bin,args,cwd,input,{started,empty}){
  return new Promise((ok,fail)=>{
   const child=spawn(bin,args,{cwd,shell:false,windowsHide:true})
   let out='',err='',last='',buffer=''
@@ -41,7 +42,13 @@ function launch(bin,args,cwd,input,{started}){
   child.stderr.setEncoding('utf8').on('data',s=>err=(err+s).slice(-4000))
   child.stdin.on('error',()=>{});child.stdin.end(input)
   child.on('error',fail)
-  child.on('close',code=>{line(buffer);code?fail(Object.assign(Error('Stopped'),{code,stderr:err,stdout:out.slice(-4000)})):ok(input?last:out)})
+  child.on('close',code=>{
+   line(buffer)
+   if(code)return fail(Object.assign(Error('Stopped'),{code,stderr:err,stdout:out.slice(-4000)}))
+   const answer=input&&typeof last==='string'?last:out
+   if(!clean(answer))empty?.(err)
+   ok(answer)
+  })
   started(child)
  })
 }
@@ -111,9 +118,13 @@ function create({codex=['codex'],pick=()=>({}),file=path.join(__dirname,'.zq-wor
    if(mine.stopped)return
    phase(job,'working')
    const words=prompt(job.name,job.id,text),[bin,args]=command(job.name,words,codex,job.pick)
-   let answer
+   let answer,why=''
    try{
-    answer=clean(await execute(bin,args,job.dir,job.name==='Codex'?words:'',{started(c){
+    answer=clean(await execute(bin,args,job.dir,job.name==='Codex'?words:'',{empty(stderr){
+     if(/["']?command["']? permission.*(?:auto-denied|refused|cannot prompt)/i.test(stderr))
+      why='I tried to run a terminal command, but it was refused because nobody could approve it here.'
+     else if(stderr.trim())why=reason(job.name,{stderr})
+    },started(c){
      mine.child=c
      timer=setTimeout(()=>{timedOut=true;endProcess(c)},wait)
     }})).slice(0,maxAnswer)
@@ -122,9 +133,11 @@ function create({codex=['codex'],pick=()=>({}),file=path.join(__dirname,'.zq-wor
    }finally{clearTimeout(timer);mine.child=null}
    if(mine.stopped)return
    phase(job,'publishing')
-   const url=await alone(()=>publish(job,answer||'No summary was given.'))
+   const summary=answer||'No summary came back.'+(why?' '+why:'')
+   const url=await alone(()=>publish(job,summary))
+   if(!answer&&!url)throw Error('No answer came back and no files changed.'+(why?' '+why:''))
    job.phase='done'
-   tell(job,(answer||'I finished, but left no summary.')+'\n\n'+(url?'Office note: draft pull request #'+url.split('/').at(-1)+' is open. Look at it on Zach’s computer.':'Office note: no files changed, so there is no pull request. Issue #'+job.id+' is still open.'))
+   tell(job,summary+'\n\n'+(url?'Office note: draft pull request #'+url.split('/').at(-1)+' is open. Look at it on Zach’s computer.':'Office note: no files changed, so there is no pull request. Issue #'+job.id+' is still open.'))
   }catch(e){
    if(mine.stopped)return
    job.phase='failed'
