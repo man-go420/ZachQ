@@ -37,7 +37,7 @@ dialog a{color:#65eded} #assignment{width:100%}details{margin:12px 0}summary{cur
 .monitor .chin i{width:9px;height:9px;border-radius:50%;background:#4dff7a;box-shadow:0 0 7px #4dff7a}
 .monitor .stand{flex:none;width:190px;height:24px;background:linear-gradient(#8f8467 50%,#c9be9f 50%);border:3px solid #5d543f;border-top:0;border-radius:0 0 10px 10px}
 @media(max-width:560px),(max-height:560px){.monitor .case{padding:9px 9px 0}.monitor .screen{padding:12px}.monitor .stand{display:none}}</style>
-<main><header><strong>Zach<b>Q</b></strong> <small>LIVING OFFICE</small><span class=end id=live>Local office</span><button onclick="panel('Pam')">Ask Pam</button><button onclick="panel('Board')">Board</button><button onclick="panel('Showroom')">Showroom</button><button onclick="panel('GitHub')">GitHub</button><button onclick="panel('Relay')">Relay test</button><button id=studio onclick="panel('Studio')">Studio</button><button id=level onclick="switchFloor()">↓ Workshop</button><button id=cargo onclick="panel('Warehouse')">Warehouse</button><button id="tubeButton" aria-live="polite" onclick="openInbox()">✉ Info tube</button><button onclick="panel('Projects')">★ Milestones</button><button onclick="panel('Zach')">Zach</button></header>
+<main><header><strong>Zach<b>Q</b></strong> <small>LIVING OFFICE</small><span class=end id=live>Local office</span><button onclick="panel('Pam')">Ask Pam</button><button onclick="panel('Board')">Board</button><button onclick="panel('Showroom')">Showroom</button><button onclick="panel('GitHub')">GitHub</button><button onclick="panel('Relay')">Relay test</button><button id=studio onclick="panel('Studio')">Studio</button><button id=level onclick="switchFloor()">↓ Workshop</button><button onclick="panel('Hoops')">Hoops</button><button id=cargo onclick="panel('Warehouse')">Warehouse</button><button id="tubeButton" aria-live="polite" onclick="openInbox()">✉ Info tube</button><button onclick="panel('Projects')">★ Milestones</button><button onclick="panel('Zach')">Zach</button></header>
 <canvas width=1344 height=756></canvas><footer><span id=msg>Click any floor to walk, in every room · Right-click for actions · Tap a desk to talk</span><button class=end onclick="panel('Codex')">Open terminal ↗</button></footer></main>
 <dialog id=pop></dialog><div id=menu hidden></div>
 <script src="life.js"></script>
@@ -802,6 +802,8 @@ function animateStaff(i,speed){
  const mode=i===0?activity():'Desk'
  let goal=p.node,key=p.key,line=p.line,level=p.floor??a.home
  const task=onTask(i)
+ if(court?.a===a&&!task){goal=16;level=1;key='hoops';line='Practice time'}
+ else if(key==='hoops'){goal=life.idle[i][0];key='idle';line=''}
  if(task||a.returning||mode==='Coffee'){
   key='work';line='';level=a.home
   goal=task||a.returning?life.desks[i]:1
@@ -849,16 +851,161 @@ function speech(a,placed){
  r(x-6,y+h,12,5,ink);r(x-3,y+h-2,6,5,fill)
  rows.forEach((s,i)=>text(s,x,y+20+18*i,ink,14))
 }
+// Gemini's gather, jump, release and follow-through, scaled to the existing sheets.
+function shotPose(u,cat){
+ const s=cat?35/78:1
+ const frames=[[0,0,14,-44,0],[.15,-4,14,-36,.08],[.38,30,4,-84,-.26],[.7,4,-4,-64,.12],[1,0,14,-44,0]]
+ const i=frames.findIndex((f,k)=>k&&u<=f[0]),a=frames[i-1],b=frames[i]
+ const [,lift,x,y,tilt]=a.map((v,j)=>v+(b[j]-v)*(u-a[0])/(b[0]-a[0]))
+ return {lift:s*lift,x:s*x,y:s*y,tilt}
+}
+const courtRoster=()=>[me,...team,pam,...cats]
+const jersey=a=>a===me?'Zach':a.name||a.label
+function shooting(a){
+ const record=(S.shooting??={})[jersey(a)]??={xp:0,made:0,shots:0}
+ let points=0,level=1
+ while(level<99){
+  points+=Math.floor(level+300*2**(level/7))
+  if(record.xp<Math.floor(points/4))break
+  level++
+ }
+ return {record,level,chance:Math.round(25+65*(level-1)/98)}
+}
+let court=null,nextCourt=45000,rotation=1,pamGoingHome=false
+function occupied(a){
+ const i=team.indexOf(a)
+ if(i>=0)return onTask(i)||a.returning||a.held>t||a.reactUntil>t||i===0&&activity()==='Coffee'
+ if(a===pam)return pamBusy||pamGoingHome||pam.call>=0
+ if(a===me)return ride||me.move||me.chase
+ return a.aboard||a.toy
+}
+function gym(){
+ return '<p>Play five shots in the warehouse. Idle teammates take turns automatically. Work takes priority.</p>'+
+ courtRoster().map((a,i)=>{
+  const {record:r,level,chance}=shooting(a)
+  return '<p><button onclick="bookCourt('+i+')" '+(court||occupied(a)?'disabled':'')+'>'+jersey(a)+'</button> · Lv '+level+' · '+r.xp+' XP · '+r.made+'/'+r.shots+' made · '+chance+'%'+(occupied(a)?' · Busy':'')+'</p>'
+ }).join('')+(court?'<button onclick="endPractice();panel(\'Hoops\')">Stop '+jersey(court.a)+'’s practice</button>':'')
+}
+function bookCourt(i,auto=false){
+ const a=courtRoster()[i]
+ if(court||occupied(a)||!auto&&ride)return
+ if(!auto){pop.close();if(!floor)switchFloor()}
+ court={a,left:5,start:0,by:t+40000}
+ if(team.includes(a))return
+ const f=a===me?floor:a.level,spot=aisles[f][f?16:stairs[0]]
+ if(a===pam){pam.seated=0;pam.call=-1;pam.key=''}
+ if(cats.includes(a))sendCat(a,...spot,'court')
+ else walk(...spot,null,a)
+}
+function endPractice(){
+ if(!court)return
+ const a=court.a
+ court=null;nextCourt=t+30000
+ if(a===pam){
+  if(a.level){pamGoingHome=true;walk(...aisles[1][stairs[1]],null,a)}
+  else pamWalk(pamSeat)
+ }
+ if(cats.includes(a)&&!a.toy&&!a.aboard){a.goal='floor';a.next=t+1000}
+}
+function practiceFrame(speed){
+ if(pamGoingHome){
+  step(pam,speed)
+  if(!pam.path.length){
+   pamGoingHome=false;pam.level=0;[pam.x,pam.y]=aisles[0][stairs[0]];pamWalk(pamSeat)
+  }
+ }
+ if(!court&&t>=nextCourt){
+  nextCourt=t+5000
+  bookCourt(rotation,true)
+  rotation=rotation%(courtRoster().length-1)+1
+ }
+ if(!court)return
+ const {a}=court
+ if(occupied(a)||t>court.by||a===me&&!floor)return endPractice()
+ if(a!==me&&!team.includes(a)){
+  step(a,speed)
+  if(!a.path.length&&!a.level){
+   a.level=1;[a.x,a.y]=aisles[1][stairs[1]]
+   walk(...aisles[1][16],null,a)
+  }
+ }
+ if(a.path.length||a!==me&&a.level!==1||Math.hypot(a.x-342,a.y-392)>15){
+  if(court.start||a===me&&!a.path.length)endPractice()
+  return
+ }
+ if(!court.start){
+  a.flip=true
+  court.start=t||1;court.hit=Math.random()*100<shooting(a).chance;court.scored=false
+ }
+ const elapsed=t-court.start
+ if(elapsed>=1980&&!court.scored){
+  court.scored=true
+  const {record:r,level}=shooting(a),xp=court.hit?25:8
+  r.shots++;r.made+=Number(court.hit);r.xp+=xp;save()
+  court.result=(court.hit?'Swish!':'Miss')+' +'+xp+' XP'+(shooting(a).level>level?' · Level up!':'')
+  if(floor)msg.textContent=jersey(a)+' · '+court.result
+ }
+ if(elapsed>=3000){
+  if(!--court.left)return endPractice()
+  court.start=0
+ }
+}
+function paintShot(a){
+ const u=Math.min(1,(t-court.start)/3000),cat=cats.includes(a),p=shotPose(calm?0:u,cat)
+ const size=cat?52:88,img=art[cat?a.sheet:lookOf(jersey(a))]
+ c.save();c.translate(a.x,a.y-p.lift);c.rotate(p.tilt)
+ if(img)c.drawImage(img,0,128,128,128,-size/2,-size*.95,size,size)
+ c.restore()
+ let x=a.x-p.x,y=a.y+p.y-p.lift
+ if(!calm&&u<.62){
+  const s=cat?.45:1
+  c.save();c.lineCap='round'
+  for(const [width,color] of [[10,ink],[6,cat?'#9c8273':'#f4bd8a']]){
+   c.beginPath();c.moveTo(a.x-12*s,a.y-42*s-p.lift);c.lineTo(x-9*s,y+16*s);c.lineTo(x,y+6*s)
+   c.lineWidth=width*s;c.strokeStyle=color;c.stroke()
+  }
+  c.restore()
+ }
+ if(!calm&&u>.38){
+  const q=shotPose(.38,cat),v=Math.min(1,(u-.38)/.28),dx=court.hit?0:23
+  x=a.x-q.x+(242+dx-a.x+q.x)*v
+  y=a.y+q.y-q.lift+(223-a.y-q.y+q.lift)*v-344*v*(1-v)
+  if(u>.66){
+   const w=(u-.66)/.34
+   x+=court.hit?12*w:68*w
+   y+=104*w- (court.hit?0:210*w*(1-w))
+  }
+ }
+ c.save();c.translate(x,y);if(!calm)c.rotate(u*12)
+ c.fillStyle='#f78b35';c.strokeStyle='#442316';c.lineWidth=1.6
+ c.beginPath();c.arc(0,0,9,0,Math.PI*2);c.fill();c.stroke()
+ c.beginPath();c.moveTo(-9,0);c.lineTo(9,0);c.moveTo(0,-9);c.lineTo(0,9)
+ for(const d of [-1,1]){c.moveTo(d*6,-6);c.quadraticCurveTo(d*2,0,d*6,6)}
+ c.stroke();c.restore()
+ if(court.scored)text(court.result,a.x,a.y-98,court.hit?green:gold,15)
+}
+function warehouseLights(){
+ if(!floor)return
+ const tick=calm?0:Math.floor(t/220),colors=['#4ade80','#facc15','#60a5fa','#f87171']
+ // Rack activity, arcade, chilled crates and tube sorter.
+ for(const [x,y] of [[334,184],[389,164],[438,147],[646,250],[50,349],[396,279],[451,304],[517,321],[953,329]]){
+  for(let i=0;i<4;i++)r(x+i*4,y-i*2,3,3,colors[(tick+i)%4])
+ }
+ c.save();c.translate(499,122);c.transform(1,.48,0,1,0,0)
+ const count=bossPulls.length||pamBoard.pulls.length
+ for(let i=0;i<3;i++){
+  r(0,15*i,128,2,'#335562')
+  r((tick*4+i*36)%120,15*i-1,7,4,colors[i])
+ }
+ text(count?count+' PR':'GIT',61,49,ice,12)
+ c.restore()
+}
 function paintStaff(a){
  const moving=a.path.length
  sprite(a,lookOf(a.name),t<a.struck?10:0)
  if(moving)return
  if(a.key==='coffee'){const x=a.x+(a===pam?8:17),y=a.y-(a===pam?34:40);r(x,y,12,13,white);r(x+1,y+1,10,3,'#603b26')}
- if(a.key==='hoops'){
-  const f=((t-a.since)%2500)/2500
-  const u=Math.min(1,f*1.55),x=a.x-16+(242-a.x+16)*u,y=a.y-58+(223-a.y+58)*u-400*u*(1-u)
-  if(u<1){r(x-8,y-8,16,16,ink);r(x-6,y-6,12,12,'#ee8839');r(x-1,y-6,2,12,ink)}
- }
+
 }
 function staffFrame(speed){
  // Zach gives a chair back when its owner comes for it.
@@ -1085,6 +1232,7 @@ function somewhere(level,ok=()=>true){
 }
 function catFrame(speed){
  for(const cat of cats){
+  if(court?.a===cat)continue
   if(cat.toy){playFrame(cat,speed);continue}
   if(cat.path.length){
    step(cat,speed*(cat.aboard?.85:.55))
@@ -1287,12 +1435,13 @@ function draw(time){
   paintDoors()
   paintCoffee()
  }
- paintScreens();
+ paintScreens();warehouseLights();
  (floor?guestNames:agents).forEach((name,i)=>{
   const k=prizes.indexOf(S.prizes[name]),[x,y]=prizePos[floor*3+i]
   if(k>=0&&art.awards)c.drawImage(art.awards,54+k%5*257,41+Math.floor(k/5)*234,206,205,x-19,y-36,38,38)
   else if(S.prizes[name])text('★',x,y,gold,22)
  })
+ practiceFrame(speed*.8)
  staffFrame(speed)
  pamFrame(speed)
  catFrame(speed)
@@ -1307,7 +1456,7 @@ function draw(time){
  finishMove()
  // The ball lands just in front of the cat's paws.
  const here=cats.filter(a=>a.level===floor),yarn=here.filter(a=>a.toy).map(a=>({yarn:a.toy,x:a.toy.x+(a.flip?-16:16),y:a.toy.y+1})),props=floor===tree.level&&art.CatTree?[tree]:[],[,,[,low],[,high]]=ways.Elevator.ends[floor].view,gate={gate:true,y:(low+high)/2}
- for(const a of [...visible,...here,...yarn,...props,gate,me].sort((a,b)=>a.y-b.y))a===me?paintRider(me,()=>sprite(me,'Zach')):a.gate?paintGate():a.yarn?paintYarn(a):a===tree?paintBehind(tree,art.CatTree,0,0,tree.size):cats.includes(a)?paintRider(a,paintCat):paintStaff(a)
+ for(const a of [...visible,...here,...yarn,...props,gate,me].sort((a,b)=>a.y-b.y))court?.a===a&&court.start?paintShot(a):a===me?paintRider(me,()=>sprite(me,'Zach')):a.gate?paintGate():a.yarn?paintYarn(a):a===tree?paintBehind(tree,art.CatTree,0,0,tree.size):cats.includes(a)?paintRider(a,paintCat):paintStaff(a)
  here.forEach(paintHearts)
  if(parcel)drawTube()
  drawSignals()
@@ -2445,6 +2594,7 @@ function pamWalk(node){
 }
 // She tells Zach one true thing at a time. Now and then she walks to the desk it is about, or takes a coffee break.
 function pamFrame(speed){
+ if(pamGoingHome||court?.a===pam)return
  if(t<pam.rise)return
  step(pam,speed*.8)
  // She stays long enough to say hello, and waits for others to finish talking.
@@ -2665,6 +2815,7 @@ active=n;let h=''
 if(n===bossPC)h=bossDesk()
 else if(n==='Relay')h='<div id="relayBox">'+relayView()+'</div>'
 else if(n==='GitHub')h=gitHubDesk(arguments.length>1?target:'Claude')
+else if(n==='Hoops')h=gym()
 else if(n==='Studio')h=studio()
 else if(n==='Inbox')h=`<nav><button class="go" onclick="openTube('Codex')">New tube</button>${mailboxes.map(n=>`<button onclick="openTube('${n}')">${n}</button>`).join('')}</nav><div id="tubeLine"></div><h3>Unread tubes</h3><div id="previews">${previews()}</div>`
 else if(n==='Board'||n==='Meeting')h=board()
