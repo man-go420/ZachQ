@@ -2866,7 +2866,9 @@ function drawLine(key,list){
   let seen=round?.seen
   if(!seen)try{seen=JSON.parse(localStorage[store])}catch{}
   if(!Array.isArray(seen))seen=[]
-  const used=new Set(seen),ids=list.map(fingerprint)
+  const ids=list.map(fingerprint),current=new Set(ids)
+  seen=seen.filter(id=>current.has(id))
+  const used=new Set(seen)
   const remaining=ids.map((_,i)=>i).filter(i=>!used.has(ids[i]))
   round={list,ids,seen,remaining}
   rounds.set(key,round)

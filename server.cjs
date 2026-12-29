@@ -94,9 +94,13 @@ async function desk({action,name,model,effort}){
 http.createServer(async(req,res)=>{
 res.setHeader('Cache-Control','no-store')
 if('http://'+req.headers.host!==url){res.writeHead(403);return res.end()}
-if((req.url==='/life.js'||req.url==='/dialogue.js')&&req.method==='GET'){
+if(req.url==='/life.js'&&req.method==='GET'){
  res.setHeader('Content-Type','application/javascript')
- try{return res.end(fs.readFileSync(path.join(__dirname,req.url.slice(1))))}
+ return res.end(fs.readFileSync(path.join(__dirname,'life.js')))
+}
+if(req.url==='/dialogue.js'&&req.method==='GET'){
+ res.setHeader('Content-Type','application/javascript')
+ try{return res.end(fs.readFileSync(path.join(__dirname,'dialogue.js')))}
  catch{res.writeHead(404);return res.end()}
 }
 if(req.method==='GET'&&/^\/assets\/((office|warehouse|doors|awards|Zach(Moves|Big)?|(Codex|Gemini|Claude|Guest[123]?|Pam)(Sit)?|Elevator(Shaft|Car|Gate)|Stairwell|Cat(Tree|(Black|Tabby)(Big)?)|CoffeeMaker|Screens|code|research|plans|urgent|build|priority)\.webp|poses\.js)$/.test(req.url)){

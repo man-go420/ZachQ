@@ -1,4 +1,6 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),crypto=require('node:crypto')
+// Canvas and dialogue checks without subprocess, network or repository fixtures.
+const officeOnly=process.env.ZQ_OFFICE_TEST_ONLY==='1'
 const dialogueSource=fs.readFileSync(__dirname+'/dialogue.js','utf8')
 const src=fs.readFileSync(__dirname+'/life.js','utf8')+';\n'+fs.readFileSync(__dirname+'/index.html','utf8').split('<script>')[1].split('</script>')[0]
 const noop=()=>{},ctx=new Proxy({createRadialGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]||noop})
@@ -54,9 +56,29 @@ for(const script of catalogue.talks){
  const a=first(pick),again=office({},saved),round=[a,again(pick),again(pick),again(pick)]
  assert.equal(new Set(round).size,4)
  assert.notEqual(again(pick),round.at(-1))
+ const cycles={}
+ let last=''
+ for(let cycle=0;cycle<10;cycle++){
+  const lines=Array.from({length:4},()=>office({},cycles)(pick))
+  assert.equal(new Set(lines).size,4)
+  assert.notEqual(lines[0],last);last=lines.at(-1)
+ }
+ first("drawLine('reorder',['single'])")
+ assert.equal(office({},saved)("drawLine('reorder',['other','single'])"),'other')
  assert.equal(office({},saved)("drawLine('sample2',[])"),'')
  first("drawLine('edit',['one'])")
  assert.equal(office({},saved)("drawLine('edit',['two','one'])"),'two')
+ const edit=office({},saved)
+ edit("Math.random=()=>0;drawLine('changed',['old','kept']);drawLine('changed',['old','kept'])")
+ assert.equal(office({},saved)("drawLine('changed',['new','kept'])"),'new')
+ assert.equal(JSON.parse(saved['zqDialogue.changed']).length,2)
+ const corrupt={'zqDialogue.bad':'invalid json'}
+ assert.equal(office({},corrupt)("drawLine('bad',['OK'])"),'OK')
+ const denied=new Proxy({},{get(o,k){if(String(k).startsWith('zqDialogue.'))throw Error('No storage');return o[k]},set(o,k,v){if(String(k).startsWith('zqDialogue.'))throw Error('No storage');o[k]=v;return true}})
+ assert.equal(office({},denied)("drawLine('blocked',['OK'])"),'OK')
+ const shuffle=office()
+ shuffle("Math.random=()=>0.99")
+ assert.equal(shuffle("drawLine('shuffle',['a','b','c'])"),'c')
  assert(!saved['zqDialogue.sample'].includes('alpha'))
  first(`{
   const list=Array.from({length:3000},(_,i)=>'Example '+i)
@@ -84,6 +106,7 @@ for(const script of catalogue.talks){
   const start=talks[0].lines[0].text
   assert(['First','Second'].includes(start))
   assert.notEqual(exchange([b,a])[0].text,start)
+  b.x=900;talkFrame(0);assert(!talks[0]);b.x=510
   a.until=b.until=0;talks[0]=null
   for(const key of ['tube','elbow','kick','fired']){
    converse(0,[{a,text:'Wait'}]);assert(a.until>t)
@@ -97,6 +120,28 @@ for(const script of catalogue.talks){
   t+=59000;zachFrame();assert(me.until<=t)
   t+=1000;zachFrame();assert(me.until>t)
  }`)
+}
+// Run the real bundler with an in-memory output, then execute its embedded scripts.
+{
+ let html=''
+ const fakeFs={...fs,writeFileSync:(_file,text)=>{html=text}}
+ vm.runInNewContext(fs.readFileSync(__dirname+'/build-standalone.cjs','utf8'),{
+  __dirname,process:{argv:['node','build-standalone.cjs']},
+  require:name=>name==='node:fs'?fakeFs:require(name)
+ })
+ assert(!html.includes('<script src="dialogue.js">'))
+ const bundled=vm.createContext({module:{exports:{}}})
+ for(const script of html.matchAll(/<script>([\s\S]*?)<\/script>/g)){
+  if(script[1].includes('const Dialogue='))vm.runInContext(script[1],bundled)
+ }
+ assert.equal(Object.keys(bundled.module.exports.lines).length,names.length)
+ fakeFs.existsSync=file=>String(file).endsWith('dialogue.js')?false:fs.existsSync(file)
+ vm.runInNewContext(fs.readFileSync(__dirname+'/build-standalone.cjs','utf8'),{
+  __dirname,process:{argv:['node','build-standalone.cjs']},
+  require:name=>name==='node:fs'?fakeFs:require(name)
+ })
+ assert(!html.includes('const Dialogue=')&&!html.includes('<script src="dialogue.js">'))
+ assert(fs.readFileSync(__dirname+'/server.cjs','utf8').includes("req.url==='/dialogue.js'&&req.method==='GET'"))
 }
 console.log('Passed: dialogue catalogue, saved rounds, changed lists, missing data, routine pairs, interruptions and Zach timing.')
 async function test(){
@@ -641,8 +686,7 @@ async function boardTest(){
 }
 boardTest().catch(e=>{console.error(e);process.exitCode=1})
 console.log('Passed: issue owner parsing and reviewed selection without automatic sends.')
-require('./team-test.cjs')
-require('./pulls-test.cjs')
+if(!officeOnly){require('./team-test.cjs');require('./pulls-test.cjs')}
 const bossOffice=office()
 bossOffice(`
 cv.getBoundingClientRect=()=>({left:0,top:0,width:1344,height:756})
@@ -754,12 +798,14 @@ assert(relayView().includes('Manual assistance'))
 `)
 assert.throws(()=>require('./relay.cjs').request('Other','123456abcdef','Zach'))
 assert.throws(()=>require('./relay.cjs').request('Codex','x; invalid','Zach'))
+if(!officeOnly){
 require('./relay-test.cjs')
 require('./pam-test.cjs')
 require('./talk-test.cjs')
 require('./desk-test.cjs')
 // In its own process: the long game checks below would hold up its network check until that times out.
 require('node:child_process').execFileSync(process.execPath,[require.resolve('./update-test.cjs')],{stdio:'inherit',timeout:60000})
+}
 // The server sends only listed pictures, so a new one must be added there too. The offline copy has its own list.
 {const fs=require('node:fs'),read=f=>fs.readFileSync(require('node:path').join(__dirname,f),'utf8'),served=RegExp(/GET'&&\/(\^\\\/assets.*?)\/\.test/.exec(read('server.cjs'))[1]),bundled=read('build-standalone.cjs')
 for(const f of fs.readdirSync(require('node:path').join(__dirname,'assets')).filter(f=>f.endsWith('.webp')&&!['crew.webp','mail.webp'].includes(f)))assert(served.test('/assets/'+f)&&bundled.includes("'"+f.slice(0,-5)+"'"),f+' is not served')}
@@ -951,9 +997,9 @@ openTube('Zach');assert(!mailbox('Zach').includes('Old note'));assert.equal(JSON
 markTube(2);ticks+=readStay;assert(mailbox('Zach').includes('No new capsules')&&mailbox('Zach').includes('Show 3 older'))
 Date.now=realNow
 `)
-require('./work-test.cjs')
+if(!officeOnly)require('./work-test.cjs')
 // On its own, because it stands in for the same project folders as work-test.cjs.
-require('node:child_process').execFileSync(process.execPath,[require.resolve('./costs-test.cjs')],{stdio:'inherit',timeout:60000})
+if(!officeOnly)require('node:child_process').execFileSync(process.execPath,[require.resolve('./costs-test.cjs')],{stdio:'inherit',timeout:60000})
 const workOffice=office({protocol:'http:'})
 ;(async()=>{
  workOffice(`
@@ -1124,7 +1170,7 @@ async function pamTest(){
 }
 pamTest().catch(e=>{console.error(e);process.exitCode=1})
 console.log('Passed: relay prompt parity, incorrect and replayed replies, three desk routes and final inbox.')
-if(process.env.GITHUB_ACTIONS==='true'&&process.platform==='linux'||process.env.ZQ_BROWSER)require('./relay-browser-test.cjs')
+if(!officeOnly&&(process.env.GITHUB_ACTIONS==='true'&&process.platform==='linux'||process.env.ZQ_BROWSER))require('./relay-browser-test.cjs')
 
 office()(`{
  for(let i=0;i<courtRoster().length;i++){
