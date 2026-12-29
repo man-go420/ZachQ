@@ -71,12 +71,20 @@ function codexUsed(u){
  const tokens=tokensOf({input:Math.max(0,count(u.input_tokens)-cached-write),cached,write,output:count(u.output_tokens)})
  return tokens&&{tokens}
 }
-// Reads the JSON that claude and agy print. Plain text still counts as an answer, but its use is then not reported.
+function deepSeekUsed(r){
+ const u=r.usage
+ if(!u)return null
+ const cached=count(u.prompt_cache_hit_tokens),input=u.prompt_cache_miss_tokens===undefined?Math.max(0,count(u.prompt_tokens)-cached):count(u.prompt_cache_miss_tokens)
+ const tokens=tokensOf({input,cached,output:count(u.completion_tokens)})
+ return tokens&&{model:short(r.model,80),tokens}
+}
+// Reads the JSON that claude, agy and deepseek.cjs print. Plain text still counts as an answer, but its use is then not reported.
 function readReply(name,stdout){
  const raw=String(stdout||'').trim()
  let r
  try{r=JSON.parse(raw);if(Array.isArray(r))r=r.filter(m=>m?.type==='result').at(-1)}catch{}
  if(!r||typeof r!=='object')return /^[{[]/.test(raw)?{answer:'',error:'The reply could not be read.',used:null}:{answer:raw,error:'',used:null,plain:true}
+ if(name==='DeepSeek')return {answer:typeof r.answer==='string'?r.answer:'',error:typeof r.error==='string'?r.error:'',used:deepSeekUsed(r)}
  const claude=name==='Claude',text=claude?r.result:r.response
  const answer=typeof text==='string'?text:''
  const failed=claude?r.is_error===true:!!r.error||/error|fail/i.test(r.status||'')

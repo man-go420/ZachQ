@@ -88,16 +88,17 @@ function localTask(action,payload){return workers.get('Codex').adapter(action,pa
 
 function esc(v){return String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')}
 let state={log:[],status:'Offline'},after=null,parcel=null,active='',clip=[],draft='',t=0
-const agents=['Codex','Gemini','Claude'],guestNames=['Guest 1','Guest 2','Guest 3'],colors=[green,ice,gold]
+// Coders can change ZachQ itself. DeepSeek only talks, through its own paid connection.
+const coders=['Codex','Gemini','Claude'],agents=[...coders,'DeepSeek'],guestNames=['Guest 1','Guest 2','Guest 3']
 function r(a,b,w,h,k){c.fillStyle=k;c.fillRect(Math.round(a),Math.round(b),w,h)}
 function text(s,a,b,k=white,z=8){c.fillStyle=k;c.textAlign='center';c.font='bold '+z+'px monospace';c.fillText(s,Math.round(a),Math.round(b))}
 const art={},capsules=['code','research','plans','urgent','build','priority']
 let floor=0,hover=null,previous=0
 const floors=['office','warehouse']
-const crew=['Zach','Gemini','Codex','Claude','Guest','Guest1','Guest2','Guest3','Pam']
+const crew=['Zach','Gemini','Codex','Claude','Guest','Guest1','Guest2','Guest3','Pam','DeepSeek']
 const prizes=['Golden coffee mug','Brass capsule','Off-road buggy','Golden floppy','Green CRT','Rubber duck debugger','Cyan crystal','Vacuum-tube lamp','Cactus','Arcade cabinet','Bug-squasher shield','Brass stapler','Lightning badge','Code books','Keyboard crown']
-// The three desks on the main floor, then the three guest desks in the workshop.
-const prizePos=[[538,338],[698,404],[853,475],[430,602],[657,487],[789,557]]
+// The desks on the main floor, then the three guest desks in the workshop.
+const prizePos=[[[538,338],[698,404],[853,475],[784,180]],[[430,602],[657,487],[789,557]]]
 function awards(name){
  return `<p>${name} · One new collectible per milestone. ${Math.min(15,1+S.wins.length)} / 15 available.</p><div class="prizes">`+
  prizes.map((label,i)=>`<button ${i>S.wins.length?'disabled':''} onclick="equip('${name}',${i})"><span style="background-position:${i%5*25}% ${Math.floor(i/5)*50}%"></span>${i>S.wins.length?'🔒 ':''}${label}</button>`).join('')+`</div><button onclick="equip('${name}',-1)">Clear desk</button>`
@@ -213,7 +214,8 @@ Object.assign(me,{x:460,y:485})
 // Named spots people walk to, in original reference pixels.
 const aisles=[
  [[290,298],[396,184],[716,171],[238,238],[600,672],[460,485],[520,445],[666,527],[742,583],[960,700],[908,690],[1009,518],[1104,580],[1168,378],[1040,262],[672,464],[525,396],[821,536],[250,574],[274,507],[850,222],[1280,600],[372,184],[416,172],
-  [572,388],[712,462],[865,522],[420,380],[600,480],[640,560],[880,372],[1000,480],[760,600]],
+  [572,388],[712,462],[865,522],[420,380],[600,480],[640,560],[880,372],[1000,480],[760,600],
+  [866,216],[826,246],[796,334]],
  [[1005,463],[907,417],[768,342],[706,530],[525,416],[478,664],[336,551],[247,601],[447,686],[640,718],[690,552],[842,626],[925,662],[1035,595],[1120,523],[1220,470],[342,392],[118,404],[540,290],
   [500,640],[702,522],[858,602],[420,520],[300,420],[560,440],[640,360],[960,480],[1020,612]]
 ]
@@ -238,8 +240,8 @@ const ground=[
   [[[356,186],[396,158],[440,174],[496,206],[520,230],[522,262],[492,262],[488,226],[440,190],[396,198]]],
   // Library, around the table.
   [[[640,236],[640,180],[668,140],[684,146],[716,162],[792,132],[794,112],[752,86],[768,80],[816,106],[820,124],[768,150],[718,176],[690,170],[666,182],[664,236]]],
-  // File room.
-  [[[772,296],[772,248],[826,224],[866,204],[900,178],[930,170],[938,180],[908,196],[844,230],[800,250],[798,306]]],
+  // DeepSeek's room, in front of both desks.
+  [[[772,296],[772,260],[806,225],[872,194],[892,186],[916,196],[908,212],[850,242],[804,264],[798,306]]],
   // Testing lab.
   [[[904,376],[908,340],[962,290],[1000,250],[1040,230],[1078,242],[1098,260],[1004,308],[938,350],[936,386]]],
   // GitHub room.
@@ -288,7 +290,9 @@ const ground=[
   {base:[[1190,606],[1228,622],[1252,610]],shapes:[[[1190,574],[1203,566],[1203,450],[1222,450],[1222,566],[1252,580],[1252,610],[1228,622],[1190,606]]]},
   {base:[[944,404],[994,404]],shapes:[[[946,352],[966,342],[992,352],[982,404],[956,404]]]},
   {base:[[424,262],[444,262]],shapes:[[[424,160],[442,160],[452,222],[452,248],[438,260],[420,248],[420,224]]]},
-  {base:[[0,999],[1344,999]],see:.3,shapes:[[[588,196],[602,184],[722,258],[862,330],[856,346],[708,276]],[[486,250],[488,236],[588,194],[594,208],[500,252],[500,300],[484,300]],[[424,148],[436,130],[552,78],[560,92],[444,144],[442,160],[424,160]]]}
+  {base:[[0,999],[1344,999]],see:.3,shapes:[[[588,196],[602,184],[722,258],[862,330],[856,346],[708,276]],[[486,250],[488,236],[588,194],[594,208],[500,252],[500,300],[484,300]],[[424,148],[436,130],[552,78],[560,92],[444,144],[442,160],[424,160]]]},
+  // The wall between DeepSeek's room and the testing lab.
+  {base:[[800,326],[835,308],[1030,208]],shapes:[[[835,229],[1030,129],[1030,208],[835,308]]]}
  ]},
  {areas:[
   // Workshop floor, around the pallets and the four benches.
@@ -626,7 +630,7 @@ const chairs=[
  {x:451,y:713,back:true,shapes:[[[420,660],[444,669],[446,715],[440,715],[440,698],[422,690]]]},
  {x:502,y:738,back:true,shapes:[[[471,688],[492,695],[496,741],[488,741],[488,724],[472,716]]]},
  // Desks and the front desk.
- {x:568,y:384,flip:true,owner:0},{x:708,y:456,flip:true,owner:1},{x:861,y:526,flip:true,owner:2},{x:274,y:512,flip:true,owner:'Pam'},
+ {x:568,y:384,flip:true,owner:0},{x:708,y:456,flip:true,owner:1},{x:861,y:526,flip:true,owner:2},{x:866,y:216,flip:true,back:true,owner:6},{x:919,y:194,back:true},{x:274,y:512,flip:true,owner:'Pam'},
  {x:503,y:638,level:1,back:true,owner:3,shapes:[[[481,595],[501,599],[504,612],[494,618],[486,612]]]},
  {x:863,y:600,level:1,back:true,owner:5,shapes:[[[841,546],[861,552],[862,566],[850,570],[842,562]]]}
 ].map(v=>({level:0,flip:false,back:false,label:'Sit here',lift:0,...v}))
@@ -699,9 +703,10 @@ function windowPreview(){return typeof window!=='undefined'&&window.standaloneOf
 let world=hosted?null:JSON.parse(localStorage.zqClock||'null')||life.create()
 let lastVisit=JSON.parse(localStorage.zqVisit||'null'),summary=JSON.parse(localStorage.zqSummary||'null')
 const team=life.names.map((name,i)=>{
- const level=Math.floor(i/3),[x,y]=aisles[level][life.desks[i]]
+ const level=life.home(i),[x,y]=aisles[level][life.desks[i]]
  return Object.assign(i?{x,y,path:[]}:coder,{name,level,home:level,goal:life.desks[i],since:0,line:'',until:0})
 })
+const mate=name=>team.find(a=>a.name===name)
 function checkpoint(now){
  if(!world)return
  lastVisit={now,breaks:world.breaks,chats:world.chats,practice:world.practice}
@@ -734,8 +739,9 @@ function roster(){
  let h=state.clockWarning?'<p>'+esc(state.clockWarning)+'</p>':''
  for(let f=0;f<2;f++){
   h+='<h3>'+(f?'Workshop':'Main floor')+'</h3>'
-  for(let i=f*3;i<f*3+3;i++){
-   const actor=team[i],plan=world.plans[i]
+  for(const [i,actor] of team.entries()){
+   if(actor.home!==f)continue
+   const plan=world.plans[i]||{key:'idle'}
    const label=actor.returning?'Returning to desk':onTask(i)?'On assignment':plan.key==='work'?'Finishing up':life.actions[plan.key][0]
    h+='<div class="staff"><b>'+actor.name+'</b><span>'+(actor.path.length?'Walking · ':'')+label+'</span></div>'
   }
@@ -773,7 +779,7 @@ function acknowledge(a){
 // Someone with a tube to answer or a task to do sits in their cubicle until it is finished.
 function onTask(i){
  if(i===0&&state.busy)return true
- if(i<3)return tubesLeft(team[i])||!!workOf(team[i].name)
+ if(agents.includes(team[i].name))return tubesLeft(team[i])||!!workOf(team[i].name)
  return cards.some(a=>a.stage==='accept'&&(a.tube==='Claude'?5:a.tube==='Codex'?3:4)===i)
 }
 // Tubes still to answer count while the line is paused too. An assistant at the desk, or on the way there,
@@ -890,7 +896,7 @@ function paintSparks(){
 }
 function animateStaff(i,speed){
  if(team[i].held>t)return
- const a=team[i],p=world?.plans[i]||{node:life.desks[i],key:'desk',line:''}
+ const a=team[i],p=world?.plans[i]||world&&i>5&&{node:life.idle[i][Math.floor((world.tick||0)/4)%2],key:'idle',line:''}||{node:life.desks[i],key:'desk',line:''}
  if(a.reactUntil>t){step(a,speed);return}
  if(a.returning&&a.goal===life.desks[i]&&!a.path.length&&t>=a.atDeskUntil){
   a.returning=false
@@ -1127,10 +1133,10 @@ if(typeof window!=='undefined'){
 // Each station has a hit rectangle and an approach node.
 const zones=[
  [['Mail',410,205,48,73,1],['Codex',445,270,170,140,16],['Gemini',601,322,154,140,15],['Claude',745,391,223,146,17],
- ['Meeting',33,172,322,157,0],['Cafe',259,30,256,151,1],['Library',540,5,298,129,2],['Files',775,111,180,105,20],
+ ['Meeting',33,172,322,157,0],['Cafe',259,30,256,151,1],['Library',540,5,298,129,2],['DeepSeek',768,116,130,116,20],['Perplexity',898,96,120,96,20],
  ['Testing',954,170,161,112,14],['Git',1118,228,208,149,13],['Reception',80,392,271,176,18],
  ['Zach’s computer',455,598,135,112,4],['Zach',320,566,386,182,4],['Showroom',880,586,281,159,9],['Stairs',1092,471,107,120,12],['Elevator',1220,416,112,172,21]],
- [['Whiteboard',890,522,104,123,12],['Dispatch hub',926,247,103,129,1],['Elevator',1031,237,167,230,0],['Stairs',1220,295,104,155,15],
+ [['Whiteboard',890,522,104,123,12],['Dispatch hub',926,247,103,129,1],['Elevator',1031,237,167,230,0],['Files',1286,428,48,80,15],['Stairs',1220,295,104,155,15],
  ['Guest 1',390,501,184,130,5],['Guest 2',612,385,190,131,3],['Guest 3',781,465,112,128,11],['Spare workbench',555,594,210,134,9],
  ['Git',335,95,349,167,18],['Break area',40,181,264,220,17]]
 ]
@@ -1203,7 +1209,7 @@ function clock(ms,now=Date.now()){
  return d.toDateString()===new Date(now).toDateString()?time:d.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})+' '+time
 }
 function usageView(u){
- return u.limits.map(l=>`<p>${esc(l.label)}<b>${l.left}% left</b></p><div class="progress"><div style="width:${l.left}%${l.left<15?';background:#ff7198':''}"></div></div>`+
+ return u.limits.map(l=>'money' in l?`<p>${esc(l.label)}<b>${l.currency==='USD'?'$':'¥'}${l.money.toFixed(2)}</b></p>`:`<p>${esc(l.label)}<b>${l.left}% left</b></p><div class="progress"><div style="width:${l.left}%${l.left<15?';background:#ff7198':''}"></div></div>`+
   (l.resetsAt?`<small>Resets ${esc(clock(l.resetsAt))}</small>`:'')).join('')+
   (u.error?`<p role="status">${esc(u.error)}</p>`:'')+(u.checkedAt?`<small>Checked ${esc(clock(u.checkedAt))}</small>`:'')
 }
@@ -1479,12 +1485,13 @@ function showFrame(show){
  while(left>=times[i])left-=times[i++]
  return i
 }
-// The assistants' computers: Codex, Gemini and Claude upstairs, then the three guests and the spare desk downstairs.
+// The assistants' computers: Codex, Gemini, Claude and DeepSeek upstairs, then the three guests and the spare desk downstairs.
 // Code runs up the screen while its owner has a tube or a task. Otherwise the cursor blinks.
 const computers=[
  [{owner:0,x:532.5,y:304.5,w:18.5,h:16,drop:-8,glow:'#8dffa8',back:'#0d3a1b'},{owner:0,x:570.5,y:291,w:24,h:14.5,drop:0,glow:'#8dffa8',back:'#16241b',meter:true},
   {owner:1,x:673,y:374.5,w:18.5,h:16,drop:-9,glow:'#8ff6ff',back:'#0a3c48'},{owner:1,x:709.5,y:361,w:17,h:12.5,drop:0,glow:'#8ff6ff',back:'#122830',meter:true},
-  {owner:2,x:816.5,y:443.5,w:18.5,h:17,drop:-8.5,glow:'#ffd07a',back:'#4a230c'}],
+  {owner:2,x:816.5,y:443.5,w:18.5,h:17,drop:-8.5,glow:'#ffd07a',back:'#4a230c'},
+  {owner:6,x:808.8,y:135.9,w:14.6,h:17,drop:-7.7,glow:'#7fc8ff',back:'#10283f'},{owner:6,x:824.6,y:128,w:17.6,h:17,drop:-5.4,glow:'#ff9f7a',back:'#10283f',meter:true}],
  [{owner:3,x:484.5,y:544.5,w:22,h:15,drop:0},{owner:4,x:711.5,y:425.5,w:22,h:15.5,drop:0},{owner:5,x:846,y:495.5,w:22,h:15.5,drop:0},{x:616.5,y:598,w:30.5,h:20.5,drop:0}]
 ]
 const codeLines=[.8,.5,.65,.3,.9,.55,.4,.75,.6]
@@ -1521,7 +1528,7 @@ function paintScreens(){
   c.restore()
  }
 }
-// The Git room, Library and Files room on the main floor. Everything sits on the painted art, behind the people.
+// The Git room and Library on the main floor. Everything sits on the painted art, behind the people.
 const gitRackLeds=[
  [1077,326,'#6dff8d',900,.7,0],[1081,321,gold,1300,.5,200],[1089,318,pink,1700,.3,400],
  [1081,340,'#6dff8d',1100,.45,100],[1085,337,ice,600,.65,300],[1089,335,'#6dff8d',700,.6,500],
@@ -1547,16 +1554,11 @@ const gitConsoles=[
  {x:1194.5,y:300,w:20.5,h:12.5,drop:0,glow:'#8ff6ff',back:'#183540',busy:true},
  {x:1236.5,y:306.5,w:15.5,h:10,drop:7,glow:'#a5f08a',back:'#1a3a16',busy:true},{x:1260.5,y:318,w:16,h:10.5,drop:8,glow:'#a5f08a',back:'#1a3a16',busy:true}
 ]
-// Painted books and drawers that slide out: x, y, width, height, lean, way out, then how often and when.
+// Painted books that slide out: x, y, width, height, lean, way out, then how often and when.
 const shelfBooks=[
  [644.3,71,4,10,-2,1,6200,0],[648.8,86,4.2,10.5,-2,1,7100,2900],
  [701,43,3.4,11,-1.7,1,6700,1400],[706.3,55,3.6,11.5,-1.8,1,7400,4500],
  [821.4,84.5,3.6,12,1.8,-1,6500,3400],[833,91,4,10,2,-1,6900,5200]
-]
-const fileDrawers=[
- [843.3,157.2,16.4,14.6,-8,1,5200,0],[863.7,165.8,15.5,14.5,-7.5,1,6800,2600],
- [883,157.2,15.3,14.6,-7.4,1,6100,1200],[789.7,185,15.3,15,-7.5,1,7300,4100],
- [908.7,154.7,15.4,15.2,6.9,-1,6400,3100]
 ]
 // Moves one painted front out of its place, with a dark gap behind it.
 function slideOut([x,y,w,h,drop,way],far,inside){
@@ -1634,27 +1636,11 @@ function paintLibraryRoom(at){
  }
  c.globalAlpha=1
 }
-function paintFilesRoom(at){
- // Drawers slide open, their folders shuffle, and they slide shut.
- for(const drawer of fileDrawers){
-  const [x,y,w,,drop,way,period,phase]=drawer,u=((at+phase)%period)/2400
-  if(u>=1)continue
-  const out=u<.22?u/.22:u>.78?(1-u)/.22:1
-  slideOut(drawer,out*8,'#8a6d42')
-  if(out<.6)continue
-  ;['#f5d796','#79d2cf','#e88c7d'].forEach((color,i)=>{
-   const far=2+i*2,bob=out===1?Math.sin(at/140+i*2.1):0
-   c.strokeStyle=color;c.lineWidth=1.4;c.beginPath()
-   c.moveTo(x+way*far+2,y+far*.45+drop*2/w-1-bob);c.lineTo(x+w+way*far-2,y+drop+far*.45-drop*2/w-1-bob);c.stroke()
-  })
- }
-}
 function paintRoomAppliances(at=calm?1500:t){
  if(!art.office)return
  c.save()
  paintGitRoom(at)
  paintLibraryRoom(at)
- paintFilesRoom(at)
  c.restore()
 }
 function draw(time){
@@ -1671,7 +1657,7 @@ function draw(time){
  }
  paintScreens();warehouseLights();
  (floor?guestNames:agents).forEach((name,i)=>{
-  const k=prizes.indexOf(S.prizes[name]),[x,y]=prizePos[floor*3+i]
+  const k=prizes.indexOf(S.prizes[name]),[x,y]=prizePos[floor][i]
   if(k>=0&&art.awards)c.drawImage(art.awards,54+k%5*257,41+Math.floor(k/5)*234,206,205,x-19,y-36,38,38)
   else if(S.prizes[name])text('★',x,y,gold,22)
  })
@@ -2053,12 +2039,13 @@ async function deliverCard(){
  }catch(e){warehouseError(e)}
 }
 const rail={
- Zach:[[650,683],[650,631],[835,716],[924,756],[1290,756],[1319,384],[1319,250],[827,4],[659,4],[543,59],[692,142],[594,193]],
+ Zach:[[650,683],[650,631],[835,716],[924,756],[1290,756],[1319,384],[1319,250],[887,34],[827,4],[659,4],[543,59],[692,142],[594,193]],
  Suggestions:[[431,233],[431,150],[543,59],[692,142],[594,193]],
  Codex:[[491,310],[491,253],[594,193]],
  Gemini:[[636,372],[636,316],[716,275],[594,193]],
  Claude:[[780,445],[780,389],[850,347],[716,275],[594,193]],
- Warehouse:[[1214,576],[1214,452],[1319,384],[1319,250],[827,4],[659,4],[543,59],[692,142],[594,193]]
+ DeepSeek:[[887,126],[887,34],[827,4],[659,4],[543,59],[692,142],[594,193]],
+ Warehouse:[[1214,576],[1214,452],[1319,384],[1319,250],[887,34],[827,4],[659,4],[543,59],[692,142],[594,193]]
 }
 function routeTube(from,to,type){
  const name=p=>Object.keys(stops).find(n=>stops[n]===p)||'Suggestions'
@@ -2214,7 +2201,7 @@ const mailboxes=['Zach',...agents],pendingTubes=[]
 let tubeDraft='',tubeSource='Zach'
 function inboxCount(name){return S.mail.filter(([to,,,seen])=>to===name&&!seen).length}
 function signals(){
- return mailboxes.filter(inboxCount).map(n=>[n,floor?({Codex:[496,520],Claude:[877,482],Gemini:[682,417],Zach:[961,302]})[n]:stops[n]])
+ return mailboxes.filter(inboxCount).map(n=>[n,floor?({Codex:[496,520],Claude:[877,482],Gemini:[682,417],Zach:[961,302]})[n]:stops[n]]).filter(([,at])=>at)
 }
 function drawSignals(){
  for(const [name,[x,y]] of signals()){
@@ -2296,7 +2283,7 @@ function tubeView(name){
  <textarea id="idea" rows=3 maxlength=6000 placeholder="Message for ${name}…" oninput="tubeDraft=this.value">${esc(tubeDraft)}</textarea>
  <div class="caps">${['Code','Research','Plans','Urgent bug','Warehouse build','Boss priority'].map((v,i)=>`<button title="${v}" aria-label="${v}" aria-pressed="false" style="background-image:url(${art[capsules[i]]?.src||'assets/'+capsules[i]+'.webp'})" onclick="pickCapsule('${i}')"></button>`).join('')}</div>
  <label>Capsule <select id="capsule" onchange="pickCapsule(this.value)"><option value="">Desk color</option>${['Code','Research','Plans','Urgent bug','Warehouse build','Boss priority'].map((v,i)=>`<option value="${i}">${v}</option>`).join('')}</select></label>
- ${hosted&&tubeSource==='Zach'&&name!=='Zach'?`<label>Replies allowed <select id="tubeLimit" onchange="tubeLimit=Number(this.value)||quiet;switchBox('${name}')">${options([3,6,12,quiet],tubeLimit)}</select></label><small>Assistants can answer you or send tubes to each other until this many replies. Each one uses that assistant’s plan.</small>`:''}
+ ${hosted&&tubeSource==='Zach'&&name!=='Zach'?`<label>Replies allowed <select id="tubeLimit" onchange="tubeLimit=Number(this.value)||quiet;switchBox('${name}')">${options([3,6,12,quiet],tubeLimit)}</select></label><small>Assistants can answer you or send tubes to each other until this many replies. Each one uses that assistant’s plan${name==='DeepSeek'?', or your DeepSeek balance':''}.</small>`:''}
  <nav><button class=go onclick="post('${name}')">Launch to ${name}</button>${liveTube(name)?`<button onclick="post('Everyone')">Launch to everyone</button>`:''}</nav>
  ${canWork(name)?`<nav><button id="startWork" onclick="startWork('${name}')">Start work with ${name}</button></nav><small>Launch only talks. Start work lets ${name} change ZachQ itself, in its own copy, and opens a draft pull request for you.</small>`:''}
  ${role==='boss'?`<p>Send this message to a guest via Warehouse · review before sharing</p>
@@ -2315,7 +2302,7 @@ function deliverTube(from,to,body,cardId,type){
  if(!Object.hasOwn(stops,stop)||!mailboxes.includes(to)||!body.trim())return false
  S.mail.unshift([to,body,from,false,cardId]);save()
  if(agents.includes(to)&&!(to==='Codex'&&state.busy)){
-  const a=team[agents.indexOf(to)]
+  const a=mate(to)
   acknowledge(a);reaction(a,'tube','Tube delivery!',2200)
  }
  sync()
@@ -2329,7 +2316,7 @@ function deliverTube(from,to,body,cardId,type){
 // Work tubes. Only Zach's button starts one. The server runs it and reports back with a tube.
 let works={seq:0,events:[],jobs:[]}
 const busyPhases=['starting','working','publishing']
-function canWork(name){return hosted&&role==='boss'&&tubeSource==='Zach'&&agents.includes(name)}
+function canWork(name){return hosted&&role==='boss'&&tubeSource==='Zach'&&coders.includes(name)}
 function workOf(name){return works.jobs.find(j=>j.name===name&&busyPhases.includes(j.phase))}
 function receiveWork(next){
  works=next
@@ -2474,7 +2461,7 @@ function receiveLine(next){
   if(m.id<=seen)continue
   const type=m.from==='Zach'?tubeType:undefined
   const guest=guestDesks.find(n=>m.to==='Guest '+n)
-  for(const to of m.to==='Everyone'?agents:[guest?'Zach':m.to])if(deliverTube(m.from==='Office'?'Suggestions':m.from,to,m.text,null,type)){S.mail[0][5]=m.id;if(guest)S.mail[0][6]=guest}
+  for(const to of m.to==='Everyone'?line.team||coders:[guest?'Zach':m.to])if(deliverTube(m.from==='Office'?'Suggestions':m.from,to,m.text,null,type)){S.mail[0][5]=m.id;if(guest)S.mail[0][6]=guest}
  }
  // An assistant reads its tubes when its turn comes. Until then they wait at the desk.
  for(const m of S.mail)if(m[5]&&m[0]!=='Zach')m[3]||=!line.queue.includes(m[0])||line.status==='working'&&line.current===m[0]
@@ -2509,7 +2496,7 @@ async function pollLine(first){
 }
 
 function gitHubDesk(owner='Claude'){
- const chosen=agents.includes(owner)?owner.toLowerCase():'claude'
+ const chosen=coders.includes(owner)?owner.toLowerCase():'claude'
  return `<nav><a href="${gitHubURL}" target="_blank" rel="noopener">man-go420/ZachQ ↗</a><button onclick="readGitHub()">Refresh board</button></nav>
  <p><b>Claude</b> · Project manager<br>Codex · Engineering & tests<br>Gemini · Development & review</p>
  <label>Assistant <input id="worker" list="workers" value="${chosen}" maxlength="31" oninput="clearAssignment()"></label>
@@ -2573,7 +2560,7 @@ async function launchWorker(){
  }catch(e){note.textContent='Use the command in your local checkout. Windows Terminal and the assistant CLI must be installed.'}
 }
 function sendBrief(){
- const agent=pickWorker(),dest=agents.find(x=>x.toLowerCase()===agent)||'Zach'
+ const agent=pickWorker(),dest=coders.find(x=>x.toLowerCase()===agent)||'Zach'
  deliverTube('Zach',dest,$('#assignment').value)
  $('#ghNote').textContent='Delivered locally to '+dest+'. No AI started.'
 }
@@ -2769,7 +2756,7 @@ async function readPulls(){
 }
 // Local tubes put the news on each desk. Codex tubes can be staged and sent from there.
 function tellTeam(p,text){
- const owner=agents.find(a=>a.toLowerCase()===p.agent)
+ const owner=coders.find(a=>a.toLowerCase()===p.agent)
  for(const name of new Set([owner,'Claude']))if(name)deliverTube('Zach',name,text,null,5)
 }
 async function bossAction(kind,number){
@@ -2813,7 +2800,7 @@ const pamSeat=19,pamBreak=23
 const pam={name:'Pam',level:0,x:aisles[0][pamSeat][0],y:aisles[0][pamSeat][1],path:[],flip:true,goal:pamSeat,seated:1,rise:0,key:'',line:'',until:0,next:4000,turn:0}
 let pamBoard={issues:[],pulls:[],at:0,note:''},pamChat=[],pamDraft='',pamBusy=false,pamReading=null,pamError=''
 const clip70=s=>s.length>70?s.slice(0,69)+'…':s
-const staffName=slug=>agents.find(a=>a.toLowerCase()===slug)||slug
+const staffName=slug=>coders.find(a=>a.toLowerCase()===slug)||slug
 // Each entry has a full sentence, a short version for her speech bubble and the desk it is about.
 function pamFacts(){
  const now=[],zach=[],lists=[]
@@ -2919,7 +2906,7 @@ function pamFrame(speed){
  pam.turn++
  if(pam.turn%5===0){pam.next=t+30000;return pamWalk(pamBreak)}
  if(!news.length)return say(pam,ambient(pam,pam.turn%2?'phone':'idle'))
- const [,short,who]=news[pam.turn%news.length],desk=agents.indexOf(who)
+ const [,short,who]=news[pam.turn%news.length],desk=agents.includes(who)?team.indexOf(mate(who)):-1
  say(pam,short,6000)
  if(pam.turn%3===0&&desk>=0){pam.next=t+15000;pamWalk(life.idle[desk][0]);pam.call=desk}
 }
@@ -3013,12 +3000,12 @@ function workFacts(){
   add('task',state.runId,team[0],'Working on '+what+'.','Head down on '+what+'.','Still on '+what+'.')
  }
  if(!works.lost)for(const j of works.jobs){
-  const a=team[agents.indexOf(j.name)],title=quote(parseAssignment(j.title)?.task||j.title)
+  const a=mate(j.name),title=quote(parseAssignment(j.title)?.task||j.title)
   if(!a||!busyPhases.includes(j.phase))continue
   add('task',j.name+j.id+j.phase,a,...j.phase==='starting'?['Getting ready to work on '+title+'.']:j.phase==='publishing'?['Opening the pull request for '+title+'.']:['Working on '+title+'.','Head down on '+title+'.','Still on '+title+'.'])
  }
  if(line.status==='working'&&!line.lost)for(const name of line.queue){
-  const a=team[agents.indexOf(name)],m=line.messages.findLast(m=>[name,'Everyone'].includes(m.to)&&m.from!==name)
+  const a=mate(name),m=line.messages.findLast(m=>[name,'Everyone'].includes(m.to)&&m.from!==name)
   const from=m&&m.from!=='Office'?' from '+m.from:''
   if(!a)continue
   if(name===line.current)add('tube',name+line.seq,a,'Answering a tube'+from+'.','Writing back. The tube was'+(from||' for me')+'.')
@@ -3027,7 +3014,7 @@ function workFacts(){
  // GitHub is read about once a minute. When that keeps failing, old news is dropped.
  const fresh=Date.now()-pamBoard.at<660000
  if(fresh)for(const p of pamBoard.pulls){
-  const a=team[agents.findIndex(n=>n.toLowerCase()===p.agent)],n='#'+p.number,title=quote(parseAssignment(p.title)?.task||p.title)
+  const a=mate(staffName(p.agent)),n='#'+p.number,title=quote(parseAssignment(p.title)?.task||p.title)
   if(!a)continue
   const id=p.number+(p.blocked||'')
   if(p.changesRequested)add('changes',id,a,n+' came back with changes to make.','I got notes on '+n+', '+title+'.')
@@ -3043,7 +3030,7 @@ function workFacts(){
  // An assigned issue only comes up when there is nothing further along to mention.
  const busy=new Set(facts.map(x=>x.a))
  if(fresh)for(const x of pamBoard.issues){
-  const p=parseAssignment(x.title),a=p&&team[agents.findIndex(n=>n.toLowerCase()===p.owner)]
+  const p=parseAssignment(x.title),a=p&&mate(staffName(p.owner))
   if(a&&!busy.has(a))add('list',x.number,a,'#'+x.number+' is on my list. '+quote(p.task)+'.',quote(p.task)+' has my name on it.')
  }
  return facts
@@ -3191,6 +3178,11 @@ function banterFrame(){
  }
  if(noisy<0&&!me.reply)zachFrame()
 }
+// DeepSeek is paid for by use, and only takes part once Zach has given it a key.
+function deskHint(n){
+ return n!=='DeepSeek'?'':' It talks and gives second opinions, but cannot change ZachQ. Each reply is paid from your DeepSeek balance.'+
+  (line.team?.includes(n)?'':'<br><b>It has no key yet.</b> Open the ZachQ folder on your computer, double-click DeepSeek-key.cmd, paste your key and press Enter. Never paste it here.')
+}
 function panel(n,target='Codex'){
 releaseMedia();answerBoss(false)
 staged=n==='Codex'&&jobs.some(j=>j.id===target)?target:''
@@ -3211,6 +3203,7 @@ else if(n==='Elbow'||n==='Kick')h=pickView(target)
 else if(n.startsWith('Guest '))h='<p>Contractor station · review shared work or prepare a dispatch.</p>'+btn('Whiteboard')+btn('Warehouse')+btn('Mail','Tubes')
 else if(n==='Dispatch hub')h='<button onclick="openInbox()">Tube inbox</button>'+btn('Mail','Write a tube')+btn('Warehouse','Exchange with guest')
 else if(n==='Spare workbench')h='<p>Unassigned · available for a future station.</p>'
+else if(n==='Perplexity')h='<p>This desk and its tube are saved for Perplexity. It is not connected yet.</p>'
 else if(n==='Files')h=btn('Projects','View milestones')+btn('Board')
 else if(n==='Testing')h=btn('Board','Review work')+btn('Showroom','Log an issue')
 else if(n==='Break area')h='<p>Off the clock. The forklift is still on probation.</p>'+btn('Whiteboard')
@@ -3223,9 +3216,9 @@ else if(n==='Whiteboard'){previewSheet=null;h=whiteboard()}
 else if(n==='Warehouse')h=depotView()
 else if(n==='Dispatch')h=cardView()
 else if(n==='Cafe')h='<p>Codex visits after a reported usage limit. Retry manually once access returns.</p>'+btn('Codex')
-else h=`<p>${hosted?'Send a tube from your office and '+n+' can answer.':'Offline · messages stay in this desk’s inbox.'}</p><button onclick="openTube('${n}')">Tubes · ${inboxCount(n)} unread</button>`
+else h=`<p>${hosted?'Send a tube from your office and '+n+' can answer.'+deskHint(n):'Offline · messages stay in this desk’s inbox.'}</p><button onclick="openTube('${n}')">Tubes · ${inboxCount(n)} unread</button>`
 if(n==='Codex')h=`<button onclick="openTube('Codex')">Codex tubes · ${inboxCount('Codex')}</button>`+h+`<label><input type=checkbox id="returnReply" ${target==='tube'?'checked':''}> Tube final reply to my office</label>`
-if(agents.includes(n))h=`<button onclick="panel('GitHub','${n}')">${n==='Claude'?'Project manager · ':''}GitHub assignments</button>`+h
+if(coders.includes(n))h=`<button onclick="panel('GitHub','${n}')">${n==='Claude'?'Project manager · ':''}GitHub assignments</button>`+h
 pop.className=n===bossPC?'monitor':''
 pop.innerHTML=n===bossPC?h:'<button style="float:right" onclick="pop.close()">×</button><h2>'+n+'</h2>'+h+'<div id="error"></div>';pop.showModal();sync()
 if(n==='Showroom'&&typeof window!=='undefined')showMedia()
