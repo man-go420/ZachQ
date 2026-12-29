@@ -51,6 +51,8 @@ Every chair in the office and the workshop can be sat in. Click a free chair to 
 
 The coffee maker in the break room always steams. Each visit for coffee takes one of the six cups in the pot, and that includes yours. When the pot is empty, it brews a new one.
 
+The three TVs in the showroom play a road race, a football game and a stock car race. Code runs across an assistant's computer while it has a tube or a task to finish, and only the cursor blinks when it is free. This also goes for the guests' computers in the workshop. Everything holds still if your computer is set to reduce motion.
+
 ## Ask Pam what is going on
 
 Pam works at reception. Click her or **Ask Pam** to see what is in progress, what is waiting on you and what is on each assistant's list. She announces the news in the office and walks over to the desk it is about. Now and then she takes a coffee break.

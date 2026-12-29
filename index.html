@@ -100,7 +100,7 @@ function equip(name,i){
  if(i>S.wins.length||i>=15)return
  officeAction(ownerId,'award',name,i<0?'':prizes[i]);pop.close()
 }
-if(typeof Image!=='undefined')for(const key of ['office','warehouse','doors','awards',...crew,'ZachMoves','ZachBig','CatBlackBig','CatTabbyBig','ElevatorShaft','ElevatorCar','ElevatorGate','Stairwell',...crew.slice(1).map(n=>n+'Sit'),'CatBlack','CatTabby','CatTree','CoffeeMaker',...capsules]){
+if(typeof Image!=='undefined')for(const key of ['office','warehouse','doors','awards',...crew,'ZachMoves','ZachBig','CatBlackBig','CatTabbyBig','ElevatorShaft','ElevatorCar','ElevatorGate','Stairwell',...crew.slice(1).map(n=>n+'Sit'),'CatBlack','CatTabby','CatTree','CoffeeMaker','Screens',...capsules]){
  const img=new Image()
  img.onload=()=>{art[key]=img}
  img.src=window.zqImages?.[key]||'assets/'+key+'.webp'
@@ -1220,6 +1220,62 @@ function paintCoffee(){
  paintSteam(326,72,{count:brewing?17:13,rise:74,size:12,alpha:brewing?.6:.45})
  paintSteam(351,68,{count:4,rise:24,size:4,alpha:.5})
 }
+// Moving pictures on the showroom TVs. Each show is a row of four frames in assets/Screens.webp, with how long each
+// frame stays. The picture starts at (x,y) and leans down by "drop" from its left edge to its right edge.
+// Without the sheet the painted pictures stay.
+const shows={race:[160,160,160,160],oval:[450,450,450,450],football:[900,600,600,1500]}
+const tvs=[
+ {show:'race',x:916,y:599.5,w:48,h:35,drop:-24},
+ {show:'football',x:993,y:572,w:47,h:35.5,drop:21.5},
+ {show:'oval',x:1056,y:599.5,w:46.5,h:36.5,drop:23}
+]
+function showFrame(show){
+ const times=shows[show];let left=calm?0:t%times.reduce((a,b)=>a+b),i=0
+ while(left>=times[i])left-=times[i++]
+ return i
+}
+// The assistants' computers: Codex, Gemini and Claude upstairs, then the three guests and the spare desk downstairs.
+// Code runs up the screen while its owner has a tube or a task. Otherwise the cursor blinks.
+const computers=[
+ [{owner:0,x:532.5,y:304.5,w:18.5,h:16,drop:-8,glow:'#8dffa8',back:'#0d3a1b'},{owner:0,x:570.5,y:291,w:24,h:14.5,drop:0,glow:'#8dffa8',back:'#16241b',meter:true},
+  {owner:1,x:673,y:374.5,w:18.5,h:16,drop:-9,glow:'#8ff6ff',back:'#0a3c48'},{owner:1,x:709.5,y:361,w:17,h:12.5,drop:0,glow:'#8ff6ff',back:'#122830',meter:true},
+  {owner:2,x:816.5,y:443.5,w:18.5,h:17,drop:-8.5,glow:'#ffd07a',back:'#4a230c'}],
+ [{owner:3,x:484.5,y:544.5,w:22,h:15,drop:0},{owner:4,x:711.5,y:425.5,w:22,h:15.5,drop:0},{owner:5,x:846,y:495.5,w:22,h:15.5,drop:0},{x:616.5,y:598,w:30.5,h:20.5,drop:0}]
+]
+const codeLines=[.8,.5,.65,.3,.9,.55,.4,.75,.6]
+function paintComputer({owner,x,y,w,h,drop,glow='#9dffb0',back='#12331f',meter}){
+ const busy=owner!==undefined&&onTask(owner),at=calm?0:t+x*7
+ const bar=(a,b,wide,tall,alpha)=>{c.globalAlpha=alpha;c.fillStyle=glow;c.fillRect(a,b,wide,tall)}
+ c.save();c.transform(1,drop/w,0,1,x,y)
+ c.beginPath();c.rect(0,0,w,h);c.clip()
+ c.fillStyle=back;c.fillRect(0,0,w,h)
+ if(meter){
+  // Little columns that jump while work is going on.
+  const n=5,step=(w-3)/n
+  for(let i=0;i<n;i++){
+   const tall=busy?(.3+.6*Math.abs(Math.sin(at/(260+i*70)+i*2)))*(h-3):2
+   bar(1.5+i*step,h-1.5-tall,step-1,tall,busy?.85:.4)
+  }
+ }else{
+  const gap=3,rows=Math.ceil(h/gap),line=busy?at/420:0,first=Math.floor(line),shown=busy?rows-1:2
+  for(let i=0;i<shown;i++){
+   const n=codeLines[(first+i)%codeLines.length],typing=busy&&i===shown-1,wide=(w-4)*n*(typing?line-first:1),top=1.5+i*gap
+   bar(2+(first+i)%3,top,wide,1.6,.9)
+   if(typing)bar(2.5+(first+i)%3+wide,top-.3,1.4,2.2,1)
+  }
+  if(!busy&&at%1200<650)bar(2,1.5+shown*gap,2.4,2.2,1)
+ }
+ c.restore()
+}
+function paintScreens(){
+ computers[floor].forEach(paintComputer)
+ if(floor||!art.Screens)return
+ for(const {show,x,y,w,h,drop} of tvs){
+  c.save();c.transform(1,drop/w,0,1,x,y)
+  c.drawImage(art.Screens,showFrame(show)*160+.5,Object.keys(shows).indexOf(show)*90+.5,159,89,0,0,w,h)
+  c.restore()
+ }
+}
 function draw(time){
  t=time
  const speed=Math.min(10,Math.max(1,(time-previous)*.21)),dt=Math.min(100,Math.max(0,time-previous));moveDoors([...team,pam,...cats,...floor?[]:[me]],time,dt);brewCoffee([...team,pam,me],dt);previous=time
@@ -1231,6 +1287,7 @@ function draw(time){
   paintDoors()
   paintCoffee()
  }
+ paintScreens();
  (floor?guestNames:agents).forEach((name,i)=>{
   const k=prizes.indexOf(S.prizes[name]),[x,y]=prizePos[floor*3+i]
   if(k>=0&&art.awards)c.drawImage(art.awards,54+k%5*257,41+Math.floor(k/5)*234,206,205,x-19,y-36,38,38)
