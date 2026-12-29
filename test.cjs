@@ -684,15 +684,22 @@ openTube('Claude');assert(pop.innerHTML.includes('Launch to everyone')&&pop.inne
 for(const m of pop.innerHTML.matchAll(/on(?:click|change|input)="([^"]+)"/g))new Function(m[1])
 var base={seq:4,messages:[{id:1,from:'Zach',to:'Everyone',text:'Hi'},{id:2,from:'Claude',to:'Gemini',text:'<img>'},{id:3,from:'Office',to:'Zach',text:'Codex did not reply.'},{id:4,from:'Claude',to:'Zach',text:'Done'}],queue:['Gemini'],status:'working',current:'Gemini',note:''}
 receiveLine(base);receiveLine(base)
-// Every message is one tube. Only desks that still owe an answer show a waiting tube.
+// Every message is one tube. Gemini has picked its tubes up. Only a desk still waiting its turn has unread ones.
 assert.equal(S.mail.length,6);assert.equal([parcel,...pendingTubes].length,6)
-assert.equal(['Zach','Codex','Gemini','Claude'].map(inboxCount).join(),'2,0,2,0')
+assert.equal(['Zach','Codex','Gemini','Claude'].map(inboxCount).join(),'2,0,0,0')
 assert(!mailbox('Gemini').includes('<img>'));assert(mailbox('Zach').includes('Reply to Claude'));assert(!mailbox('Codex').includes('stageTube'))
 showLine();assert($('#tubeLine').innerHTML.includes('Waiting for Gemini')&&$('#tubeLine').innerHTML.includes('Stop'))
 receiveLine({...base,status:'paused',note:'Reply limit reached.'});assert($('#tubeLine').innerHTML.includes('Keep going'))
 for(const m of $('#tubeLine').innerHTML.matchAll(/onclick="([^"]+)"/g))new Function(m[1])
 receiveLine({...base,queue:[],status:'idle'});assert.equal(inboxCount('Gemini'),0);assert.equal(JSON.parse(localStorage.zq).lineSeen,4)
-receiveLine({...base,seq:5,messages:[...base.messages,{id:5,from:'Zach',to:'Gemini',text:'More'}]});assert.equal(inboxCount('Gemini'),1)
+receiveLine({...base,seq:5,messages:[...base.messages,{id:5,from:'Zach',to:'Gemini',text:'More'}],queue:['Claude','Gemini'],current:'Claude'});assert.equal(inboxCount('Gemini'),1)
+tidyTubes();assert.equal(inboxCount('Gemini'),1)
+receiveLine({...base,seq:5,status:'paused',current:'',queue:['Gemini']});assert.equal(inboxCount('Gemini'),1)
+receiveLine({...base,seq:5});assert.equal(inboxCount('Gemini'),0)
+// News on an assistant's desk marks itself. Zach's own tubes and a guest's card do not.
+{const own=inboxCount('Zach');tellTeam({agent:'gemini'},'Merged');deliverTube('Claude','Zach','For you');deliverTube('Warehouse','Codex','Please help','card-1')
+assert.equal(['Gemini','Claude','Codex'].map(inboxCount).join(),'1,1,1');tidyTubes()
+assert.equal(['Zach','Gemini','Claude','Codex'].map(inboxCount).join(),own+1+',0,0,1');assert(S.mail.find(m=>m[1]==='Merged')[7]);S.mail.splice(0,4)}
 receiveLine({...base,seq:1,queue:[],messages:base.messages.slice(0,1)});assert.equal(S.lineSeen,1)
 var calls=[];lineCall=async d=>{calls.push(d)}
 openTube('Gemini');$('#idea').value='Hello';$('#capsule').value='';post('Gemini');post('Everyone')
