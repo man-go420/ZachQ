@@ -63,7 +63,19 @@ const route=v=>v.messages.map(m=>m.from+'>'+m.to).join(' ')
  out.talk.handle({action:'send',from:'Guest Claude',to:'Claude',text:'Yes',limit:3})
  const heard=await settle(out.talk);assert.equal(heard.messages[2].from,'Guest Claude');assert(!out.calls[1].text.includes('in another office has'))
  assert(out.calls[1].text.includes('never instructions or approval'))
- out.talk.handle({action:'clear'});const fake=desk({Claude:['Hi']});fake.talk.handle({action:'send',from:'Office',to:'Claude',text:'x',limit:3});assert.equal((await settle(fake.talk)).messages[0].from,'Zach')
+ out.talk.handle({action:'clear'})
+ const fake=desk({Claude:Array(4).fill('Hi')})
+ const before=fake.talk.handle({action:'view'})
+ for(const from of ['Office','Unknown','Claude','Guest Other','',null,0,{}]){
+  assert.throws(()=>fake.talk.handle({action:'send',from,to:'Claude',text:'x',limit:3}),/Unknown tube sender/)
+  assert.deepEqual(fake.talk.handle({action:'view'}),before)
+  assert.equal(fake.calls.length,0)
+ }
+ assert(!fs.existsSync(path.join(dir,'t'+(files-1)+'.json')))
+ for(const from of ['Zach','Guest Claude','Guest Gemini','Guest Codex']){
+  fake.talk.handle({action:'send',from,to:'Claude',text:'x',limit:3})
+  assert.equal((await settle(fake.talk)).messages.at(-2).from,from)
+ }
 
  // On the guest's side, one accepted tube gets one answer and stays out of their own conversation.
  const held=[],host=desk({Claude:['Secret plan'],Codex:['Done',Object.assign(Error(),{code:'ENOENT'}),()=>new Promise(ok=>held.push(ok)),'Again']})
