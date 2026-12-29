@@ -2260,7 +2260,7 @@ async function readGitHub(){
 }
 // The boss desk. Merges need Zach's click and confirmation, and the server rechecks GitHub first.
 const bossPC='Zach’s computer'
-let bossPulls=[],bossBusy=false
+let bossPulls=[],bossBusy=false,pullRequestId=0
 function bossDesk(){
  return `<div class="case"><div class="glass"><div class="screen" id="bossScreen">
  <nav class="bar"><h2>${bossPC}</h2><button aria-label="Close" onclick="pop.close()">×</button></nav>
@@ -2289,6 +2289,7 @@ function askBoss(text,yes){
 function pullCard(p){
  const [look,tests]={passed:['ok','✓ Tests passed'],failed:['bad','✗ Tests failed'],running:['wait','Tests running'],none:['wait','No test results']}[p.checks]
  return `<article><b>#${p.number} ${esc(p.title)}</b>
+ <p>${p.updated?'<strong class="wait">New version since last refresh</strong> · ':''}Commit <code>${esc(p.sha.slice(0,12))}</code></p>
  <p>${p.agent?'From '+esc(p.agent)+' · ':''}<span class="${look}">${tests}</span>${p.draft?' · Draft':''}${p.changesRequested?' · <span class="wait">Claude asked for changes</span>':''}</p>
  ${p.notes.length?`<details><summary>What the team said · latest ${p.notes.length}</summary>${p.notes.map(x=>'<p>'+esc(x.from)+(x.stale?' · about an older version':'')+'</p><pre>'+esc(x.body)+'</pre>').join('')}</details>`:'<p>No review yet.</p>'}
  <textarea id="reply${p.number}" rows="2" maxlength="3000" placeholder="Message to the team (optional when merging)" aria-label="Message about pull request ${p.number}"></textarea>
@@ -2297,19 +2298,19 @@ function pullCard(p){
  ${p.draft?`<button onclick="bossAction('ready',${p.number})">Mark ready</button>`:''}
  ${p.fix?`<button onclick="bossAction('back',${p.number})">${p.sentBack?'Send back again':'Send back'}</button>`:''}
  <button onclick="bossAction('note',${p.number})">Send message only</button>
- <a href="${gitHubURL}/pull/${p.number}/files" target="_blank" rel="noopener">See changes ↗</a></nav></article>`
+ <a href="${gitHubURL}/compare/${esc(p.baseSha)}...${esc(p.sha)}" target="_blank" rel="noopener">See changes ↗</a></nav></article>`
 }
 async function readPulls(){
- const el=$('#pulls')
+ const el=$('#pulls'),request=++pullRequestId
  if(!bossPulls.length)el.textContent='Checking GitHub…'
  try{
   const list=(await gitCall({action:'pulls'})).pulls.filter(p=>Number.isSafeInteger(p.number))
-  if(el!==$('#pulls'))return
+  if(el!==$('#pulls')||request!==pullRequestId)return
   const typed=bossPulls.map(p=>[p.number,$('#reply'+p.number)?.value])
-  bossPulls=list
-  el.innerHTML=list.map(pullCard).join('')||'<p>Nothing waiting on you.</p>'
+  bossPulls=list.map(p=>({...p,updated:bossPulls.some(old=>old.number===p.number&&old.sha!==p.sha)}))
+  el.innerHTML=bossPulls.map(pullCard).join('')||'<p>Nothing waiting on you.</p>'
   for(const [number,value] of typed)if(value&&list.some(p=>p.number===number))$('#reply'+number).value=value
- }catch(e){el.textContent=e.message}
+ }catch(e){if(request===pullRequestId)el.textContent=e.message}
 }
 // Local tubes put the news on each desk. Codex tubes can be staged and sent from there.
 function tellTeam(p,text){
@@ -2321,7 +2322,7 @@ async function bossAction(kind,number){
  if(bossBusy||!p)return
  const note=$('#bossNote'),field=$('#reply'+number),body=field.value.trim(),label='#'+number+' '+p.title
  if(kind==='note'&&!body){note.textContent='Write a message first.';return}
- const ask=kind==='merge'?'Merge into main?\n\n'+label+(p.changesRequested?'\n\nWARNING: Claude asked for changes on this one.':'')+(body?'\n\nThis message will be posted on GitHub:\n'+body:''):
+ const ask=kind==='merge'?'Merge into main?\n\nCommit '+p.sha.slice(0,12)+'\n'+label+(p.changesRequested?'\n\nWARNING: Claude asked for changes on this one.':'')+(body?'\n\nThis message will be posted on GitHub:\n'+body:''):
   kind==='ready'?'Mark ready for review?\n\n'+label:
   kind==='back'?'Send it back?\n\n'+label+'\n\nA comment on GitHub will ask for '+(p.fix==='conflict'?'the conflict with main to be sorted out.':'the failing tests to be fixed.')+(p.listener==='nobody'?' Nobody picks this one up by themselves, so also ask Claude in the project chat.':'')+(body?'\n\nYour message goes with it:\n'+body:''):'Post on GitHub as your signed-in user?\n\n'+label+'\n\n'+body
  bossBusy=true
