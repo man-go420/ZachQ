@@ -52,3 +52,5 @@ Screens.webp holds the moving pictures for the three showroom TVs, 640 × 270 wi
 DeepSeek.webp and DeepSeekSit.webp are a normal walk sheet and sitting sheet, drawn by Gemini on 2026-12-28. Claude cut them out, mirrored the opposite directions, repeated four poses to fill eight frames and widened them by 17% to match the others.
 
 The Files room in office.webp became DeepSeek's room on 2026-12-29. Gemini drew the two desks and the file folder. Claude painted out the cabinets, set the desks in with the screens of Perplexity's switched off, and copied the chairs, tubes and mail boxes from the same picture. The folder is painted on the box beside the stairs in warehouse.webp.
+
+Tommy1.webp and Tommy2.webp are two characters Zach made on 2026-12-31, cut by Claude from his tommy.png and tommy2.png onto the 128 × 128 grid. Tommy1 has curly hair and a moustache, and Tommy2 wears the blue shirt. Each is 1024 × 1664 with one row per act, in the order of `loaferRows` in index.html. Columns 1 to 4 face right and columns 5 to 8 are the same frames mirrored. Feet are at y 122. The loose coffee mugs at the top of tommy2.png are not used.

@@ -888,6 +888,24 @@ require('node:child_process').execFileSync(process.execPath,[require.resolve('./
 // The server sends only listed pictures, so a new one must be added there too. The offline copy has its own list.
 {const fs=require('node:fs'),read=f=>fs.readFileSync(require('node:path').join(__dirname,f),'utf8'),served=RegExp(/GET'&&\/(\^\\\/assets.*?)\/\.test/.exec(read('server.cjs'))[1]),bundled=read('build-standalone.cjs')
 for(const f of fs.readdirSync(require('node:path').join(__dirname,'assets')).filter(f=>f.endsWith('.webp')&&!['crew.webp','mail.webp'].includes(f)))assert(served.test('/assets/'+f)&&bundled.includes("'"+f.slice(0,-5)+"'"),f+' is not served')}
+// The two Tommys use every row of their sheets, visit both floors, stay on the floor and never join the staff.
+office()(`{
+ const rows=new Set(),levels=loafers.map(()=>new Set()),where=a=>{const k=Math.floor(a.x/cell)+Math.floor(a.y/cell)*cols;return [0,1,-1,cols,-cols].some(d=>reach[a.level][k+d])}
+ const done=()=>rows.size===loaferRows.length&&levels.every(s=>s.size===2)
+ art.Tommy1=art.Tommy2={};const real=paintBehind
+ paintBehind=(a,sheet,col,row)=>{assert(col>=0&&col<8&&loaferRows[row]&&Number.isInteger(col));assert.equal(col>3,!!a.flip);rows.add(row)}
+ for(let i=0;i<20000||!done()&&i<400000;i++){
+  t+=50;loaferFrame(6)
+  loafers.forEach((a,k)=>{assert(where(a),'A Tommy left the floor at '+[a.level,a.x,a.y]);levels[k].add(a.level);paintLoafer(a)})
+ }
+ assert(done(),[...rows].join())
+ // Whoever is knocked down gets up again and carries on.
+ const [a,b]=loafers;Object.assign(a,{x:600,y:480,level:0,path:[]});Object.assign(b,{x:646,y:481,level:0,path:[]});scuffle(a,b)
+ assert(!a.flip&&b.flip&&a.next>t&&b.next>t);t=b.next+1;assert.equal(loaferPose(b).row,'idle')
+ // They are scenery, and without art nothing is drawn.
+ paintBehind=()=>{throw Error('Drew without art')};art.Tommy1=art.Tommy2=null;loafers.forEach(paintLoafer);paintBehind=real
+ assert(!team.some(v=>loafers.includes(v))&&!courtRoster().some(v=>loafers.includes(v)))
+}`)
 const liveOffice=office({protocol:'http:'})
 // Right-clicking a walking assistant finds them away from their desk, and the menu opens their own desk.
 office()(`

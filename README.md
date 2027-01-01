@@ -60,6 +60,8 @@ Each trip is a new roll for company: 1 in 10 that one of the cats comes along an
 
 Buckets, the black cat, and Swirley, the swirl tabby, wander the office and the workshop, and nap on the cat tree behind reception or in the cat bed in the boss's office. Click a cat to pet it or to toss it a ball of yarn. They are scenery and use nobody's plan.
 
+Two more regulars, Zach's Tommy sprites, hang around both floors. They wander, run, fetch coffee, cheer, and now and then knock each other over. They do nothing else: no clicks, tasks or messages.
+
 Every chair in the office and the workshop can be sat in. Click a free chair to sit down and click the floor to get up. The chairs at the assistants' desks, the guests' desks and the front desk belong to someone: you can use one while its owner is away, and you give it back when they return. Assistants sit down too when they read, plan, play or practice.
 
 The coffee maker in the break room always steams. Each visit for coffee takes one of the six cups in the pot, and that includes yours. When the pot is empty, it brews a new one.
