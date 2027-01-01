@@ -108,7 +108,7 @@ function equip(name,i){
  officeAction(ownerId,'award',name,i<0?'':prizes[i]);pop.close()
  if(i>=0)reaction(team.find(a=>a.name===name),'trophy')
 }
-if(typeof Image!=='undefined')for(const key of ['office','warehouse','doors','awards',...crew,'ZachMoves','ZachBreaks','ZachBig','CatBlackBig','CatTabbyBig','ElevatorShaft','ElevatorCar','ElevatorGate','Stairwell',...crew.slice(1).map(n=>n+'Sit'),'CatBlack','CatTabby','CatTree','CoffeeMaker','Screens',...capsules]){
+if(typeof Image!=='undefined')for(const key of ['office','warehouse','doors','awards',...crew,'ZachMoves','ZachBreaks','ZachBig','CatBlackBig','CatTabbyBig','ElevatorShaft','ElevatorCar','ElevatorGate','Stairwell',...crew.slice(1).map(n=>n+'Sit'),'CatBlack','CatTabby','CatTree','Tommy1','Tommy2','CoffeeMaker','Screens',...capsules]){
  const img=new Image()
  img.onload=()=>{art[key]=img}
  img.src=window.zqImages?.[key]||'assets/'+key+'.webp'
@@ -1421,6 +1421,67 @@ function paintHearts(cat){
  }
  c.globalAlpha=1
 }
+// Two regulars who are only here for the mood. They take no clicks, work or messages, and use nobody's plan.
+// Each sheet has one row per act, in this order. Four frames face right and the next four are the same ones mirrored.
+const loaferRows=['idle','walk','run','jump','punch','point','stagger','fall','cheer','mug','sip','mugWalk','splash']
+const loafers=['Tommy1','Tommy2'].map((sheet,i)=>{
+ const [x,y]=aisles[0][i?29:27]
+ return {sheet,level:0,x,y,path:[],flip:!!i,goal:'floor',running:false,mug:0,acts:[],at:0,next:0}
+})
+// An act is a row, the frames to show and how long each one stays.
+const act=(row,ms,cols=[0,1,2,3])=>({row,ms,cols}),again=(n,a)=>Array(n).fill(a)
+function perform(a,acts){a.path=[];a.acts=acts;a.at=t;a.next=t+acts.reduce((n,v)=>n+v.ms*v.cols.length,0)}
+function loaferPose(a){
+ let past=t-a.at
+ for(const {row,ms,cols} of a.acts){
+  if(past<ms*cols.length)return {row,col:calm?cols[0]:cols[Math.max(0,Math.floor(past/ms))]}
+  past-=ms*cols.length
+ }
+ return {row:a.mug?'mug':'idle',col:calm?0:Math.floor(t/450)%4}
+}
+function sendLoafer(a,x,y,goal){a.goal=goal;a.acts=[];a.running=!a.mug&&Math.random()<.25;walk(x,y,null,a)}
+function hangOut(a){
+ const stand=act(a.mug?'mug':'idle',450),pick=Math.random()
+ if(calm)return perform(a,again(4,stand))
+ if(a.mug){a.mug--;return perform(a,[stand,act('sip',380),stand])}
+ perform(a,[stand,...pick<.25?again(2,act('jump',150)):pick<.5?again(2,act('cheer',200)):pick<.75?again(2,act('point',320)):again(3,stand),stand])
+}
+// One of them starts something. The other goes over, gets back up, and nobody is hurt.
+function scuffle(a,b){
+ const splash=a.mug>0,hit=splash?300:200,down=Math.random()<.6
+ a.flip=b.x<a.x;b.flip=!a.flip;a.mug=b.mug=0
+ perform(a,[act(splash?'splash':'punch',hit),...again(3,act(down?'cheer':'point',220)),act('idle',450)])
+ perform(b,[act('idle',hit,[0]),...down?[act('fall',170),act('fall',900,[3]),act('fall',170,[3,2,1,0])]:[act('stagger',220)],act('idle',450)])
+}
+function loaferFrame(speed){
+ for(const a of loafers){
+  if(a.path.length){
+   step(a,speed*(a.running?1.1:.55))
+   if(a.path.length)continue
+   if(a.goal==='stairs'){
+    a.level=1-a.level;[a.x,a.y]=aisles[a.level][stairs[a.level]]
+    sendLoafer(a,...somewhere(a.level),'floor');continue
+   }
+   const b=loafers.find(v=>v!==a)
+   if(a.goal==='coffee')a.mug=3
+   if(a.goal==='friend'&&!calm&&b.level===a.level&&!b.path.length&&Math.hypot(a.x-b.x,a.y-b.y)<60){scuffle(a,b);continue}
+   hangOut(a)
+  }
+  if(t<a.next)continue
+  const pick=Math.random(),b=loafers.find(v=>v!==a)
+  if(pick<.35)hangOut(a)
+  else if(pick<.45)sendLoafer(a,...aisles[a.level][stairs[a.level]],'stairs')
+  else if(pick<.6&&!a.level&&!a.mug)sendLoafer(a,...aisles[0][22],'coffee')
+  else if(pick<.75&&b.level===a.level&&!b.path.length)sendLoafer(a,b.x+(a.x<b.x?-46:46),b.y+1,'friend')
+  else sendLoafer(a,...somewhere(a.level),'floor')
+ }
+}
+function paintLoafer(a){
+ const sheet=art[a.sheet]
+ if(!sheet)return
+ const {row,col}=a.path.length?{row:a.running?'run':a.mug?'mugWalk':'walk',col:Math.floor((a.distance||0)/13)%4}:loaferPose(a)
+ paintBehind(a,sheet,col+(a.flip?4:0),loaferRows.indexOf(row),88)
+}
 // The kitchen coffee maker. assets/CoffeeMaker.webp covers the one painted in the office background,
 // and the coffee, the pot and the steam are drawn over it. Without the sheet the painted one stays.
 // Each visit for coffee takes one cup. An empty pot brews again by itself.
@@ -1645,7 +1706,7 @@ function paintRoomAppliances(at=calm?1500:t){
 }
 function draw(time){
  t=time
- const speed=Math.min(10,Math.max(1,(time-previous)*.21)),dt=Math.min(100,Math.max(0,time-previous));moveDoors([...team,pam,...cats,...floor?[]:[me]],time,dt);brewCoffee([...team,pam,me],dt);previous=time
+ const speed=Math.min(10,Math.max(1,(time-previous)*.21)),dt=Math.min(100,Math.max(0,time-previous));moveDoors([...team,pam,...cats,...loafers,...floor?[]:[me]],time,dt);brewCoffee([...team,pam,me],dt);previous=time
  fit()
  c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'
  if(art[floors[floor]])paintRoom()
@@ -1665,6 +1726,7 @@ function draw(time){
  staffFrame(speed)
  pamFrame(speed)
  catFrame(speed)
+ loaferFrame(speed)
  banterFrame()
  const visible=[...team,pam].filter(a=>a.level===floor).sort((a,b)=>a.y-b.y)
  if(me.path.length&&!ride){
@@ -1677,7 +1739,7 @@ function draw(time){
  breakFrame()
  // The ball lands just in front of the cat's paws.
  const here=cats.filter(a=>a.level===floor),yarn=here.filter(a=>a.toy).map(a=>({yarn:a.toy,x:a.toy.x+(a.flip?-16:16),y:a.toy.y+1})),props=floor===tree.level&&art.CatTree?[tree]:[],[,,[,low],[,high]]=ways.Elevator.ends[floor].view,gate={gate:true,y:(low+high)/2}
- for(const a of [...visible,...here,...yarn,...props,gate,me].sort((a,b)=>a.y-b.y))court?.a===a&&court.start?paintShot(a):a===me?paintRider(me,()=>sprite(me,'Zach')):a.gate?paintGate():a.yarn?paintYarn(a):a===tree?paintBehind(tree,art.CatTree,0,0,tree.size):cats.includes(a)?paintRider(a,paintCat):paintStaff(a)
+ for(const a of [...visible,...here,...yarn,...props,...loafers.filter(a=>a.level===floor),gate,me].sort((a,b)=>a.y-b.y))court?.a===a&&court.start?paintShot(a):a===me?paintRider(me,()=>sprite(me,'Zach')):a.gate?paintGate():a.yarn?paintYarn(a):a===tree?paintBehind(tree,art.CatTree,0,0,tree.size):cats.includes(a)?paintRider(a,paintCat):loafers.includes(a)?paintLoafer(a):paintStaff(a)
  here.forEach(paintHearts)
  paintSparks()
  if(parcel)drawTube()
